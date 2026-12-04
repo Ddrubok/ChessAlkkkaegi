@@ -16,3 +16,36 @@
 .feedback-stage-tip button { float: right; margin-left: 8px; border: 0; padding: 2px 8px; background: #334155; color: white; cursor: pointer; min-width: 32px; min-height: 32px; }
 body:has(.main-menu-overlay:not([hidden])) .feedback-stage-tip { display: none; }
 @media(max-height: 520px) { .feedback-stage-tip { font-size: 11px; padding: 6px 10px; } }
+
+.tutorial-first-shot-target { margin-top: 4px; color: #ffdf69; font-size: 12px; font-weight: 700; line-height: 1.3; }
+body[data-first-shot-practice-target] #app .aim-power {
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 24px));
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+}
+body[data-first-shot-practice-target] #app .aim-power::before {
+  content: "";
+  display: block;
+  height: 7px;
+  margin-bottom: 4px;
+  background:
+    linear-gradient(#fff, #fff) var(--practice-power-position, 0%) 0 / 2px 7px no-repeat,
+    linear-gradient(#ffdf69, #ffdf69) 20% 0 / 2px 7px no-repeat,
+    linear-gradient(to right, transparent 15%, var(--practice-band, #d3b667) 15% 25%, transparent 25%) left 3px / 100% 4px no-repeat,
+    linear-gradient(#5b6068, #5b6068) center 5px / 100% 2px no-repeat;
+}
+body[data-first-shot-practice-target] #app .aim-power::after {
+  content: attr(data-practice-target);
+  display: inline;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  color: #ffdf69;
+  font: 600 14px/1.25 ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+body[data-first-shot-practice-target] #app .aim-power[data-practice-in-range="true"] {
+  --practice-band: #8fe8a9;
+}

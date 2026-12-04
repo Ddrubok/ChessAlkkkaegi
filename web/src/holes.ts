@@ -69,6 +69,13 @@ const STAGE_SIX_HOLE_CELLS: readonly HoleCellRectangle[] = [
 /**
  * 파일·랭크 셀 경계를 기존 말 배치와 같은 월드 좌표계의 구멍 직사각형으로 바꾼다.
  */
+export function getBoardHoleCells(gameMode: GameMode, stageNumber: number): readonly HoleCellRectangle[] {
+  if (gameMode !== "stage") return [];
+  if (stageNumber === 5) return STAGE_FIVE_HOLE_CELLS;
+  if (stageNumber === 6) return STAGE_SIX_HOLE_CELLS;
+  return [];
+}
+
 export function computeBoardHoleRectangles(
   cellSize: number,
   gameMode: GameMode,
@@ -79,14 +86,7 @@ export function computeBoardHoleRectangles(
       `구멍 셀 크기 ${cellSize}가 유한한 양수가 아닙니다.`,
     );
   }
-  const specifications =
-    gameMode !== "stage"
-      ? []
-      : stageNumber === 5
-        ? STAGE_FIVE_HOLE_CELLS
-        : stageNumber === 6
-          ? STAGE_SIX_HOLE_CELLS
-          : [];
+  const specifications = getBoardHoleCells(gameMode, stageNumber);
   return specifications.map((specification) => ({
     id: specification.id,
     // getCellCenter와 동일하게 a 파일이 +x, h 파일이 -x 방향이다.

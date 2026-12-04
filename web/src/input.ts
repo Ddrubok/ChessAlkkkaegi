@@ -12,6 +12,8 @@ import {
   Vector3,
 } from "three";
 import { I18nManager } from "./i18n";
+import { soloRunText } from "./solo-run-copy";
+import type { SoloHumanShot } from "./solo-run";
 import {
   beginAim,
   beginDirectedAim,
@@ -58,6 +60,8 @@ import {
 } from "./config";
 import "./game-hud.css";
 import "./input.css";
+import "./piece-hover.css";
+import { createPieceHover } from "./piece-hover";
 import { inputCancelCopy } from "./input-cancel-copy";
 import { computeViewportPowerDistance, getMousePowerDistance, MOUSE_POWER_EXPONENT, powerAtPullDistance, powerControlsCopy, pullDistanceForPower, rayDistanceToRectEdge, subscribeMousePowerDistance } from "./power-controls";
 import {
@@ -194,6 +198,7 @@ export interface InputPolicy {
   // AI가 공유 조준 표시를 소유할 때 플레이어 선택 정리만 건너뛰는 판정이다.
   isExternalAimActive: () => boolean;
   canSelectPiece: (pieceId: string) => boolean;
+  isPieceHoverEnabled?: () => boolean;
   isCameraRotating: () => boolean;
   queueLaunch: (request: LaunchRequest) => LaunchQueueOutcome;
   onModeChanged: (mode: InputMode) => void;
@@ -208,7 +213,11 @@ export interface InputRuntime {
   physicsRuntime: PhysicsRuntime;
   aimRuntime: AimRuntime;
   aimParametersRuntime: AimParametersRuntime;
+  soloRetryPowerReminder: Pick<SoloHumanShot, "piece" | "power"> | null;
   policy: InputPolicy;
+  pieceHover: ReturnType<typeof createPieceHover>;
+  pieceOutlineEnabled: boolean;
+  hoveredPieceId: string | null;
   strategies: Record<InputMode, InputModeStrategy>;
   strategy: InputModeStrategy;
   mode: InputMode;
@@ -454,6 +463,32 @@ function raycastNearestPiece(
     false,
   );
   return intersections[0]?.object.name ?? null;
+}
+
+function showPieceHover(runtime: InputRuntime, event: Pick<PointerEvent, "clientX" | "clientY">): void {
+  if (!runtime.policy.isPieceHoverEnabled?.() || runtime.pieceOutlineEnabled === false) return;
+  if (runtime.policy.isInputBlocked() ||
+      runtime.policy.isExternalAimActive() || runtime.activePointerId !== null ||
+      runtime.aimRuntime.selectedPieceId !== null || runtime.kingSwapMode ||
+      runtime.cameraTransition !== null) {
+    hidePieceHover(runtime);
+    return;
+  }
+  const pieceId = raycastNearestPiece(runtime, event);
+  const binding = pieceId === null ? null : runtime.physicsRuntime.pieces.get(pieceId);
+  const mesh = pieceId === null ? null : runtime.sceneRuntime.pieceMeshes.get(pieceId);
+  if (!binding || !mesh || binding.body.translation().y < -1 || !mesh.visible) {
+    hidePieceHover(runtime);
+    return;
+  }
+  runtime.hoveredPieceId = pieceId;
+  runtime.pieceHover.show(mesh, binding.instance.type);
+  runtime.pieceHover.update(runtime.sceneRuntime.camera, runtime.sceneRuntime.renderer.domElement);
+}
+
+function hidePieceHover(runtime: InputRuntime): void {
+  runtime.hoveredPieceId = null;
+  runtime.pieceHover?.hide();
 }
 
 /**
@@ -1023,13 +1058,38 @@ function updateAdaptiveCloseDistance(runtime: InputRuntime): void {
   runtime.adaptiveCloseDistance = nextDistance;
 }
 
-/**
- * 선택을 교체하고 당구식에서는 즉시 power 0 미리보기와 44도 카메라 복원을 시작한다.
- */
+function refreshSoloRetryPowerReminder(runtime: InputRuntime, pieceId: string | null): void {
+  const reminder = runtime.soloRetryPowerReminder;
+  const piece = pieceId === null ? null : runtime.physicsRuntime.pieces.get(pieceId)?.instance;
+  const label = reminder && piece?.side === "white" && piece.type === reminder.piece
+    ? soloRunText("previousPower", { power: new Intl.NumberFormat(I18nManager.getLanguage(), { style: "percent", maximumFractionDigits: 1 }).format(reminder.power) })
+    : null;
+  for (const element of [runtime.aimRuntime.powerReadout, runtime.aimParametersRuntime.root]) {
+    if (label && reminder) {
+      element.dataset.previousPower = label;
+      element.dataset.previousRatio = String(reminder.power);
+    } else {
+      delete element.dataset.previousPower;
+      delete element.dataset.previousRatio;
+    }
+  }
+}
+
+/** Stage scoped reminder; pass null on any board/run exit. */
+export function setSoloRetryPowerReminder(
+  runtime: InputRuntime,
+  reminder: Pick<SoloHumanShot, "piece" | "power"> | null,
+): void {
+  runtime.soloRetryPowerReminder = reminder;
+  refreshSoloRetryPowerReminder(runtime, runtime.aimRuntime.selectedPieceId);
+}
+
+/** 선택을 교체하고 당구식에서는 즉시 power 0 미리보기와 44도 카메라 복원을 시작한다. */
 export function selectPiece(
   runtime: InputRuntime,
   pieceId: string | null,
 ): void {
+  hidePieceHover(runtime);
   if (runtime.aimRuntime.selectedPieceId === pieceId) {
     return;
   }
@@ -1043,6 +1103,7 @@ export function selectPiece(
   runtime.adaptiveCloseDistance = null;
   runtime.failureReason = null;
   selectAimPiece(runtime.aimRuntime, pieceId);
+  refreshSoloRetryPowerReminder(runtime, pieceId);
   setAimPower(runtime.aimParametersRuntime, 0);
   runtime.strikeMode = false;
   if (pieceId === null) {
@@ -1099,6 +1160,7 @@ function cancelInteraction(
   clearSelection: boolean,
   preservePendingLaunch = false,
 ): void {
+  hidePieceHover(runtime);
   endStrikePanelDrag(runtime);
   const captureElement = runtime.activeCaptureElement;
   const pointerId = runtime.activePointerId;
@@ -1310,6 +1372,7 @@ function createStrategies(): Record<InputMode, InputModeStrategy> {
           hasCustomSpin,
           isBishop,
         );
+        refreshSoloRetryPowerReminder(runtime, pieceId);
         const binding = runtime.physicsRuntime.pieces.get(pieceId);
         const mesh = runtime.sceneRuntime.pieceMeshes.get(pieceId);
         if (binding === undefined || mesh === undefined) {
@@ -1387,6 +1450,7 @@ function createStrategies(): Record<InputMode, InputModeStrategy> {
           hasCustomSpin,
           isBishop,
         );
+        refreshSoloRetryPowerReminder(runtime, pieceId);
       },
       onAimCancel: (runtime) => {
         setAimPower(runtime.aimParametersRuntime, 0);
@@ -1400,10 +1464,10 @@ function createStrategies(): Record<InputMode, InputModeStrategy> {
  */
 function updateModeToggle(runtime: InputRuntime): void {
   for (const button of runtime.modeToggle.querySelectorAll("button")) {
-    button.setAttribute(
-      "aria-pressed",
-      String(button.dataset.mode === runtime.mode),
-    );
+    const active = button.dataset.mode === runtime.mode;
+    button.setAttribute("aria-pressed", String(active));
+    const chip = button.querySelector<HTMLElement>(".input-mode-chip");
+    if (chip) chip.textContent = `${button.getAttribute("aria-label") ?? ""}${active ? " ✓" : ""}`;
   }
 }
 
@@ -1498,6 +1562,7 @@ export function switchInputMode(
   mode: InputMode,
   persist = true,
 ): void {
+  hidePieceHover(runtime);
   if (runtime.mode === mode) {
     return;
   }
@@ -1563,6 +1628,7 @@ function handleCanvasPointerDown(
   runtime: InputRuntime,
   event: PointerEvent,
 ): void {
+  if (event.button === 0 || isTouchPointerEvent(event)) showPieceHover(runtime, event);
   if (runtime.strikePanelPointerId !== null && runtime.strikePanelPointerId !== undefined) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -1822,6 +1888,7 @@ function handleCanvasPointerMove(
   runtime: InputRuntime,
   event: PointerEvent,
 ): void {
+  if (runtime.activePointerId === null && event.pointerType !== "touch") showPieceHover(runtime, event);
   if (runtime.policy.isInputBlocked()) {
     event.preventDefault();
     if (runtime.activePointerId === event.pointerId) cancelInteraction(runtime, false);
@@ -1847,6 +1914,7 @@ function handleCanvasPointerMove(
     gesture.maximumDistance,
     distance,
   );
+  if (gesture.maximumDistance > TAP_MAX_DISTANCE_PIXELS) hidePieceHover(runtime);
   if (gesture.source === "classic-canvas") {
     event.preventDefault();
     const overCancel = isPointerOverElement(
@@ -1930,6 +1998,7 @@ function handleCanvasPointerUp(
   runtime: InputRuntime,
   event: PointerEvent,
 ): void {
+  if (isTouchPointerEvent(event)) hidePieceHover(runtime);
   if (
     isTouchPointerEvent(event) &&
     runtime.orbitTouchPointerIds.delete(event.pointerId) &&
@@ -2183,11 +2252,21 @@ export function createInputRuntime(
   modeButtons.billiards.dataset.mode = "billiards";
   modeButtons.classic.type = "button";
   modeButtons.classic.dataset.mode = "classic";
+  for (const button of Object.values(modeButtons)) {
+    const chip = document.createElement("span");
+    chip.className = "input-mode-chip";
+    chip.setAttribute("aria-hidden", "true");
+    button.appendChild(chip);
+  }
   modeToggle.append(modeButtons.billiards, modeButtons.classic);
 
   const updateToggleLabels = () => {
-    modeButtons.billiards.textContent = I18nManager.t("ingame.billiards_mode");
-    modeButtons.classic.textContent = I18nManager.t("ingame.classic_mode");
+    modeButtons.billiards.setAttribute("aria-label", I18nManager.t("ingame.billiards_mode"));
+    modeButtons.classic.setAttribute("aria-label", I18nManager.t("ingame.classic_mode"));
+    for (const button of Object.values(modeButtons)) {
+      const chip = button.querySelector<HTMLElement>(".input-mode-chip");
+      if (chip) chip.textContent = `${button.getAttribute("aria-label") ?? ""}${button.getAttribute("aria-pressed") === "true" ? " ✓" : ""}`;
+    }
   };
   updateToggleLabels();
   sceneRuntime.renderer.domElement.parentElement?.append(modeToggle);
@@ -2275,6 +2354,8 @@ export function createInputRuntime(
     updateToggleLabels();
     updateActionBarLabels();
     updateCancelControlLabels();
+    refreshSoloRetryPowerReminder(runtime, runtime.aimRuntime.selectedPieceId);
+    runtime.pieceHover.refreshLanguage();
     updateModeToggle(runtime);
   });
   const overlayContainer =
@@ -2283,6 +2364,7 @@ export function createInputRuntime(
     throw new Error("타점 패널을 붙일 게임 컨테이너가 없습니다.");
   }
   overlayContainer.append(cancelControl, cancelFeedback, reachabilityFeedback);
+  const pieceHover = createPieceHover(overlayContainer);
   const strikePointPanel =
     createStrikePointPanel(overlayContainer);
   const kingSwapBanner = document.createElement("div");
@@ -2296,6 +2378,10 @@ export function createInputRuntime(
     aimRuntime,
     aimParametersRuntime,
     policy,
+    pieceHover,
+    pieceOutlineEnabled: new URLSearchParams(window.location.search).get("pieceOutline") !== "off",
+    hoveredPieceId: null,
+    soloRetryPowerReminder: null,
     strategies,
     strategy: strategies[initialMode],
     mode: initialMode,
@@ -2369,6 +2455,7 @@ export function createInputRuntime(
       if (firstWhite !== undefined) {
         pieceId = firstWhite.instance.id;
         selectAimPiece(runtime.aimRuntime, pieceId);
+        refreshSoloRetryPowerReminder(runtime, pieceId);
       }
     }
     runtime.strikePanelPieceId = pieceId;
@@ -2490,6 +2577,7 @@ export function createInputRuntime(
   canvas.addEventListener("pointerup", (event) =>
     handleCanvasPointerUp(runtime, event),
   );
+  canvas.addEventListener("pointerleave", () => hidePieceHover(runtime));
   const cancelPointer = (event?: PointerEvent): void => {
     if (
       event !== undefined &&
@@ -2603,6 +2691,19 @@ export function updateInputRuntime(
   runtime: InputRuntime,
   now: number,
 ): void {
+  if (runtime.hoveredPieceId != null) {
+    const hoveredMesh = runtime.sceneRuntime.pieceMeshes.get(runtime.hoveredPieceId);
+    const holdingPiece = runtime.gesture?.candidatePieceId === runtime.hoveredPieceId &&
+      runtime.gesture.maximumDistance <= TAP_MAX_DISTANCE_PIXELS;
+    if (!runtime.policy.isPieceHoverEnabled?.() || !runtime.pieceOutlineEnabled || runtime.policy.isInputBlocked() ||
+        runtime.policy.isExternalAimActive() || (runtime.aimRuntime.selectedPieceId !== null && !holdingPiece) ||
+        runtime.cameraTransition !== null || runtime.heldCameraKeys.size > 0 ||
+        !hoveredMesh?.visible || !runtime.physicsRuntime.pieces.has(runtime.hoveredPieceId)) {
+      hidePieceHover(runtime);
+    } else {
+      runtime.pieceHover.update(runtime.sceneRuntime.camera, runtime.sceneRuntime.renderer.domElement);
+    }
+  }
   const wallDeltaSeconds =
     runtime.lastUpdateTime === null
       ? 0
@@ -2793,6 +2894,7 @@ export function handleInputPieceRemoved(
   runtime: InputRuntime,
   pieceId: string,
 ): void {
+  if (runtime.hoveredPieceId === pieceId) hidePieceHover(runtime);
   const wasSelected =
     runtime.aimRuntime.selectedPieceId === pieceId ||
     runtime.aimRuntime.activeAim?.pieceId === pieceId;
@@ -2811,6 +2913,7 @@ export function handleInputPieceRemoved(
  * 결과 화면이 열릴 때 진행 중 입력·펄스·카메라 보간을 정리하고 조작을 잠근다.
  */
 export function lockInputForMatchOver(runtime: InputRuntime): void {
+  hidePieceHover(runtime);
   cancelInteraction(runtime, true);
   runtime.cameraTransition = null;
   runtime.heldCameraKeys.clear();
@@ -2828,6 +2931,7 @@ export function resetInputAfterMatch(
   runtime: InputRuntime,
   pieceIds: Iterable<string>,
 ): void {
+  hidePieceHover(runtime);
   cancelInteraction(runtime, true);
   runtime.cameraTransition = null;
   runtime.selectablePieceIds = new Set(pieceIds);

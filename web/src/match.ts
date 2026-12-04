@@ -7,6 +7,7 @@ import { I18nManager } from "./i18n";
 import { beginResultMotion, closeResultMotion } from './result-motion';
 import { PLATFORM } from './platform';
 import { presentCard, type CardPreview } from './crazygames-progression';
+import { soloRunText } from './solo-run-copy';
 import { stageResultReason } from './stage-result-copy';
 import './crazygames-progression.css';
 import './feedback-cards.css';
@@ -340,12 +341,9 @@ export function showMatchResult(
   runtime.cardChoices.replaceChildren();
   runtime.cardChoices.hidden = !showsCards;
   if (PLATFORM.features.solo && gameMode === 'stage' && showsCards) {
-    runtime.resultKicker.textContent = progressionText('단계 완료', 'Stage complete');
+    runtime.resultKicker.hidden = true;
     const prompt = document.createElement('p');
-    prompt.textContent = progressionText(
-      `스테이지 ${stageNumber} 완료 · 강화 하나를 고르면 다음 경기로 이동합니다`,
-      `Stage ${stageNumber} clear · Choose one upgrade for the next match`,
-    );
+    prompt.textContent = soloRunText(upgradeCards.every(card => card.category === 'general') ? 'selectOwnUpgrade' : 'selectUpgrade');
     runtime.resultDetails.replaceChildren(prompt);
     runtime.resultDetails.hidden = false;
   }
@@ -363,6 +361,7 @@ export function showMatchResult(
   if (showsCards) {
     for (const card of upgradeCards) {
       const crazyCard = PLATFORM.features.solo && gameMode === 'stage';
+      const presented = crazyCard ? presentCard(card, I18nManager.getLanguage(), cardPreviews[card.id]) : null;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "upgrade-card";
@@ -374,36 +373,15 @@ export function showMatchResult(
           : card.id === 'force'
             ? progressionText('같은 파워에서 목표 초기 발사 속도가 증가합니다.', 'Increases initial launch speed at the same power.')
             : I18nManager.t(`cards.${card.id}_desc`) || card.description;
-      if (crazyCard) {
-        const presented = presentCard(card, I18nManager.getLanguage(), cardPreviews[card.id]);
+      if (presented) {
         const top = document.createElement('span');
         top.className = 'cg-card-top';
         addCardLine(top, 'cg-card-icon', presented.icon);
         top.firstElementChild?.setAttribute('aria-hidden', 'true');
+        top.firstElementChild?.classList.add(`cg-card-icon--${card.id}`);
         addCardLine(top, 'cg-card-copy', cardName);
         button.append(top);
-        if (presented.grade && I18nManager.getLanguage() === 'ko') {
-          addCardLine(button, 'cg-card-grade', presented.grade);
-        }
         addCardLine(button, 'cg-card-effect', presented.effect);
-        if (presented.bonusChange) {
-          addCardLine(button, 'cg-card-value', progressionText(
-            `카드 보너스 ${presented.bonusChange} (교체)`,
-            `Card bonus ${presented.bonusChange} (replaces)`,
-          ));
-        }
-        for (const value of presented.appliedValues) {
-          addCardLine(button, 'cg-card-applied', value);
-        }
-        if (presented.tradeoff) {
-          addCardLine(button, 'cg-card-tradeoff', presented.tradeoff);
-        }
-        if (presented.noEffect) {
-          addCardLine(button, 'cg-card-tradeoff', presented.appliedValues.length > 0
-            ? progressionText('표시된 적용값은 변하지 않습니다', 'Shown applied values do not change')
-            : progressionText('현재 유효 카드 보너스는 변하지 않습니다', 'Effective card bonus does not change'));
-        }
-        addCardLine(button, 'cg-card-scope', presented.scope);
       } else {
         const title = document.createElement('strong');
         title.textContent = cardName;
@@ -453,18 +431,23 @@ export function showMatchResult(
           },
         );
       });
-      if (crazyCard) {
+      if (presented) {
         const wrap = document.createElement('div');
         wrap.className = 'upgrade-card-wrap';
-        const presented = presentCard(card, I18nManager.getLanguage(), cardPreviews[card.id]);
         wrap.append(button);
-        if (presented.detail && presented.detailTitle) {
+        if (presented.detailTitle) {
           const details = document.createElement('details');
           details.className = 'cg-card-details';
           const summary = document.createElement('summary');
           summary.textContent = presented.detailTitle;
           const description = document.createElement('p');
-          description.textContent = presented.detail;
+          description.textContent = [
+            presented.grade && I18nManager.getLanguage() === 'ko' ? presented.grade : null,
+            presented.scope,
+            presented.tradeoff,
+            presented.noEffect ? soloRunText('sameValue') : null,
+            presented.detail,
+          ].filter(Boolean).join('\n');
           details.append(summary, description);
           wrap.append(details);
         }

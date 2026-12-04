@@ -78,11 +78,20 @@ export function renderHeaderActions(nameOrOptions?: HeaderActionIcon | { showLog
 export function getRecommendation(runtime: MainMenuRuntime): { mode: LobbyMode; tutorialType: "basic" | "advanced"; stage: number; assetId: "lobbyHeroStage" | "lobbyHeroTutorial" | "lobbyAvatar"; eyebrow: string; title: string; body: string; cta: string } {
   const run = PLATFORM.features.solo ? runtime.getSoloRun?.() : null;
   if (run && run.phase !== "ended") {
-    const label = soloRunText(run.phase === "ending" ? "settlementRetry" : run.phase === "awaiting-card" ? "resumeCard" : "resume", { stage: run.stage });
+    const phaseCopy = run.phase === "awaiting-card"
+      ? { title: soloRunText("stageCleared", { stage: run.stage }), cta: soloRunText("chooseNextUpgrade") }
+      : run.phase === "stage-result"
+        ? { title: soloRunText(run.result?.winner === "draw" ? "draw" : "loss", { stage: run.stage }), cta: soloRunText("reviewResult") }
+        : run.phase === "preparing-stage"
+          ? { title: soloRunText("preparing"), cta: soloRunText("prepareRetry") }
+          : run.phase === "ending"
+            ? { title: soloRunText("settlementPending"), cta: soloRunText("settlementRetry") }
+            : { title: soloRunText("runInProgress"), cta: soloRunText("stageFromBeginning", { stage: run.stage }) };
     const upgrade = run.phase === "ending" ? null : soloRunOwnedUpgrade(run.cards, run.offer?.selected);
+    const points = soloRunText("pendingPoints", { points: soloRunPayout(run) });
     return { mode: "stage", tutorialType: "basic", stage: run.stage, assetId: "lobbyHeroStage",
-      eyebrow: I18nManager.t("lobby.hero_eyebrow_continue"), title: run.phase === "ending" ? label : soloRunText("resume", { stage: run.stage }),
-      body: upgrade ?? soloRunText("pendingPoints", { points: soloRunPayout(run) }), cta: label };
+      eyebrow: "", title: phaseCopy.title,
+      body: upgrade ? `${upgrade} · ${points}` : points, cta: phaseCopy.cta };
   }
   const solo = PLATFORM.features.solo ? readSoloState(progressStorage.owner) : null;
   const basicTutorialCompleted = isBasicTutorialCompleted(readLobbyStorage("has_completed_tutorial")) || solo?.intro != null || (PLATFORM.features.solo && getMaxClearedStage(runtime.metaRuntime.storage) > 0);
@@ -155,7 +164,7 @@ export function renderProfileChip(user: UserProfile): string {
 }
 
 export function renderRecommendationCard(recommendation: ReturnType<typeof getRecommendation>, heroAsset: string): string {
-  return `<section class="lobby-hero" data-kind="${escapeHtml(recommendation.mode)}"><img class="lobby-hero-media" src="${escapeHtml(heroAsset)}" alt=""><div class="lobby-hero-scrim"></div><div class="lobby-hero-content"><div><span class="lobby-hero-eyebrow">${escapeHtml(recommendation.eyebrow)}</span><h2 class="lobby-hero-title">${escapeHtml(recommendation.title)}</h2><p class="lobby-hero-sub">${escapeHtml(recommendation.body)}</p></div><button type="button" id="menu-recommendation-btn" class="lobby-cta">${escapeHtml(recommendation.cta)}</button></div></section>`;
+  return `<section class="lobby-hero" data-kind="${escapeHtml(recommendation.mode)}"><img class="lobby-hero-media" src="${escapeHtml(heroAsset)}" alt=""><div class="lobby-hero-scrim"></div><div class="lobby-hero-content"><div>${recommendation.eyebrow ? `<span class="lobby-hero-eyebrow">${escapeHtml(recommendation.eyebrow)}</span>` : ""}<h2 class="lobby-hero-title">${escapeHtml(recommendation.title)}</h2><p class="lobby-hero-sub">${escapeHtml(recommendation.body)}</p></div><button type="button" id="menu-recommendation-btn" class="lobby-cta">${escapeHtml(recommendation.cta)}</button></div></section>`;
 }
 
 export function renderModeCards(runtime: MainMenuRuntime, maxClearedStage: number): string {

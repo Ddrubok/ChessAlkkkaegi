@@ -3,6 +3,13 @@ import { computeStageRunPayout, createStageRunPointState, type StageRunPointStat
 import { readSoloState } from "./crazygames-solo";
 import { PLATFORM } from "./platform";
 import { portalStoragePersistent } from "./portal-browser-guards";
+import { PIECE_TYPES, type PieceType } from "./config";
+
+export interface SoloHumanShot {
+  piece: PieceType;
+  power: number;
+  shooterOut: boolean;
+}
 
 export interface SoloRun {
   schemaVersion: 3;
@@ -16,10 +23,13 @@ export interface SoloRun {
   stage: number;
   phase: "stage-ready" | "stage-result" | "awaiting-card" | "preparing-stage" | "ending" | "ended";
   cards: RunCardState;
+  pendingCardHint?: CardId;
+  /** Last actual human launch, retained only across an explicit retry of this stage. */
+  pendingRetryShot?: Pick<SoloHumanShot, "piece" | "power">;
   points: StageRunPointState;
   offer: { id: string; stage: number; choices: CardId[]; selected: CardId | null } | null;
   result: { winner: "black" | "draw"; ownOut: number; enemyOut: number; forced: boolean;
-    observed?: boolean; byAI?: boolean; remainingOwn?: number; remainingEnemy?: number } | null;
+    observed?: boolean; byAI?: boolean; remainingOwn?: number; remainingEnemy?: number; humanShot?: SoloHumanShot } | null;
   endReason: "user-ended" | "completed" | null;
   settlementId: string;
 }
@@ -69,6 +79,10 @@ function valid(run: unknown, owner?: string | null): run is SoloRun {
   const phase = run.phase as SoloRun["phase"];
   const offer = run.offer;
   const result = run.result;
+  if (run.pendingCardHint !== undefined) {
+    const id = run.pendingCardHint as CardId;
+    if (!cardIds.includes(id) || !(id === "giantPawn" || id === "proneStart" ? c[id] : Number(c[`${id}Grade`]) > 0)) return false;
+  }
   if (offer !== null) {
     if (!object(offer) || typeof offer.id !== "string" || !stageNumber(offer.stage) || offer.stage >= 10 ||
         offer.id !== `${run.runId}:${offer.stage}` || !Array.isArray(offer.choices) || offer.choices.length < 1 || offer.choices.length > 3 ||
@@ -81,6 +95,16 @@ function valid(run: unknown, owner?: string | null): run is SoloRun {
       || (result.byAI !== undefined && typeof result.byAI !== "boolean")
       || (result.remainingOwn !== undefined && !count(result.remainingOwn, 16))
       || (result.remainingEnemy !== undefined && !count(result.remainingEnemy, 16)))) return false;
+  if (object(result) && result.humanShot !== undefined) {
+    const shot = result.humanShot;
+    if (!object(shot) || !PIECE_TYPES.includes(shot.piece as PieceType) || typeof shot.shooterOut !== "boolean" ||
+        typeof shot.power !== "number" || !Number.isFinite(shot.power) || shot.power < 0 || shot.power > 1.5) return false;
+  }
+  if (run.pendingRetryShot !== undefined) {
+    const shot = run.pendingRetryShot;
+    if (phase !== "stage-ready" || !object(shot) || !PIECE_TYPES.includes(shot.piece as PieceType) ||
+        typeof shot.power !== "number" || !Number.isFinite(shot.power) || shot.power < 0 || shot.power > 1.5) return false;
+  }
   if (run.endReason !== null && !["user-ended", "completed"].includes(run.endReason as string)) return false;
   if ((phase === "ending" || phase === "ended") !== (run.endReason !== null)) return false;
   if (run.endReason === "completed" && (run.stage !== 10 || last !== 10 || result !== null)) return false;
@@ -100,6 +124,8 @@ function requirePhase(run: SoloRun, phase: SoloRun["phase"]): void {
 }
 function next(run: SoloRun, patch: Partial<SoloRun>): SoloRun {
   const value = { ...run, ...patch, revision: run.revision + 1 };
+  if (value.pendingCardHint === undefined) delete value.pendingCardHint;
+  if (value.pendingRetryShot === undefined) delete value.pendingRetryShot;
   requireRun(value);
   return value;
 }
@@ -178,17 +204,18 @@ export function replaceInvalidSoloRun(run: SoloRun, storage?: Store): boolean {
   } catch { return false; }
 }
 
-export function recordSoloRunResult(run: SoloRun, winner: "white" | "black" | "draw", choices?: readonly CardId[], summary?: { ownOut: number; enemyOut: number; forced: boolean }): SoloRun {
+export function recordSoloRunResult(run: SoloRun, winner: "white" | "black" | "draw", choices?: readonly CardId[], summary?: Omit<NonNullable<SoloRun["result"]>, "winner">): SoloRun {
   requirePhase(run, "stage-ready");
   if (!["white", "black", "draw"].includes(winner)) throw new Error("Invalid result");
   if (summary && (!count(summary.ownOut, 16) || !count(summary.enemyOut, 16) || typeof summary.forced !== "boolean")) throw new Error("Invalid result summary");
-  if (winner !== "white") return next(run, { phase: "stage-result", result: { winner, ownOut: summary?.ownOut ?? 0, enemyOut: summary?.enemyOut ?? 0, forced: summary?.forced ?? false } });
+  if (winner !== "white") return next(run, { phase: "stage-result", pendingCardHint: undefined, pendingRetryShot: undefined,
+    result: { ownOut: 0, enemyOut: 0, forced: false, ...summary, winner } });
   const points = { ...run.points, lastClearedStage: run.stage };
-  if (run.stage === 10) return next(run, { phase: "ending", points, endReason: "completed" });
+  if (run.stage === 10) return next(run, { phase: "ending", points, pendingRetryShot: undefined, endReason: "completed" });
   const eligible = drawUpgradeCards(run.stage, run.cards).map(card => card.id);
   const selected = choices ? [...choices] : eligible;
   if (selected.length < 1 || selected.length > 3 || new Set(selected).size !== selected.length || !selected.every(id => eligible.includes(id))) throw new Error("Invalid card offer");
-  return next(run, { phase: "awaiting-card", points, offer: { id: `${run.runId}:${run.stage}`, stage: run.stage, choices: selected, selected: null } });
+  return next(run, { phase: "awaiting-card", points, pendingRetryShot: undefined, offer: { id: `${run.runId}:${run.stage}`, stage: run.stage, choices: selected, selected: null } });
 }
 
 export function chooseSoloRunCard(run: SoloRun, cardId: CardId, effectScale?: number): SoloRun {
@@ -201,19 +228,32 @@ export function chooseSoloRunCard(run: SoloRun, cardId: CardId, effectScale?: nu
 
 export function retrySoloRun(run: SoloRun): SoloRun {
   requirePhase(run, "stage-result");
-  return next(run, { phase: "stage-ready", result: null });
+  const shot = run.result?.humanShot;
+  return next(run, { phase: "stage-ready", result: null,
+    pendingRetryShot: shot ? { piece: shot.piece, power: shot.power } : undefined });
+}
+
+/** Consume after the first accepted local launch on the retried board. */
+export function acknowledgeSoloRetryPowerReminder(run: SoloRun): SoloRun {
+  requirePhase(run, "stage-ready");
+  return run.pendingRetryShot ? next(run, { pendingRetryShot: undefined }) : run;
 }
 
 export function readySoloRun(run: SoloRun): SoloRun {
   requirePhase(run, "preparing-stage");
-  return next(run, { phase: "stage-ready", offer: null });
+  return next(run, { phase: "stage-ready", offer: null, pendingRetryShot: undefined, pendingCardHint: run.offer!.selected! });
+}
+
+export function acknowledgeSoloCardHint(run: SoloRun): SoloRun {
+  requirePhase(run, "stage-ready");
+  return run.pendingCardHint ? next(run, { pendingCardHint: undefined }) : run;
 }
 
 export function endSoloRun(run: SoloRun, reason: "user-ended" | "completed" = "user-ended"): SoloRun {
   requireRun(run);
   if (run.phase === "ending" || run.phase === "ended") throw new Error("Run already ended");
   if (reason !== "user-ended") throw new Error("Completion follows the stage 10 victory");
-  return next(run, { phase: "ending", endReason: reason });
+  return next(run, { phase: "ending", pendingRetryShot: undefined, endReason: reason });
 }
 
 export function finishSoloRun(run: SoloRun): SoloRun {

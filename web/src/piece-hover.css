@@ -1,0 +1,23 @@
+.piece-hover-name {
+  position: absolute;
+  z-index: 43;
+  transform: translate(-50%, -100%);
+  padding: 4px 9px;
+  border: 2px solid #ffe5a1;
+  border-radius: 6px;
+  background: #17202b;
+  color: #fff7e2;
+  font: 700 14px/1.25 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px #000a;
+}
+.piece-hover-name[hidden] { display: none; }
+
+@media (max-width: 599px) and (orientation: portrait) {
+  .turn-hud-container > .mastery-hud-objective { anchor-name: --stage-objective; }
+  #app:has(.piece-hover-name:not([hidden])) .piece-identity {
+    top: calc(var(--game-board-top, 54px) + 4rem);
+    top: calc(anchor(--stage-objective bottom, calc(var(--game-board-top, 54px) + 4rem)) + 6px);
+  }
+}

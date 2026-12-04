@@ -1,6 +1,7 @@
 import { progressStorage } from "./progress-storage";
 import { PLATFORM } from "./platform";
 import { soloCopy, writeSoloIntro } from "./crazygames-solo";
+import { soloRunText } from "./solo-run-copy";
 import { gameplay } from "./poki-sdk";
 /**
  * 기초: 장외 → 방향 조절 → 미니 대전. 심화: 기존 5단계 기물 특성 연습.
@@ -21,6 +22,25 @@ import { feedbackCopy } from "./feedback-copy";
 import { isCoarsePointerEnvironment } from "./input-capability";
 
 export type TutorialType = "basic" | "advanced";
+
+const FIRST_SHOT_TARGET_COPY: Record<typeof I18nManager.currentLang, { instruction: string; scale: string }> = {
+  ko: { instruction: "당긴 뒤 20% 근처로 줄여서 놓아 보세요.", scale: "목표 20% · 15–25%" },
+  en: { instruction: "Pull back, ease down to about 20%, then release.", scale: "Target 20% · 15–25%" },
+  ja: { instruction: "一度引いてから20%前後まで戻し、離しましょう。", scale: "目標 20% · 15–25%" },
+  "zh-CN": { instruction: "先往后拉，再回到约20%时松开。", scale: "目标 20% · 15–25%" },
+  de: { instruction: "Ziehe zurück, gehe auf etwa 20 % und lass los.", scale: "Ziel 20 % · 15–25 %" },
+  fr: { instruction: "Tirez, revenez vers 20 %, puis relâchez.", scale: "Cible 20 % · 15–25 %" },
+  es: { instruction: "Tira, vuelve a cerca del 20 % y suelta.", scale: "Objetivo 20 % · 15–25 %" },
+  ru: { instruction: "Оттяните, ослабьте до 20 % и отпустите.", scale: "Цель 20 % · 15–25 %" },
+  "pt-BR": { instruction: "Puxe, volte para cerca de 20% e solte.", scale: "Meta 20% · 15–25%" },
+};
+
+export function hasFirstShotPracticeTarget(
+  platform: string, type: TutorialType, step: number, powerPractice: boolean, search: string,
+): boolean {
+  return platform === "crazygames" && type === "basic" && step === 1 && !powerPractice &&
+    new URLSearchParams(search).get("practiceTarget") !== "off";
+}
 
 export function getTutorialInputMode(step: number, type: TutorialType): "classic" | "billiards" {
   return type === "advanced" && step >= 3 ? "billiards" : "classic";
@@ -57,6 +77,7 @@ export class TutorialManager {
   public quickIntro = false;
   public powerPractice = false;
   private practicePower: number | null = null;
+  private lastFailedPracticePercent: number | null = null;
   private practiceModalCleanup: (() => void) | null = null;
   private showItchSignIn = false;
   private itchAuthBusy = false;
@@ -67,6 +88,7 @@ export class TutorialManager {
   private completionModal: HTMLElement | null = null;
   private rewardRequest = 0;
   private overlayElement: HTMLElement | null = null;
+  private practiceMeter: HTMLElement | null = null;
   private gestureElement: SVGSVGElement | null = null;
   private nextControl: HTMLElement | null = null;
   private kingSwapped = false;
@@ -103,6 +125,7 @@ export class TutorialManager {
     this.tutorialType = tutorialType;
     this.powerPractice = powerPractice;
     this.practicePower = null;
+    this.lastFailedPracticePercent = null;
     this.quickIntro = quickIntro && !powerPractice && tutorialType === "basic" && PLATFORM.features.solo;
     this.showItchSignIn = PLATFORM.id === "itch" && this.quickIntro && progressStorage.owner === null;
     this.currentStep = Math.max(1, Math.min(this.stepCount, startStep));
@@ -138,6 +161,7 @@ export class TutorialManager {
     this.quickIntro = false;
     this.powerPractice = false;
     this.practicePower = null;
+    this.lastFailedPracticePercent = null;
     this.practiceModalCleanup?.(); this.practiceModalCleanup = null;
     this.kingSwapped = false;
     this.gestureElement?.remove();
@@ -146,11 +170,14 @@ export class TutorialManager {
     this.nextControl = null;
     delete document.body.dataset.tutorial;
     delete document.body.dataset.cgGuestQuickIntro;
+    delete document.body.dataset.firstShotPracticeTarget;
     this.coachResizeObserver?.disconnect();
     this.coachResizeObserver = null;
     document.body.style.removeProperty("--tutorial-coach-height");
     this.completionModal?.remove();
     this.completionModal = null;
+    this.practiceMeter?.remove();
+    this.practiceMeter = null;
     if (this.overlayElement) {
       this.overlayElement.remove();
       this.overlayElement = null;
@@ -340,6 +367,7 @@ export class TutorialManager {
       if (this.practicePower === null) return { cleared: false, hint: feedbackCopy().practiceGuide };
       const percent = Math.round(this.practicePower * 100);
       if (percent >= 30 && percent <= 50) return { cleared: true };
+      this.lastFailedPracticePercent = percent;
       return { cleared: false, hint: feedbackCopy().practiceMiss(percent) };
     }
 
@@ -504,6 +532,11 @@ export class TutorialManager {
    */
   public renderCoachOverlay(): void {
     if (!this.isActive) return;
+    const firstShotTarget = hasFirstShotPracticeTarget(
+      PLATFORM.id, this.tutorialType, this.currentStep, this.powerPractice, window.location.search,
+    );
+    if (firstShotTarget) document.body.dataset.firstShotPracticeTarget = "true";
+    else delete document.body.dataset.firstShotPracticeTarget;
     if (!this.overlayElement) {
       this.overlayElement = document.createElement("div");
       this.overlayElement.className = "tutorial-coach-overlay";
@@ -533,9 +566,14 @@ export class TutorialManager {
         </div>
         <div class="tutorial-mission-text">${practice ? practice.practiceGoal : this.quickIntro ? soloCopy().goal : stepInfo.mission}</div>
         <div class="tutorial-guide-text">${practice ? practice.practiceGuide : (this.tutorialType === "basic" && this.currentStep < 3) || (this.tutorialType === "advanced" && this.currentStep === 4) ? "" : stepInfo.guide}</div>
+        ${firstShotTarget ? `<div class="tutorial-first-shot-target">${FIRST_SHOT_TARGET_COPY[I18nManager.currentLang].instruction}</div>` : ""}
+        ${practice ? `<div class="tutorial-practice-meter" role="status" aria-live="off"><div class="tutorial-practice-values"><span class="tutorial-practice-target">30–50%</span><span class="tutorial-practice-current" hidden></span><span class="tutorial-practice-last" hidden></span></div><div class="tutorial-practice-track"><span class="tutorial-practice-band"></span><span class="tutorial-practice-last-mark" hidden></span><span class="tutorial-practice-current-mark" hidden></span></div></div>` : ""}
         ${this.showItchSignIn ? `<div class="tutorial-itch-auth"><button type="button" class="tutorial-itch-sign-in">Sign in with itch.io</button><button type="button" class="tutorial-itch-cancel"${this.itchAuthBusy ? "" : " hidden"}>Cancel sign-in</button><p class="tutorial-itch-status" role="status" aria-live="polite"></p></div>` : ""}
       </div>
     `;
+    this.practiceMeter?.remove();
+    this.practiceMeter = this.overlayElement.querySelector<HTMLElement>(".tutorial-practice-meter");
+    if (this.practiceMeter) (document.getElementById("app") ?? document.body).append(this.practiceMeter);
     this.updateItchAuthControls();
     this.overlayElement.querySelector<HTMLButtonElement>(".tutorial-itch-sign-in")?.addEventListener("click", () => {
       if (PLATFORM.id !== "itch") return;
@@ -595,6 +633,8 @@ export class TutorialManager {
   /** A non-interactive cue follows the real piece; input, menus and scene exits hide it. */
   public updateInputGuide(input: InputRuntime): void {
     if (!this.isActive) return;
+    if (this.powerPractice) this.updatePracticeMeter(input);
+    if (document.body.dataset.firstShotPracticeTarget) this.updateFirstShotPracticeTarget(input);
     const canGuide = !this.isTransitioning && !input.policy.isInputBlocked() && input.cameraTransition === null;
     const idle = canGuide && input.activePointerId === null;
     const bishop = this.tutorialType === "advanced" && this.currentStep === 3;
@@ -623,19 +663,30 @@ export class TutorialManager {
       this.gestureElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       this.gestureElement.classList.add("tutorial-gesture");
       this.gestureElement.setAttribute("aria-hidden", "true");
-      this.gestureElement.innerHTML = '<circle r="16"/><path/>' + (this.quickIntro ? '<circle class="tutorial-pull-dot" r="4"/>' : '');
+      this.gestureElement.innerHTML = '<circle r="16"/><path/><circle class="tutorial-target-ring" r="17"/>' + (this.quickIntro ? '<circle class="tutorial-pull-dot" r="4"/>' : '');
       document.body.append(this.gestureElement);
     }
     const canvas = input.sceneRuntime.renderer.domElement.getBoundingClientRect();
     mesh.getWorldPosition(this.guidePoint).project(input.sceneRuntime.camera);
     const x = canvas.left + (this.guidePoint.x + 1) * canvas.width / 2;
     const y = canvas.top + (1 - this.guidePoint.y) * canvas.height / 2;
+    const guideDepth = this.guidePoint.z;
+    const target = this.quickIntro && firstShot ? input.sceneRuntime.pieceMeshes.get("black-pawn-d8") : undefined;
+    const targetRing = this.gestureElement.querySelector<SVGCircleElement>(".tutorial-target-ring");
+    if (targetRing) {
+      targetRing.style.display = target?.visible && idle ? "block" : "none";
+      if (target?.visible && idle) {
+        target.getWorldPosition(this.guidePoint).project(input.sceneRuntime.camera);
+        targetRing.setAttribute("cx", String(canvas.left + (this.guidePoint.x + 1) * canvas.width / 2));
+        targetRing.setAttribute("cy", String(canvas.top + (1 - this.guidePoint.y) * canvas.height / 2));
+      }
+    }
     const isTouch = isCoarsePointerEnvironment();
     const guideDistance = computeEffectiveMaxDragPixels(
       { pointerType: isTouch ? "touch" : "mouse" }, canvas.height, canvas.width,
     );
     const end = Math.min(y + pullDistanceForPower(0.4, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT), canvas.bottom - 12);
-    this.gestureElement.style.display = this.guidePoint.z < -1 || this.guidePoint.z > 1 ? "none" : "block";
+    this.gestureElement.style.display = guideDepth < -1 || guideDepth > 1 ? "none" : "block";
     const circle = this.gestureElement.querySelector("circle")!;
     circle.setAttribute("cx", String(x)); circle.setAttribute("cy", String(y));
     const pullLength = Math.max(0, end - y);
@@ -644,11 +695,56 @@ export class TutorialManager {
       dot.setAttribute("cx", String(x));
       dot.setAttribute("cy", String(y));
       this.gestureElement.style.setProperty("--tutorial-pull", `${pullLength}px`);
+      if (document.body.dataset.firstShotPracticeTarget) {
+        const releaseDistance = pullDistanceForPower(0.2, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
+        this.gestureElement.style.setProperty("--tutorial-release", `${Math.min(releaseDistance, pullLength)}px`);
+      }
     }
     const radius = Math.min(16, pullLength / 4);
     const arrow = Math.min(7, pullLength / 4);
     circle.setAttribute("r", String(showPull ? radius : 16));
     this.gestureElement.querySelector("path")!.setAttribute("d", showPull && pullLength > 4 ? `M ${x} ${y + radius + 1} V ${end} m ${-arrow} ${-arrow} l ${arrow} ${arrow} l ${arrow} ${-arrow}` : "");
+  }
+
+  private updateFirstShotPracticeTarget(input: InputRuntime): void {
+    const readout = input.aimRuntime.powerReadout;
+    const power = input.aimRuntime.activeAim?.normalizedPower ?? 0;
+    const percent = Math.round(power * 100);
+    readout.dataset.practiceTarget = FIRST_SHOT_TARGET_COPY[I18nManager.currentLang].scale;
+    readout.dataset.practiceInRange = String(percent >= 15 && percent <= 25);
+    readout.style.setProperty("--practice-power-position", `${Math.min(100, Math.max(0, percent))}%`);
+  }
+
+  private updatePracticeMeter(input: InputRuntime): void {
+    const meter = this.practiceMeter;
+    if (!meter) return;
+    const aim = input.aimRuntime.activeAim;
+    const current = aim && (input.state === "aiming" || input.state === "charging") && input.activePointerId !== null
+      ? Math.round(aim.normalizedPower * 100) : null;
+    const last = this.lastFailedPracticePercent;
+    const state = `${current}/${last}/${I18nManager.currentLang}`;
+    if (meter.dataset.reading === state) return;
+    meter.dataset.reading = state;
+    const currentText = meter.querySelector<HTMLElement>(".tutorial-practice-current");
+    const currentMark = meter.querySelector<HTMLElement>(".tutorial-practice-current-mark");
+    const lastText = meter.querySelector<HTMLElement>(".tutorial-practice-last");
+    const lastMark = meter.querySelector<HTMLElement>(".tutorial-practice-last-mark");
+    if (currentText && currentMark) {
+      currentText.hidden = current === null;
+      currentMark.hidden = current === null;
+      if (current !== null) {
+        currentText.textContent = `${current}%`;
+        currentMark.style.left = `${Math.min(100, Math.max(0, current))}%`;
+      }
+    }
+    if (lastText && lastMark) {
+      lastText.hidden = last === null;
+      lastMark.hidden = last === null;
+      if (last !== null) {
+        lastText.textContent = `${soloRunText("yourLastShot")} · ${last}%`;
+        lastMark.style.left = `${Math.min(100, Math.max(0, last))}%`;
+      }
+    }
   }
 
   /**

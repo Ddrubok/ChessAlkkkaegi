@@ -5,3 +5,21 @@
   .match-result-overlay:is([data-solo-run-state], [data-solo-run-confirm]) .match-result-panel { max-height: calc(100dvh - 1.25rem - 60px); }
 }
 .menu-confirm-overlay[data-solo-run-confirm] .match-result-actions { flex-wrap: wrap; }
+.piece-identity .solo-picked-card:not([hidden]) { display: block; margin-top: 3px; color: #ffdc86; }
+.piece-identity .solo-picked-card[hidden] { display: none; }
+[data-solo-run-state] .match-result-panel details summary { cursor: pointer; }
+[data-solo-run-confirm]:not([hidden]) .match-result-panel { max-width: 380px; }
+[data-solo-run-confirm]:not([hidden]) #menu-confirm-desc { color: #e2e8f0 !important; font-size: 14px !important; }
+[data-solo-run-confirm]:not([hidden]) .match-result-actions { display: flex; flex-wrap: wrap; }
+[data-solo-run-confirm]:not([hidden]) [data-menu-forfeit] {
+  order: 0; flex: 1 1 calc(50% - 5px) !important; background: #2563eb !important;
+}
+[data-solo-run-confirm]:not([hidden]) [data-menu-cancel] { order: 1; flex: 1 1 calc(50% - 5px) !important; }
+[data-solo-run-confirm]:not([hidden]) .solo-run-end-note {
+  order: 2; flex: 0 0 100%; margin: 12px 1px 0; color: #c0c7d1;
+  font-size: 12px; line-height: 1.5; text-align: left; word-break: keep-all;
+}
+[data-solo-run-confirm]:not([hidden]) [data-menu-confirm] {
+  order: 3; flex: 0 0 100% !important; background: #5f3030 !important;
+  border: 1px solid #a85a5a !important; color: #f5dddd !important;
+}

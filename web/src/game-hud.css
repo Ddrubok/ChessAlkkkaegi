@@ -303,6 +303,21 @@
   #app:has(.player-banners:not([hidden])) .aim-power {
     bottom: calc(var(--game-dock-bottom) + 62px);
   }
+  /* The objective follows the same breakpoint as the compact score row. */
+  @media (orientation: landscape) {
+    #app:has(.game-canvas-crazygames):has(.player-banners:not([hidden])) .turn-hud-container > .mastery-hud-objective:not([hidden]) {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100vw - 24px);
+      min-height: 28px;
+      padding: 4px 12px;
+      justify-content: center;
+      text-align: center;
+    }
+  }
 }
 
 @media (orientation: portrait) and (max-height: 580px) {
@@ -322,4 +337,45 @@
 
 @media (prefers-reduced-motion: reduce) {
   #app .classic-cancel-btn { transition: none; }
+}
+
+/* Each mode has a full touch target with a smaller, persistent visible chip. */
+@media (pointer: coarse) {
+  #app .input-mode-toggle {
+    top: max(3px, env(safe-area-inset-top, 0px));
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: auto;
+    width: auto;
+    height: 44px;
+    padding: 0 4px;
+    gap: 8px;
+  }
+  #app .input-mode-toggle button {
+    min-width: 62px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  #app .input-mode-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 26px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: #4b4a46;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  #app .input-mode-toggle button[aria-pressed="true"] { background: transparent; }
+  #app .input-mode-toggle button[aria-pressed="true"] .input-mode-chip {
+    background: #ffd54a;
+    color: #171410;
+  }
+  #app .input-mode-toggle button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 }

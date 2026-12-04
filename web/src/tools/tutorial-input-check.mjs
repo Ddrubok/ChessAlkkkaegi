@@ -3,10 +3,32 @@ import { createServer } from 'vite';
 import './headless-browser-env.mjs';
 const vite = await createServer({ configFile: false, envFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false } });
 try {
-  const { getTutorialInputMode, TutorialManager } = await vite.ssrLoadModule('/src/tutorial.ts');
+  const { getTutorialInputMode, hasFirstShotPracticeTarget, TutorialManager } = await vite.ssrLoadModule('/src/tutorial.ts');
   assert.deepEqual([1,2,3].map(s => getTutorialInputMode(s, 'basic')), ['classic','classic','classic']);
   assert.deepEqual([1,2,3,4,5].map(s => getTutorialInputMode(s, 'advanced')), ['classic','classic','billiards','billiards','billiards']);
   console.log('PASS tutorial input: basic pull/release, advanced pull/release then strike-point controls');
+  assert.equal(hasFirstShotPracticeTarget('crazygames', 'basic', 1, false, ''), true);
+  for (const [portal, type, step, optional, query] of [
+    ['itch', 'basic', 1, false, ''], ['web', 'basic', 1, false, ''],
+    ['crazygames', 'basic', 2, false, ''], ['crazygames', 'advanced', 1, false, ''],
+    ['crazygames', 'basic', 1, true, ''], ['crazygames', 'basic', 1, false, '?practiceTarget=off'],
+  ]) assert.equal(hasFirstShotPracticeTarget(portal, type, step, optional, query), false);
+  const labels = new Map();
+  const readout = { dataset: {}, style: { setProperty(key, value) { labels.set(key, value); } } };
+  const live = { aimRuntime: { powerReadout: readout, activeAim: { normalizedPower: .14 } } };
+  const target = new TutorialManager();
+  for (const [power, inRange] of [[.14, false], [.17, true], [.25, true], [.12, false]]) {
+    live.aimRuntime.activeAim.normalizedPower = power;
+    target.updateFirstShotPracticeTarget(live);
+    assert.equal(readout.dataset.practiceInRange, String(inRange));
+    assert.equal(labels.get('--practice-power-position'), `${Math.round(power * 100)}%`);
+  }
+  assert.match(readout.dataset.practiceTarget, /20%/);
+  document.body.dataset = { firstShotPracticeTarget: 'true' };
+  document.body.style = { removeProperty() {} };
+  target.stop();
+  assert.equal(document.body.dataset.firstShotPracticeTarget, undefined, 'tutorial exit clears the cue');
+  console.log('PASS CrazyGames first-shot gate, A/B opt-out, and live retrace marker');
   const practice = new TutorialManager();
   practice.isActive = practice.powerPractice = true;
   assert.equal(practice.checkStepClear(1, [], false).cleared, false);

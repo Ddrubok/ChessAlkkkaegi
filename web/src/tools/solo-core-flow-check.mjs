@@ -20,7 +20,7 @@ try {
   const { PIECE_INSTANCES } = await vite.ssrLoadModule('/src/layout.ts');
   const { finalCardValues } = await vite.ssrLoadModule('/src/feedback-card-preview.ts');
   const meta=JSON.parse(await readFile(new URL('../../public/assets/chess-set.meta.json',import.meta.url),'utf8'));
-  let resets=0, starts=0, settlements=0, displayed=null, pick=null, previews=null, failPrepare=false, shownHumanShot;
+  let resets=0, starts=0, settlements=0, displayed=null, pick=null, previews=null, failPrepare=false;
   const context = {
     ...model, ...cards, ...stage, PIECE_INSTANCES, finalCardValues,
     assets:{meta},physicsRuntime:{pieces:new Map()},cardTuningRuntime:{settings:{}},
@@ -41,20 +41,19 @@ try {
     ensureGameLoopStarted(){},
     commitSoloRun(run){context.soloRun=run;},
     showMatchResult(runtime,_winner,_mode,_stage,_retry,_cards,onPick,_menu,_side,values){runtime.overlay.hidden=false;displayed='card';pick=onPick;previews=values;},
-    showSoloRunState(runtime,run,_retry,_menu,_remaining,_payout,humanShot){runtime.overlay.hidden=false;displayed=run.phase;shownHumanShot=humanShot;},
+    showSoloRunState(runtime,run){runtime.overlay.hidden=false;displayed=run.phase;},
     hideMatchResult(runtime){runtime.overlay.hidden=true;},
     gameplay:{enter(){starts++;}},marketingRuntime:{startLocalMatch(){}},
     returnToMainMenu(){},countRemainingPieces:()=>({white:0,black:1}),
     loadMetaState:()=>({points:1}),renderMainMenu(){},soloRunText:key=>key,
   };
   const api=runInNewContext(`${stripTypeScriptTypes(source.slice(begin,end))}; ({prepare:prepareSoloRunBoard,resume:resumeSoloRun,present:presentSoloRun,settle:settleSoloRun})`,context);
-  context.soloRun=model.recordSoloRunResult(context.soloRun,'black');
+  const humanShot={piece:'Knight',power:0.735,shooterOut:false};
+  context.soloRun=model.recordSoloRunResult(context.soloRun,'black',undefined,
+    {ownOut:1,enemyOut:0,forced:false,observed:true,byAI:true,humanShot});
   const id=context.soloRun.runId;
   api.present();assert.equal(displayed,'stage-result');
-  assert.equal(shownHumanShot,undefined,'a reloaded result must not invent shot details');
-  context.soloLastHumanShot={piece:'Knight',power:0.735};
-  api.present();assert.deepEqual(shownHumanShot,context.soloLastHumanShot,'live result keeps the accepted human shot');
-  context.soloLastHumanShot=undefined;
+  assert.deepEqual(context.soloRun.result.humanShot,humanShot,'the last human shot stays distinct from the AI result');
   await api.prepare();
   assert.equal(context.gameModeRuntime.mode,'stage','retry from a saved result must enter stage rules');
   assert.equal(context.soloRun.runId,id);assert.equal(context.soloRun.stage,1);

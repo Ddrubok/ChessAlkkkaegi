@@ -64,6 +64,13 @@
   cursor: pointer;
 }
 
+.pve-stage-lock-hint {
+  margin: 8px 2px 0;
+  color: #b9c5d5;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .lobby-icon-btn > span {
   display: none;
 }

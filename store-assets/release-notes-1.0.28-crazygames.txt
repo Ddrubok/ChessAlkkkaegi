@@ -1,0 +1,12 @@
+<ko-KR>
+• 1077×606과 1080×607을 포함한 가로 화면에서 단계 목표와 양쪽 말 수를 함께 볼 수 있습니다.
+• 첫 샷 연습에서 목표 범위를 더 쉽게 읽을 수 있고, 터치 조작 모드 버튼은 누르는 영역이 넓어졌습니다.
+• 강화 카드를 비교할 때 다음 배치에 미리보기 이름이 표시됩니다. 힘·크기·중량 강화는 서로 다른 기호로 구분합니다.
+• 대국 중 메뉴로 나가면 현재 단계가 처음부터 시작된다는 점을 알려 줍니다. 로비에서 강화 선택도 바로 이어갈 수 있습니다.
+</ko-KR>
+<en-US>
+• Stage goals and both players’ piece counts stay visible together in landscape, including at 1077×606 and 1080×607.
+• The target power is easier to read during first-shot practice, and the control mode buttons have larger touch targets.
+• Comparing upgrades now labels the next board as a preview. Launch power, size, and weight each have a distinct icon.
+• Leaving a match explains that the current stage will restart. Pending upgrade choices can be resumed from the lobby.
+</en-US>

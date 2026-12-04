@@ -21,7 +21,7 @@ export interface TurnHudOptions {
   hasTurnTimeLimit?: () => boolean;
 }
 
-const TURN_TIME_LIMIT_SECONDS = 20.0;
+export const TURN_TIME_LIMIT_SECONDS = 20.0;
 
 /**
  * 게임 상단에 표시되는 턴 인디케이터, 20초 카운트다운 타이머, 정착 가속 배지 HUD

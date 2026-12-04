@@ -26,6 +26,7 @@ import { cancelItchAuth, startItchAuth } from "./itch-auth";
 import { AdManager } from "./ad-manager";
 import { escapeHtml } from "./html";
 import { progressStorage } from "./progress-storage";
+import { formatStageOneSurvivorsGoal, getStageOneSurvivorsBest } from "./solo-survivors";
 import {
   PVE_MAX_STAGE,
   getInitialStage,
@@ -284,7 +285,9 @@ export function openPveLobbyModal(
       stagePanel.className = "pve-stage-panel";
       const heading = document.createElement("header");
       heading.className = "pve-stage-heading";
-      heading.innerHTML = `<h3>${I18nManager.t("lobby.stage_tab_stages")}</h3><p>${I18nManager.t("lobby.stage_desc", { stage: selectedStage, max: maxClearedStage })}</p>`;
+      const survivorsGoal = PLATFORM.features.solo && selectedStage === 1
+        ? formatStageOneSurvivorsGoal(getStageOneSurvivorsBest(progressStorage.owner)) : null;
+      heading.innerHTML = `<h3>${I18nManager.t("lobby.stage_tab_stages")}</h3><p>${I18nManager.t("lobby.stage_desc", { stage: selectedStage, max: maxClearedStage })}</p>${survivorsGoal ? `<p class="pve-stage-survivors-goal">${escapeHtml(survivorsGoal)}</p>` : ""}`;
       stagePanel.append(heading);
       const grid = document.createElement("div");
       grid.className = "pve-stage-grid";
@@ -315,6 +318,12 @@ export function openPveLobbyModal(
         grid.appendChild(btn);
       }
       stagePanel.appendChild(grid);
+      if (PLATFORM.features.solo && unlockedMaxStage < PVE_MAX_STAGE) {
+        const lockHint = document.createElement("p");
+        lockHint.className = "pve-stage-lock-hint";
+        lockHint.textContent = soloRunText("lockedStageHint", { stage: unlockedMaxStage });
+        heading.appendChild(lockHint);
+      }
 
       const startBox = document.createElement("div");
       startBox.className = "pve-stage-footer";
@@ -955,6 +964,7 @@ export function createMainMenu(
   confirmOverlay.hidden = true;
   confirmOverlay.setAttribute("role", "dialog");
   confirmOverlay.setAttribute("aria-modal", "true");
+  confirmOverlay.setAttribute("aria-describedby", "menu-confirm-desc");
   confirmOverlay.setAttribute(
     "aria-labelledby",
     "menu-confirm-title",
@@ -979,9 +989,14 @@ export function createMainMenu(
       "[data-menu-confirm]",
     );
   const forfeitButton = confirmOverlay.querySelector<HTMLButtonElement>("[data-menu-forfeit]")!;
+  const soloEndNote = document.createElement("p");
+  soloEndNote.id = "solo-run-end-note";
+  soloEndNote.className = "solo-run-end-note";
+  soloEndNote.hidden = true;
   if (cancelButton === null || confirmButton === null) {
     throw new Error("메뉴 복귀 확인 버튼을 만들지 못했습니다.");
   }
+  confirmButton.before(soloEndNote);
 
   const savedLoggedIn = localStorage.getItem("ca_logged_in_user") === "true";
   let initialProfile: UserProfile | null = null;
@@ -1035,7 +1050,7 @@ export function createMainMenu(
   const confirmLabel = (): string => retryStage() ? soloRunText("endRun") : I18nManager.t(abandonConfirmKey());
   const abandonDescription = (): string => {
     const points = runtime.getPendingStagePoints?.() ?? 0;
-    if (retryStage()) return soloRunText("endDescription", { points });
+    if (retryStage()) return soloRunText("returnWarning", { stage: runtime.getSoloRun?.()?.stage ?? 1 });
     return points > 0
       ? I18nManager.t("ingame.abandon_stage_points_desc", { points })
       : I18nManager.t("ingame.abandon_desc");
@@ -1047,14 +1062,16 @@ export function createMainMenu(
   I18nManager.subscribe(() => {
     returnButton.textContent = I18nManager.t("ingame.menu_btn");
     const confirmH1 = confirmOverlay.querySelector("#menu-confirm-title");
-    if (confirmH1) confirmH1.textContent = retryStage() ? soloRunText("endTitle") : I18nManager.t(runtime.canForfeitRound?.() ? "ingame.friendly_confirm_title" : "ingame.abandon_title");
+    if (confirmH1) confirmH1.textContent = retryStage() ? soloRunText("matchMenu") : I18nManager.t(runtime.canForfeitRound?.() ? "ingame.friendly_confirm_title" : "ingame.abandon_title");
     const confirmDesc = confirmOverlay.querySelector("#menu-confirm-desc");
     if (confirmDesc) confirmDesc.textContent = runtime.canForfeitRound?.() ? I18nManager.t("ingame.friendly_forfeit_desc") : abandonDescription();
     const cancelBtn = confirmOverlay.querySelector("[data-menu-cancel]");
-    if (cancelBtn) cancelBtn.textContent = I18nManager.t("ingame.continue_btn");
+    if (cancelBtn) cancelBtn.textContent = retryStage() ? soloRunText("continueRun") : I18nManager.t("ingame.continue_btn");
     const confirmBtn = confirmOverlay.querySelector("[data-menu-confirm]");
     if (confirmBtn) confirmBtn.textContent = confirmLabel();
     forfeitButton.textContent = retryStage() ? soloRunText("menu") : I18nManager.t("ingame.friendly_forfeit_btn");
+    soloEndNote.hidden = !retryStage();
+    soloEndNote.textContent = soloRunText("endDescription", { points: runtime.getPendingStagePoints?.() ?? 0 });
 
     if (runtime.visible) {
       renderMainMenu(runtime);
@@ -1094,12 +1111,19 @@ export function createMainMenu(
         "#menu-confirm-title",
       );
     const canForfeit = runtime.canForfeitRound?.() === true;
-    if (retryStage()) confirmOverlay.dataset.soloRunConfirm = "";
-    else delete confirmOverlay.dataset.soloRunConfirm;
+    if (retryStage()) {
+      confirmOverlay.dataset.soloRunConfirm = "";
+      cancelButton.before(forfeitButton);
+      confirmButton.setAttribute("aria-describedby", soloEndNote.id);
+    } else {
+      delete confirmOverlay.dataset.soloRunConfirm;
+      forfeitButton.before(cancelButton);
+      confirmButton.removeAttribute("aria-describedby");
+    }
     forfeitButton.hidden = !canForfeit && !retryStage();
     forfeitButton.textContent = retryStage() ? soloRunText("menu") : I18nManager.t("ingame.friendly_forfeit_btn");
     confirmButton.textContent = confirmLabel();
-    if (heading !== null) heading.textContent = retryStage() ? soloRunText("endTitle") : I18nManager.t(canForfeit ? "ingame.friendly_confirm_title" : "ingame.abandon_title");
+    if (heading !== null) heading.textContent = retryStage() ? soloRunText("matchMenu") : I18nManager.t(canForfeit ? "ingame.friendly_confirm_title" : "ingame.abandon_title");
     const desc =
       confirmOverlay.querySelector<HTMLParagraphElement>(
         "#menu-confirm-desc",
@@ -1107,6 +1131,9 @@ export function createMainMenu(
     if (desc !== null) {
       desc.textContent = canForfeit ? I18nManager.t("ingame.friendly_forfeit_desc") : abandonDescription();
     }
+    cancelButton.textContent = retryStage() ? soloRunText("continueRun") : I18nManager.t("ingame.continue_btn");
+    soloEndNote.hidden = !retryStage();
+    soloEndNote.textContent = soloRunText("endDescription", { points: runtime.getPendingStagePoints?.() ?? 0 });
     runtime.confirming = true;
     confirmOpenedAt = performance.now();
     confirmResumeVersion = gameplay.leave("confirm-open");
@@ -1186,8 +1213,7 @@ export function createMainMenu(
       event.preventDefault();
       cancelButton.click();
     } else if (event.code === "Tab") {
-      const actions = [cancelButton, forfeitButton, confirmButton]
-        .filter(button => !button.hidden && !button.disabled);
+      const actions = [...confirmOverlay.querySelectorAll<HTMLButtonElement>("button:not([hidden]):not(:disabled)")];
       const index = actions.indexOf(document.activeElement as HTMLButtonElement);
       if (actions.length > 0 && (index < 0 || (event.shiftKey ? index === 0 : index === actions.length - 1))) {
         event.preventDefault();

@@ -7,7 +7,7 @@ import {
   Spherical,
   Vector3,
 } from "three";
-import { computePieceWorldAabb, getAimMaxPower } from "./aim";
+import { computePieceWorldAabb, getAimMaxPower, updateRetryScale } from "./aim";
 import { CAM_PITCH_MAX, CAM_PITCH_MIN } from "./config";
 import { powerControlsCopy } from "./power-controls";
 import type { PieceBodyBinding } from "./physics";
@@ -281,6 +281,7 @@ export function updateStrikePreview(
     isBishop: binding.instance.type === "Bishop" || binding.instance.type === "Queen",
     hasCustomSpin: runtime.strikePointOverride !== null,
   });
+  updateRetryScale(runtime.root, runtime.normalizedPower, maxPower);
   runtime.powerLimits.textContent = maxPower > 1 ? "25 · 50 · 75 · 100 · 150%" : "25 · 50 · 75 · 100%";
   runtime.powerLimits.dataset.overdrive = maxPower > 1 ? "true" : "false";
   runtime.powerLimits.dataset.baseReached = runtime.normalizedPower >= 1 ? "true" : "false";

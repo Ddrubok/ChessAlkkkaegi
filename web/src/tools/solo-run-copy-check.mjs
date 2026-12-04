@@ -8,7 +8,7 @@ try {
   const emptyCards={sizeGrade:0,weightGrade:0,forceGrade:0,giantPawn:false,proneStart:false,picksSoFar:0};
   for(const {code} of SUPPORTED_LANGUAGES){
     I18nManager.setLanguage(code);
-    for(const key of ['loss','draw','retained','retry','menu','pendingPoints','shotSummary','remainingSummary','aiShot','playerShot','preparing','prepareFailed','prepareRetry','choiceCommitted','saveFailed','sessionOnly','sessionFallback','resume','resumeCard','settlementPending','settlementRetry','endRun','endTitle','endDescription','continueRun','confirmEnd','newRun','conflict','tabOccupied','lockUnavailable','invalidSave','migrated','alreadyEnded','settled','ownedUpgrade']) {
+    for(const key of ['loss','draw','retained','retry','menu','pendingPoints','shotSummary','remainingSummary','aiShot','playerShot','preparing','prepareFailed','prepareRetry','choiceCommitted','saveFailed','sessionOnly','sessionFallback','resume','resumeCard','settlementPending','settlementRetry','endRun','endTitle','endDescription','continueRun','confirmEnd','newRun','conflict','tabOccupied','lockUnavailable','invalidSave','migrated','alreadyEnded','settled','ownedUpgrade','selectOwnUpgrade','matchMenu','returnWarning','runInProgress','stageFromBeginning','stageCleared','chooseNextUpgrade','lockedStageHint','reviewResult']) {
       const value=soloRunText(key,{stage:4,points:55,own:2,enemy:3,card:'CARD'});
       assert.ok(value && !value.includes('{'),`${code}:${key} unresolved text`);
     }
@@ -20,6 +20,9 @@ try {
     assert.ok(!soloRunOwnedUpgrade(owned,'proneStart').includes(I18nManager.t('cards.proneStart_name')),`${code} ignores an unowned offer`);
     assert.ok(soloRunText('settled',{points:55}).includes('55'),`${code} must show actual credit`);
     assert.ok(soloRunText('shotSummary',{own:2,enemy:3}).includes('2'));
+    assert.ok(soloRunText('nextFormation',{stage:4}).includes('4'));
+    assert.ok(soloRunText('formationChoice').trim());
+    assert.ok(soloRunText('previousPower',{power:'75%'}).includes('75%'));
   }
   console.log('PASS solo run copy: all 9 locales, owned upgrade summaries, placeholders and paid amount');
 }finally{await vite.close();}

@@ -16,6 +16,7 @@
 #app:has(.feedback-stage-tip) .piece-identity { visibility: hidden; }
 body[data-tutorial] .piece-identity { display: none; }
 .piece-identity summary { cursor: pointer; }
+.piece-identity summary span { color: #f8f2e7; }
 .piece-identity strong { color: #ffdc86; margin-right: 8px; }
 .piece-identity p { margin: 8px 0 0; max-width: 32ch; }
 .piece-identity summary:focus-visible { outline: 2px solid #ffdc86; outline-offset: 4px; }

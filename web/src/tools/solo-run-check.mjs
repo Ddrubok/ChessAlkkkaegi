@@ -10,7 +10,7 @@ const vite = await createServer({ root: fileURLToPath(new URL("../..", import.me
   define: { __ITCH_BUILD__: platform === "itch", __CRAZYGAMES_BUILD__: platform === "crazygames", __POKI_BUILD__: false },
   logLevel: "error", appType: "custom", server: { middlewareMode: true } });
 try {
-  const { createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordSoloRunResult, chooseSoloRunCard, retrySoloRun, readySoloRun, endSoloRun, finishSoloRun, soloRunPayout } = await vite.ssrLoadModule("/src/solo-run.ts");
+  const { createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordSoloRunResult, chooseSoloRunCard, retrySoloRun, acknowledgeSoloRetryPowerReminder, readySoloRun, acknowledgeSoloCardHint, endSoloRun, finishSoloRun, soloRunPayout } = await vite.ssrLoadModule("/src/solo-run.ts");
   const items = new Map();
   const store = { getItem: key => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value); } };
   const id = "12345678-1234-4123-8123-123456789abc";
@@ -28,6 +28,24 @@ try {
   assert.equal(saveSoloRun(loss, store), true);
   assert.equal(readSoloRun(null, store).run.result.winner, "black");
   assert.equal(retrySoloRun(loss).phase, "stage-ready");
+  const ownLoss = recordSoloRunResult(initial, "black", undefined, { ownOut: 1, enemyOut: 0, forced: false,
+    observed: true, byAI: false, humanShot: { piece: "Pawn", power: 1, shooterOut: true } });
+  const retryWithShot = retrySoloRun(ownLoss);
+  assert.deepEqual(retryWithShot.pendingRetryShot, { piece: "Pawn", power: 1 });
+  const reminderItems = new Map();
+  const reminderStore = { getItem: key => reminderItems.get(key) ?? null, setItem: (key, value) => reminderItems.set(key, value) };
+  assert.equal(saveSoloRun(retryWithShot, reminderStore), true);
+  assert.deepEqual(readSoloRun(null, reminderStore).run.pendingRetryShot, retryWithShot.pendingRetryShot);
+  const usedShot = acknowledgeSoloRetryPowerReminder(retryWithShot);
+  assert.equal(usedShot.pendingRetryShot, undefined);
+  assert.equal(acknowledgeSoloRetryPowerReminder(usedShot), usedShot);
+  assert.equal(recordSoloRunResult(retryWithShot, "draw").pendingRetryShot, undefined);
+  assert.equal(retrySoloRun(recordSoloRunResult(initial, "black", undefined, { ownOut: 1, enemyOut: 0, forced: false, observed: true, byAI: true })).pendingRetryShot, undefined);
+  const aiFinalTurn = recordSoloRunResult(initial, "black", undefined, { ownOut: 1, enemyOut: 0, forced: false,
+    observed: true, byAI: true, humanShot: { piece: "Pawn", power: 1, shooterOut: false } });
+  assert.deepEqual(retrySoloRun(aiFinalTurn).pendingRetryShot, { piece: "Pawn", power: 1 }, "AI's final turn retains only the earlier real player shot");
+  assert.equal(saveSoloRun({ ...initial, pendingRetryShot: { piece: "Pawn", power: 2 } }, { getItem: () => null, setItem: () => {} }), false);
+  assert.equal(saveSoloRun({ ...ownLoss, pendingRetryShot: { piece: "Pawn", power: 1 } }, { getItem: () => null, setItem: () => {} }), false);
   assert.equal(soloRunPayout(loss), 0);
   assert.throws(() => chooseSoloRunCard(loss, "size"));
   const drawn = recordSoloRunResult(retrySoloRun(loss), "draw");
@@ -50,11 +68,19 @@ try {
   assert.equal(readSoloRun(null, store).run.offer.selected, picked.offer.selected);
   assert.throws(() => chooseSoloRunCard(picked, won.offer.choices[0]));
   assert.equal(readySoloRun(picked).phase, "stage-ready");
+  const ready = readySoloRun(picked);
+  assert.equal(saveSoloRun(ready, store), true);
+  assert.equal(readSoloRun(null, store).run.pendingCardHint, picked.offer.selected);
+  const seen = acknowledgeSoloCardHint(ready);
+  assert.deepEqual(seen.cards, picked.cards);
+  assert.equal(acknowledgeSoloCardHint(seen), seen);
+  assert.equal(saveSoloRun(seen, store), true);
+  assert.equal(readSoloRun(null, store).run.pendingCardHint, undefined);
   assert.equal(soloRunPayout(picked), soloRunPayout(won));
   assert.equal(initial.cards.picksSoFar, 0);
   assert.equal(saveSoloRun(initial, store), false);
   assert.equal(saveSoloRun(createSoloRun(null, 1, "22345678-1234-4123-8123-123456789abc"), store), false);
-  const finished = finishSoloRun(endSoloRun(picked));
+  const finished = finishSoloRun(endSoloRun(seen));
   assert.equal(finished.phase, "ended");
   assert.throws(() => finishSoloRun(finished));
   assert.equal(saveSoloRun(finished, store), true);

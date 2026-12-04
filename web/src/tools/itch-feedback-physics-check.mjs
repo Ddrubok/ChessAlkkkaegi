@@ -163,7 +163,7 @@ try {
     const next=await physics.createPhysicsRuntime(meta,[pawn],config.deriveBoardHalfExtent(meta.cellSize),{...options,runCards:afterCards});
     try {
       const binding=next.pieces.get(pawn.id);binding.body.recomputeMassPropertiesFromColliders();
-      const displayed=finalCardValues(id,beforeCards,afterCards,options,meta,previous.pieces.values(),config.MAX_LAUNCH_SPEED,false).find(row=>row.piece==='Pawn');
+      const displayed=finalCardValues(id,beforeCards,afterCards,options,meta,previous.pieces.values(),config.MAX_LAUNCH_SPEED,'en').find(row=>row.piece==='Pawn');
       assert.ok(displayed);
       let actual;
       if(id==='size') actual=binding.uniformScale;

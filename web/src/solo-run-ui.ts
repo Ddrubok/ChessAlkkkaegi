@@ -3,7 +3,6 @@ import { soloRunPayout, type SoloRun } from "./solo-run";
 import { soloRunText as text } from "./solo-run-copy";
 import { I18nManager } from "./i18n";
 import { uiText } from "./ui-text";
-import type { PieceType } from "./config";
 import { stageResultReason } from "./stage-result-copy";
 
 /** Extend the existing result panel; none of these labels imply a successful disk write. */
@@ -12,7 +11,6 @@ export function showSoloRunState(
   onRetry: () => Promise<void>, onMenu: () => Promise<void>,
   remaining?: { white: number; black: number },
   confirmedPayout?: number,
-  lastHumanShot?: { piece: PieceType; power: number },
 ): void {
   if (run.phase === "ended") {
     showStageRunResult(runtime, run.stage, 0, run.endReason === "completed", onMenu,
@@ -26,6 +24,7 @@ export function showSoloRunState(
   runtime.resultKicker.hidden = true;
   runtime.overlay.dataset.soloRunState = run.phase;
   const result = run.result;
+  const lastHumanShot = result?.humanShot;
   runtime.winner = result?.winner ?? (run.endReason === "completed" ? "white" : "black");
   if (run.phase === "ending") runtime.winnerHeading.textContent = text("settlementPending");
   else if (run.phase === "preparing-stage") runtime.winnerHeading.textContent = text("choiceCommitted");
@@ -38,13 +37,22 @@ export function showSoloRunState(
     ? `${I18nManager.t(`lobby.piece_${lastHumanShot.piece.toLowerCase()}`)} · ${uiText("power")} ${new Intl.NumberFormat(I18nManager.getLanguage(), { maximumFractionDigits: 1 }).format(lastHumanShot.power * 100)}%`
     : null;
   if (run.phase === "stage-result" && result?.observed) {
-    line(`${text(result.byAI ? "aiShot" : "playerShot")}${!result.byAI && humanShotDetail ? ` · ${humanShotDetail}` : ""}`);
+    line(text(result.byAI ? "aiShot" : "playerShot"));
     line(text("shotSummary", { own: result.ownOut, enemy: result.enemyOut }));
   } else if (remaining && (run.phase === "stage-ready" || run.phase === "stage-result")) {
     line(text("remainingSummary", { own: result?.remainingOwn ?? remaining.white, enemy: result?.remainingEnemy ?? remaining.black }));
   }
-  if (run.phase === "stage-result" && result?.observed && result.byAI && humanShotDetail)
-    line(`${text("yourLastShot")} · ${humanShotDetail}`);
+  if (humanShotDetail && lastHumanShot?.shooterOut && result?.winner === "black" && !result.byAI) {
+    line(`${text("yourLastShot")} · ${humanShotDetail} · ${text("shooterOut")}`);
+  } else if (humanShotDetail && lastHumanShot) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = text("yourLastShot");
+    const shot = document.createElement("p");
+    shot.textContent = lastHumanShot.shooterOut ? `${humanShotDetail} · ${text("shooterOut")}` : humanShotDetail;
+    details.append(summary, shot);
+    runtime.resultDetails.append(details);
+  }
   if (run.phase === "stage-result" || run.phase === "stage-ready") line(text("retained", values));
   if (run.phase !== "ended") line(text("pendingPoints", { points: soloRunPayout(run) }));
   else line(text("settled", { points: confirmedPayout ?? soloRunPayout(run) }));

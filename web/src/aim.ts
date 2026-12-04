@@ -1306,9 +1306,15 @@ export function computeAimColor(
   return new Color(0xff3b30).lerp(new Color(0xffd700), overdriveT);
 }
 
-/**
- * 조준 세기 백분율 수치와 시각 효과(불꽃/소용돌이 아이콘, 네온 글로우, 스케일 펄스)를 UI에 반영한다.
- */
+export function updateRetryScale(element: HTMLElement, power: number, cap: number): void {
+  if (!element.dataset.previousRatio) return;
+  const previous = Number(element.dataset.previousRatio);
+  element.style.setProperty("--last-shot-position", `${100 * Math.min(previous / cap, 1)}%`);
+  element.style.setProperty("--last-shot-ink", previous > cap ? "transparent" : "#ffdc86");
+  element.style.setProperty("--current-shot-position", `${100 * Math.min(power / cap, 1)}%`);
+}
+
+/** 조준 세기 백분율과 시각 효과를 UI에 반영한다. */
 export function applyPowerReadoutVisuals(
   powerReadout: HTMLDivElement,
   normalizedPower: number,
@@ -1317,6 +1323,7 @@ export function applyPowerReadoutVisuals(
   maxPower = 1,
 ): void {
   const percent = Math.round(normalizedPower * 100);
+  updateRetryScale(powerReadout, normalizedPower, maxPower);
   powerReadout.style.color = color.getStyle();
   powerReadout.style.textShadow = "";
   powerReadout.style.transform = "translateX(-50%)";

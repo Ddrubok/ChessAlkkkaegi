@@ -25,6 +25,7 @@ for (const portal of [false, true]) {
       [1, 3, { Pawn: 3 }],
       [2, 4, { Pawn: 3, Rook: 1 }],
       [3, 4, { Pawn: 3, Knight: 1 }],
+      [4, 6, { Pawn: 4, Rook: 1, Knight: 1 }],
     ]) {
       const options = { gameMode: "stage", stageNumber };
       const opening = getCrazyGamesOpeningStageInstances(stageNumber);
@@ -43,8 +44,20 @@ for (const portal of [false, true]) {
           }
         }
         assert.deepEqual(selectStageSpawnInstances(PIECE_INSTANCES, options), selected);
+        if (stageNumber === 4) {
+          assert.deepEqual(selected.map((piece) => `${piece.side}-${piece.type}-${piece.startingSquare.file}${piece.startingSquare.rank}`), [
+            "white-Rook-a1", "white-Pawn-b2", "white-Pawn-c2", "white-Pawn-e2", "white-Pawn-f3", "white-Knight-f1",
+            "black-Pawn-a6", "black-Pawn-b7", "black-Pawn-c7", "black-Rook-e8", "black-Pawn-f5", "black-Knight-f8",
+          ]);
+          assert.equal(computeStageBoardHalfExtent(meta.cellSize, "stage", 4), computeStageBoardHalfExtent(meta.cellSize, "stage", 1));
+        }
         const withGiant = selectStageSpawnInstances(PIECE_INSTANCES, { ...options, runCards: giantPawn });
         assert.ok(withGiant.filter((piece) => piece.side === "white" && piece.type === "Pawn").length >= 2);
+        if (stageNumber === 4) {
+          assert.ok(withGiant.some((piece) => piece.id === "white-pawn-f3"), "Giant Pawn must retain the Knight's jump blocker");
+          assert.ok(withGiant.some((piece) => piece.id === "white-rook-a1"));
+          assert.ok(withGiant.some((piece) => piece.id === "white-knight-f1"));
+        }
         assert.ok(withGiant.length < selected.length);
         assert.equal(withGiant.filter((piece) => piece.side === "black").length, count);
         for (const runCards of [undefined, giantPawn]) {
@@ -64,8 +77,8 @@ for (const portal of [false, true]) {
         assert.deepEqual(selectStageSpawnInstances(PIECE_INSTANCES, { gameMode: mode, stageNumber }), PIECE_INSTANCES);
       }
     }
-    assert.equal(getCrazyGamesOpeningStageInstances(4), null);
-    assert.equal(selectStageSpawnInstances(PIECE_INSTANCES, { gameMode: "stage", stageNumber: 4 }).length, 32);
+    assert.equal(getCrazyGamesOpeningStageInstances(5), null);
+    assert.equal(selectStageSpawnInstances(PIECE_INSTANCES, { gameMode: "stage", stageNumber: 5 }).length, 32);
   } finally {
     await vite.close();
   }

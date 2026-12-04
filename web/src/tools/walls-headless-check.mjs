@@ -94,8 +94,7 @@ function placeAgainstSouthWall(
   velocityX = 0,
   velocityZ = 0,
 ) {
-  const halfDepth =
-    binding.instance.type === "Pawn" ? 0.153 : 0.18;
+  const southExtent = -Math.min(...binding.collider.vertices().filter((_, index) => index % 3 === 2));
   const innerFace =
     wall.definition.center.z +
     wall.definition.halfExtents.z;
@@ -104,7 +103,7 @@ function placeAgainstSouthWall(
     {
       x: wall.definition.center.x,
       y: binding.spawnTranslation.y,
-      z: innerFace + halfDepth - 0.004,
+      z: innerFace + southExtent - 0.004,
     },
     { x: velocityX, y: 0, z: velocityZ },
   );

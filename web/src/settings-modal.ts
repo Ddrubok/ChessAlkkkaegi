@@ -177,7 +177,7 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
 
       <!-- 탭 선택 바 -->
       <div role="tablist" aria-label="${escapeHtml(I18nManager.t("common.settings"))}" style="display:flex; gap:6px; background:#0f172a; padding:4px; border-radius:8px; flex-shrink:0;">
-        <button id="tab-btn-sound" role="tab" aria-selected="${activeTab === 'sound'}" aria-controls="settings-tab-content" style="flex:1; border:none; border-radius:6px; padding:10px 6px; font-size:13px; font-weight:700; cursor:pointer; background:${activeTab === "sound" ? "#2563eb" : "transparent"}; color:${activeTab === "sound" ? "white" : "#94a3b8"}; white-space:nowrap;">
+        <button id="tab-btn-sound" role="tab" aria-selected="${activeTab === 'sound'}" aria-controls="settings-tab-content" style="flex:1; border:none; border-radius:6px; padding:10px 6px; font-size:13px; font-weight:700; cursor:pointer; background:${activeTab === "sound" ? "#2563eb" : "transparent"}; color:${activeTab === "sound" ? "white" : "#94a3b8"}; min-width:0; white-space:normal; overflow-wrap:anywhere;">
           ${escapeHtml(I18nManager.t("common.sound"))}
         </button>
         <button id="tab-btn-banner" role="tab" aria-selected="${activeTab === 'banner'}" aria-controls="settings-tab-content" style="flex:1; border:none; border-radius:6px; padding:10px 6px; font-size:13px; font-weight:700; cursor:pointer; background:${activeTab === "banner" ? "#2563eb" : "transparent"}; color:${activeTab === "banner" ? "white" : "#94a3b8"}; white-space:nowrap;">

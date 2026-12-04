@@ -71,3 +71,48 @@ body[data-cg-guest-quick-intro="true"] #app .turn-hud-container,
 body[data-cg-guest-quick-intro="true"] #app .return-menu-button {
   top: 66px;
 }
+
+/* The optional weak-shot meter stays beside the pull path and cancel target. */
+body:has(.tutorial-practice-meter) #app .aim-power { visibility: hidden; }
+.tutorial-practice-meter {
+  position: absolute;
+  z-index: 26;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: min(190px, 47vw);
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid #987b4c;
+  border-radius: 7px;
+  background: #29251ef5;
+  color: #fff2d6;
+  font: 700 12px/1.25 system-ui, sans-serif;
+  box-shadow: 0 2px 8px #0008;
+  text-align: left;
+  pointer-events: none;
+}
+.tutorial-practice-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; margin-bottom: 6px; }
+.tutorial-practice-target { color: #a9ebbc; }
+.tutorial-practice-current { color: #fff; font-size: 16px; }
+.tutorial-practice-last { flex-basis: 100%; color: #ffb699; font-size: 10px; font-weight: 500; }
+.tutorial-practice-meter [hidden] { display: none; }
+.tutorial-practice-track { position: relative; height: 7px; border-radius: 4px; background: #6b6256; }
+.tutorial-practice-band { position: absolute; left: 30%; width: 20%; height: 100%; background: #75d99a; }
+.tutorial-practice-current-mark, .tutorial-practice-last-mark { position: absolute; top: -4px; width: 2px; height: 15px; background: #fff; }
+.tutorial-practice-last-mark { width: 2px; background: #ff9470; }
+.tutorial-target-ring { stroke: #ffe7a6; stroke-width: 2; stroke-dasharray: 4 4; opacity: .85; }
+@media (orientation: landscape) and (max-height: 510px) {
+  body[data-tutorial][data-cg-guest-quick-intro="true"] { --tutorial-coach-top: 64px; }
+  body[data-cg-guest-quick-intro="true"] .turn-hud-badge { visibility: hidden; }
+  body[data-cg-guest-quick-intro="true"] .tutorial-coach-overlay { max-width: calc(100% - 146px); }
+  .tutorial-practice-meter { bottom: calc(7px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.game-canvas-crazygames)[data-tutorial="basic"]:not([data-cg-guest-quick-intro="true"]) { --tutorial-coach-top: 42px; }
+  body:has(.game-canvas-crazygames)[data-tutorial="basic"] .tutorial-coach-card { padding: 4px 9px; }
+  body:has(.game-canvas-crazygames)[data-tutorial="basic"] .tutorial-coach-header { margin-bottom: 2px; }
+  body:has(.game-canvas-crazygames)[data-tutorial="basic"] .tutorial-mission-text { margin-bottom: 1px; }
+}
+@media (orientation: portrait) and (min-height: 581px) {
+  body:has(.game-canvas-crazygames)[data-tutorial="basic"] #app {
+    --game-hud-height: calc(124px + env(safe-area-inset-bottom, 0px));
+  }
+}

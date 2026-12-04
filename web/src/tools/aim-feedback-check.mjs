@@ -14,6 +14,14 @@ try {
   assert.equal(rookCenterMax, 1.5);
   assert.equal(rookSpinMax, 1);
   assert.equal(queenSpinMax, 1.5);
+  const marks = new Map();
+  const retryGauge = { dataset: { previousRatio: '1' }, style: { setProperty(key, value) { marks.set(key, value); } } };
+  aim.updateRetryScale(retryGauge, .3, rookCenterMax);
+  assert.ok(Math.abs(parseFloat(marks.get('--last-shot-position')) - 100 / 1.5) < 1e-8);
+  assert.equal(marks.get('--current-shot-position'), '20%');
+  retryGauge.dataset.previousRatio = '1.5';
+  aim.updateRetryScale(retryGauge, .5, rookSpinMax);
+  assert.equal(marks.get('--last-shot-ink'), 'transparent', 'a previous overdrive shot has no in-range tick when spin caps power at 100%');
   for (const [power, limit, expected] of [[.99, 1.5, '99%'], [1.01, 1.5, '101%'], [1.49, 1.5, '149%'], [1.5, 1.5, '150%'], [1, 1, '100%']]) {
     aim.applyPowerReadoutVisuals(powerReadout, power, aim.computeAimColor(power), false, limit);
     assert.ok(powerReadout.textContent.startsWith(expected), 'current numeric power remains visible');

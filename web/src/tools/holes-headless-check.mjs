@@ -136,6 +136,7 @@ function verifyBreakableWall(modules, runtime, stageNumber) {
     `스테이지 ${stageNumber}의 32개 벽 또는 타격 Pawn이 없습니다.`,
   );
   const placeAgainstWall = () => {
+    const southExtent = -Math.min(...pawn.collider.vertices().filter((_, index) => index % 3 === 2));
     const innerFace =
       wall.definition.center.z + wall.definition.halfExtents.z;
     placePiece(
@@ -143,7 +144,7 @@ function verifyBreakableWall(modules, runtime, stageNumber) {
       {
         x: wall.definition.center.x,
         y: pawn.spawnTranslation.y,
-        z: innerFace + 0.153 - 0.004,
+        z: innerFace + southExtent - 0.004,
       },
       { x: 0, y: 0, z: -0.2 },
     );

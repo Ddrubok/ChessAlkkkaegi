@@ -49,7 +49,7 @@ try {
       lockInputForMatchOver: noop, marketingRuntime: { endMatch: noop, startLocalMatch: noop }, gameplay: { enter: event => entered.push(event) },
       metaRuntime: { state: { points: 100 }, storage: {} }, runCardState: runCards, stageRunPoints: points,
       recordSoloRunResult: solo.recordSoloRunResult, retrySoloRun: solo.retrySoloRun, readySoloRun: solo.readySoloRun,
-      countRemainingPieces: () => ({ white: 3, black: 2 }), soloLastShot: undefined,
+      countRemainingPieces: () => ({ white: 3, black: 2 }), soloLastShot: undefined, soloLastHumanShot: undefined,
       resetBoard: async options => { if (boardReject) throw Error('board failed'); boards.push(options); },
       setStageNumber: (runtime, number) => { runtime.stageNumber = number; }, ensureGameLoopStarted: noop,
       hideMatchResult: runtime => { runtime.winner = null; }, soloRunText: key => key,

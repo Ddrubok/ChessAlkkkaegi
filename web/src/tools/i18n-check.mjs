@@ -9,7 +9,13 @@ try {
  const flatten=d=>Object.fromEntries(Object.entries(d).flatMap(([ns,values])=>Object.entries(values).map(([key,value])=>[`${ns}.${key}`,value])));
  const dictionaries=Object.fromEntries(Object.entries(LOCALES).map(([lang,d])=>[lang,flatten(d)]));
  const keys=[...new Set(Object.values(dictionaries).flatMap(Object.keys))];
- for(const file of readdirSync(new URL('..',import.meta.url)).filter(f=>f.endsWith('.ts'))){const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');for(const match of source.matchAll(/I18nManager\.t\(["']([^"']+)["']/g))assert.ok(dictionaries.en[match[1]],file+': unknown translation '+match[1]);}
+ for(const file of readdirSync(new URL('..',import.meta.url)).filter(f=>f.endsWith('.ts'))){
+  const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  for(const [,key,concatenated] of source.matchAll(/I18nManager\.t\(\s*["']([^"']+)["']\s*(\+)?/g)){
+   const exists=concatenated ? Object.keys(dictionaries.en).some(candidate=>candidate.startsWith(key)) : Object.hasOwn(dictionaries.en,key);
+   assert.ok(exists,file+': unknown translation '+key);
+  }
+ }
  const parameters=text=>[...text.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort();
  for(const {code} of SUPPORTED_LANGUAGES) {
   for(const key of keys) {const text=dictionaries[code][key];assert.ok(typeof text==='string'&&text.trim(),`${code}: missing ${key}`);assert.deepEqual(parameters(text),parameters(dictionaries.en[key]),`${code}: parameters for ${key}`);if(code!=='ko')assert.ok(!/[가-힣]/.test(text),`${code}: Korean in ${key}`);}
