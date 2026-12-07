@@ -12,10 +12,12 @@ export type SoloRunTextKey =
   | "settled" | "ownedUpgrade" | "shooterOut" | "speedAtFull" | "appliedMass" | "appliedSize"
   | "selectUpgrade" | "selectOwnUpgrade" | "sameValue" | "nextFormation" | "formationChoice" | "previousPower"
   | "matchMenu" | "returnWarning" | "runInProgress" | "stageFromBeginning"
-  | "stageCleared" | "chooseNextUpgrade" | "lockedStageHint" | "reviewResult";
+  | "stageCleared" | "chooseNextUpgrade" | "lockedStageHint" | "reviewResult"
+  | "nearPawnShot" | "farRookShot";
 
 const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
   ko: {
+    nearPawnShot: "폰으로 가까운 폰을 밀까?", farRookShot: "룩으로 먼 룩을 노릴까?",
     reviewResult: "결과 확인",
     matchMenu: "대국 메뉴", returnWarning: "메뉴로 가면 현재 판은 초기화됩니다. 돌아오면 {stage}단계를 처음부터 시작합니다.", runInProgress: "진행 중인 대국", stageFromBeginning: "{stage}단계 처음부터", stageCleared: "{stage}단계 클리어", chooseNextUpgrade: "다음 단계 강화 선택", lockedStageHint: "{stage}단계를 클리어하면 다음 단계가 열립니다.",
     formationChoice: "왼쪽 룩으로 바로 노릴까, 오른쪽 나이트로 폰을 넘을까?",
@@ -32,6 +34,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "다른 세션에서 진행 상태가 바뀌었습니다.", tabOccupied: "다른 탭에서 진행 중입니다. 그 탭을 닫고 여기에서 다시 시도하세요.", lockUnavailable: "진행 상태를 잠글 수 없습니다. 잠시 후 다시 시도하세요.", invalidSave: "저장된 도전을 읽을 수 없습니다.", migrated: "이전 도전 기록을 현재 형식으로 옮겼습니다.", alreadyEnded: "이 도전은 이미 종료되었습니다.", settled: "획득 연구 포인트: {points} P",
   },
   en: {
+    nearPawnShot: "Push the nearby pawn with your pawn?", farRookShot: "Aim at the far rook with your rook?",
     reviewResult: "Review result",
     matchMenu: "Match menu", returnWarning: "Returning to the menu resets this board. Stage {stage} starts from the beginning when you return.", runInProgress: "Run in progress", stageFromBeginning: "Start Stage {stage} from the beginning", stageCleared: "Stage {stage} cleared", chooseNextUpgrade: "Choose next-stage upgrade", lockedStageHint: "Clear Stage {stage} to unlock the next stage.",
     formationChoice: "Line up the left rook, or jump a pawn with the right knight?",
@@ -47,6 +50,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "Progress changed in another session.", tabOccupied: "A run is open in another tab. Close that tab, then retry here.", lockUnavailable: "Could not lock your progress. Try again shortly.", invalidSave: "Could not read the saved run.", migrated: "Your previous run was moved to the current format.", alreadyEnded: "This run has already ended.", settled: "Research points earned: {points} P",
   },
   ja: {
+    nearPawnShot: "自分のポーンで近くのポーンを押す？", farRookShot: "自分のルークで遠くのルークを狙う？",
     reviewResult: "結果を確認",
     matchMenu: "対局メニュー", returnWarning: "メニューに戻ると現在の盤面は初期化されます。戻ったらステージ{stage}を最初から始めます。", runInProgress: "挑戦中", stageFromBeginning: "ステージ{stage}を最初から", stageCleared: "ステージ{stage}クリア", chooseNextUpgrade: "次のステージの強化を選択", lockedStageHint: "ステージ{stage}をクリアすると次のステージが開放されます。",
     formationChoice: "左のルークで直線を狙う？ 右のナイトでポーンを越える？",
@@ -62,6 +66,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "別のセッションで進行状況が変更されました。", tabOccupied: "別のタブでプレイ中です。そのタブを閉じてから、こちらで再試行してください。", lockUnavailable: "進行状況をロックできません。少し待ってから再試行してください。", invalidSave: "保存されたランを読み込めません。", migrated: "以前のランを現在の形式に移行しました。", alreadyEnded: "このランはすでに終了しています。", settled: "獲得研究ポイント: {points} P",
   },
   "zh-CN": {
+    nearPawnShot: "用自己的兵推近处的兵？", farRookShot: "用自己的车瞄准远处的车？",
     reviewResult: "查看结果",
     matchMenu: "对局菜单", returnWarning: "返回菜单会重置当前棋盘。回来后将从头开始第{stage}关。", runInProgress: "挑战进行中", stageFromBeginning: "从头开始第{stage}关", stageCleared: "第{stage}关已通关", chooseNextUpgrade: "选择下一关强化", lockedStageHint: "通关第{stage}关即可解锁下一关。",
     formationChoice: "用左边的车直击，还是用右边的马跃过兵？",
@@ -77,6 +82,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "进度已在另一会话中更改。", tabOccupied: "另一个标签页正在进行游戏。请关闭该标签页，然后在此重试。", lockUnavailable: "无法锁定进度。请稍后重试。", invalidSave: "无法读取已保存的挑战。", migrated: "上次挑战已迁移到当前格式。", alreadyEnded: "本次挑战已经结束。", settled: "获得研究积分：{points} P",
   },
   de: {
+    nearPawnShot: "Den nahen Bauern mit deinem Bauern schieben?", farRookShot: "Mit deinem Turm auf den fernen Turm zielen?",
     reviewResult: "Ergebnis ansehen",
     matchMenu: "Partiemenü", returnWarning: "Beim Zurückkehren zum Menü wird das Brett zurückgesetzt. Etappe {stage} beginnt danach von vorn.", runInProgress: "Lauf läuft", stageFromBeginning: "Etappe {stage} von vorn beginnen", stageCleared: "Etappe {stage} geschafft", chooseNextUpgrade: "Verbesserung für die nächste Etappe wählen", lockedStageHint: "Schließe Etappe {stage} ab, um die nächste freizuschalten.",
     formationChoice: "Links mit dem Turm zielen oder rechts mit dem Springer über den Bauern springen?",
@@ -92,6 +98,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "Der Fortschritt wurde in einer anderen Sitzung geändert.", tabOccupied: "Ein Durchlauf ist in einem anderen Tab geöffnet. Schließe den Tab und versuche es hier erneut.", lockUnavailable: "Fortschritt konnte nicht gesperrt werden. Bitte versuche es später erneut.", invalidSave: "Gespeicherter Durchlauf konnte nicht gelesen werden.", migrated: "Dein vorheriger Durchlauf wurde ins aktuelle Format übertragen.", alreadyEnded: "Dieser Durchlauf ist bereits beendet.", settled: "Erhaltene Forschungspunkte: {points} P",
   },
   fr: {
+    nearPawnShot: "Pousser le pion proche avec ton pion ?", farRookShot: "Viser la tour lointaine avec ta tour ?",
     reviewResult: "Voir le résultat",
     matchMenu: "Menu de partie", returnWarning: "Retourner au menu réinitialise le plateau. À votre retour, l’étape {stage} recommencera depuis le début.", runInProgress: "Partie en cours", stageFromBeginning: "Recommencer l’étape {stage}", stageCleared: "Étape {stage} terminée", chooseNextUpgrade: "Choisir une amélioration pour la prochaine étape", lockedStageHint: "Terminez l’étape {stage} pour débloquer la suivante.",
     formationChoice: "Viser avec la tour à gauche ou sauter le pion avec le cavalier à droite ?",
@@ -107,6 +114,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "La progression a changé dans une autre session.", tabOccupied: "Une partie est ouverte dans un autre onglet. Fermez cet onglet, puis réessayez ici.", lockUnavailable: "Impossible de verrouiller la progression. Réessayez plus tard.", invalidSave: "Impossible de lire la partie enregistrée.", migrated: "Votre ancienne partie a été convertie au format actuel.", alreadyEnded: "Cette partie est déjà terminée.", settled: "Points de recherche gagnés : {points} P",
   },
   es: {
+    nearPawnShot: "¿Empujar el peón cercano con tu peón?", farRookShot: "¿Apuntar a la torre lejana con tu torre?",
     reviewResult: "Ver resultado",
     matchMenu: "Menú de partida", returnWarning: "Volver al menú reinicia el tablero. Al regresar, la etapa {stage} comenzará desde el principio.", runInProgress: "Partida en curso", stageFromBeginning: "Empezar la etapa {stage} desde el principio", stageCleared: "Etapa {stage} superada", chooseNextUpgrade: "Elegir mejora para la siguiente etapa", lockedStageHint: "Supera la etapa {stage} para desbloquear la siguiente.",
     formationChoice: "¿Apuntas con la torre izquierda o saltas el peón con el caballo derecho?",
@@ -122,6 +130,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "El progreso cambió en otra sesión.", tabOccupied: "Hay una partida abierta en otra pestaña. Ciérrala y vuelve a intentarlo aquí.", lockUnavailable: "No se pudo bloquear el progreso. Inténtalo de nuevo en breve.", invalidSave: "No se pudo leer la partida guardada.", migrated: "Tu partida anterior se convirtió al formato actual.", alreadyEnded: "Esta partida ya terminó.", settled: "Puntos de investigación obtenidos: {points} P",
   },
   ru: {
+    nearPawnShot: "Толкнуть ближнюю пешку своей пешкой?", farRookShot: "Прицелиться своей ладьёй в дальнюю ладью?",
     reviewResult: "Посмотреть результат",
     matchMenu: "Меню партии", returnWarning: "При возврате в меню доска сбросится. После возвращения этап {stage} начнётся сначала.", runInProgress: "Прохождение идёт", stageFromBeginning: "Начать этап {stage} сначала", stageCleared: "Этап {stage} пройден", chooseNextUpgrade: "Выбрать улучшение для следующего этапа", lockedStageHint: "Пройдите этап {stage}, чтобы открыть следующий.",
     formationChoice: "Прямой удар ладьёй слева или прыжок конём через пешку справа?",
@@ -137,6 +146,7 @@ const COPY: Record<LanguageCode, Record<SoloRunTextKey, string>> = {
     conflict: "Прогресс изменился в другой сессии.", tabOccupied: "Игра открыта в другой вкладке. Закройте её и повторите попытку здесь.", lockUnavailable: "Не удалось заблокировать прогресс. Повторите попытку позже.", invalidSave: "Не удалось прочитать сохранённое прохождение.", migrated: "Прошлое прохождение перенесено в текущий формат.", alreadyEnded: "Это прохождение уже завершено.", settled: "Получено очков исследования: {points} P",
   },
   "pt-BR": {
+    nearPawnShot: "Empurrar o peão próximo com seu peão?", farRookShot: "Mirar na torre distante com sua torre?",
     reviewResult: "Ver resultado",
     matchMenu: "Menu da partida", returnWarning: "Voltar ao menu reinicia o tabuleiro. Ao retornar, a fase {stage} começará do início.", runInProgress: "Partida em andamento", stageFromBeginning: "Começar a fase {stage} do início", stageCleared: "Fase {stage} concluída", chooseNextUpgrade: "Escolher melhoria para a próxima fase", lockedStageHint: "Conclua a fase {stage} para desbloquear a próxima.",
     formationChoice: "Mirar com a torre à esquerda ou saltar o peão com o cavalo à direita?",

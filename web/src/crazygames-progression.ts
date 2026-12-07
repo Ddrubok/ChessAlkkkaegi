@@ -1,5 +1,5 @@
 import type { CardId, UpgradeCard } from "./cards";
-import { cardText, cardValueText, playerLanguage } from "./crazygames-player-copy.ts";
+import { cardText, cardValueText, compactCardEffects, playerLanguage } from "./crazygames-player-copy.ts";
 
 /** before/after are effective card bonus fractions, not final physical values. */
 export interface CardPreview {
@@ -13,6 +13,7 @@ export interface CardPreview {
 export interface CardPresentation {
   icon: string;
   effect: string;
+  compactEffect: string | null;
   tradeoff: string | null;
   bonusChange: string | null;
   appliedValues: readonly string[];
@@ -63,6 +64,7 @@ export function presentCard(card: UpgradeCard, language: string, preview?: CardP
     : measuredDetail.length ? measuredDetail.join("\n") : null;
   return {
     icon: icons[card.id], effect: copy.effect[card.id],
+    compactEffect: card.id === "size" || card.id === "weight" || card.id === "force" ? compactCardEffects[lang][card.id] : null,
     tradeoff: card.id === "giantPawn"
       ? preview?.pawnsLost !== undefined ? copy.pawnCount(preview.pawnsLost) : copy.tradeoff.giantPawn
       : card.id === "size" || card.id === "weight" ? copy.tradeoff[card.id] : null,

@@ -22,6 +22,8 @@ import { feedbackCopy } from "./feedback-copy";
 import { isCoarsePointerEnvironment } from "./input-capability";
 
 export type TutorialType = "basic" | "advanced";
+type TutorialDestination = "stage" | "power" | "opening";
+type OpeningOutcome = "pawnStayed" | "bothFell";
 
 const FIRST_SHOT_TARGET_COPY: Record<typeof I18nManager.currentLang, { instruction: string; scale: string }> = {
   ko: { instruction: "당긴 뒤 20% 근처로 줄여서 놓아 보세요.", scale: "목표 20% · 15–25%" },
@@ -36,10 +38,11 @@ const FIRST_SHOT_TARGET_COPY: Record<typeof I18nManager.currentLang, { instructi
 };
 
 export function hasFirstShotPracticeTarget(
-  platform: string, type: TutorialType, step: number, powerPractice: boolean, search: string,
+  platform: string, type: TutorialType, step: number, powerPractice: boolean, search: string, quickIntro = false,
 ): boolean {
+  const target = new URLSearchParams(search).get("practiceTarget");
   return platform === "crazygames" && type === "basic" && step === 1 && !powerPractice &&
-    new URLSearchParams(search).get("practiceTarget") !== "off";
+    (quickIntro ? target === "on" : target !== "off");
 }
 
 export function getTutorialInputMode(step: number, type: TutorialType): "classic" | "billiards" {
@@ -95,7 +98,7 @@ export class TutorialManager {
   private readonly guidePoint = new Vector3();
   private coachResizeObserver: ResizeObserver | null = null;
   private onStepCompletedCallback: ((nextStep: number) => Promise<void>) | null = null;
-  private onTutorialFinishedCallback: ((destination?: "stage" | "power") => Promise<void>) | null = null;
+  private onTutorialFinishedCallback: ((destination?: TutorialDestination) => Promise<void>) | null = null;
   private metaRuntime: MetaRuntime | null = null;
 
   /**
@@ -104,7 +107,7 @@ export class TutorialManager {
   public init(
     metaRuntime: MetaRuntime,
     onStepCompleted: (nextStep: number) => Promise<void>,
-    onTutorialFinished: (destination?: "stage" | "power") => Promise<void>,
+    onTutorialFinished: (destination?: TutorialDestination) => Promise<void>,
   ): void {
     this.metaRuntime = metaRuntime;
     this.onStepCompletedCallback = onStepCompleted;
@@ -372,6 +375,10 @@ export class TutorialManager {
     }
 
     if (this.tutorialType === "basic") {
+      if (this.quickIntro && PLATFORM.id === "crazygames" && remainingBlackPieceCount > 0) {
+        const copy = feedbackCopy();
+        return { cleared: false, hint: hadWhiteHitBlack ? copy.pawnStillOn : copy.missedPawn };
+      }
       return { cleared: this.currentStep < 3 || PLATFORM.features.solo
         ? remainingBlackPieceCount === 0
         : !remainingBlackPieces.some(p => p.type === "King") };
@@ -411,7 +418,7 @@ export class TutorialManager {
   /**
    * 현재 단계 완료 처리 및 다음 단계 전환 / 최종 완료 연출
    */
-  public async handleStepSuccess(): Promise<void> {
+  public async handleStepSuccess(ownPawnOnBoard?: boolean): Promise<void> {
     if (!this.isActive || this.isTransitioning) return;
     this.isTransitioning = true;
     const generation = this.generation;
@@ -421,7 +428,10 @@ export class TutorialManager {
     }
     const stepInfo = getTutorialStepInfo(this.currentStep, this.tutorialType);
 
-    this.updateCoachMessage(stepInfo.successMessage, true);
+    const openingOutcome = this.quickIntro && PLATFORM.id === "crazygames" && ownPawnOnBoard !== undefined
+      ? ownPawnOnBoard ? "pawnStayed" : "bothFell"
+      : undefined;
+    this.updateCoachMessage(openingOutcome ? feedbackCopy()[openingOutcome] : stepInfo.successMessage, true);
 
     await new Promise((r) => setTimeout(r, 1200));
     if (!this.isActive || this.generation !== generation) return;
@@ -430,7 +440,7 @@ export class TutorialManager {
       // One real knockout is the quick introduction, not the full three-step
       // basic tutorial. Its existing 100P reward remains attached to that course.
       writeSoloIntro(progressStorage.owner, "complete");
-      this.showPracticeChoice(false);
+      this.showPracticeChoice(false, openingOutcome);
       return;
     }
 
@@ -447,7 +457,7 @@ export class TutorialManager {
     }
   }
 
-  public async retryStep(): Promise<void> {
+  public async retryStep(hint?: string): Promise<void> {
     if (!this.isActive || this.isTransitioning) return;
     this.isTransitioning = true;
     const generation = this.generation;
@@ -459,6 +469,7 @@ export class TutorialManager {
     if (this.generation === generation) {
       this.isTransitioning = false;
       this.renderCoachOverlay();
+      if (hint && this.quickIntro && PLATFORM.id === "crazygames") this.showFailureHint(hint);
     }
   }
 
@@ -533,8 +544,9 @@ export class TutorialManager {
   public renderCoachOverlay(): void {
     if (!this.isActive) return;
     const firstShotTarget = hasFirstShotPracticeTarget(
-      PLATFORM.id, this.tutorialType, this.currentStep, this.powerPractice, window.location.search,
+      PLATFORM.id, this.tutorialType, this.currentStep, this.powerPractice, window.location.search, this.quickIntro,
     );
+    const knockoutOpening = PLATFORM.id === "crazygames" && this.quickIntro;
     if (firstShotTarget) document.body.dataset.firstShotPracticeTarget = "true";
     else delete document.body.dataset.firstShotPracticeTarget;
     if (!this.overlayElement) {
@@ -556,16 +568,21 @@ export class TutorialManager {
         ? I18nManager.t("lobby.mode_tutorial_advanced")
         : I18nManager.t("lobby.mode_tutorial");
     const badgePrefix = rawBadge.replace(/\n/g, " ");
+    const opening = this.quickIntro ? soloCopy() : null;
+    const title = practice ? "30–50%" : opening?.pull ?? stepInfo.title;
+    const mission = !knockoutOpening && opening ? opening.goal : practice?.practiceGoal ?? stepInfo.mission;
+    const needsGuide = this.tutorialType === "basic" ? this.currentStep >= 3 : this.currentStep !== 4;
+    const guide = knockoutOpening ? feedbackCopy().pawnRisk : practice?.practiceGuide ?? (needsGuide ? stepInfo.guide : "");
 
     this.overlayElement.innerHTML = `
       <div class="tutorial-coach-card">
         <div class="tutorial-coach-header">
-          <span class="tutorial-step-badge">${practice ? practice.practiceTitle : this.quickIntro ? soloCopy().quick : `${badgePrefix} ${this.currentStep}/${this.stepCount}`}</span>
-          <strong class="tutorial-step-title">${practice ? "30–50%" : this.quickIntro ? soloCopy().pull : stepInfo.title}</strong>
-          <button type="button" class="tutorial-skip-button">${practice ? practice.practiceExit : this.quickIntro ? soloCopy().skip : I18nManager.t("tutorial.skip_btn")}</button>
+          <span class="tutorial-step-badge">${practice?.practiceTitle ?? opening?.quick ?? `${badgePrefix} ${this.currentStep}/${this.stepCount}`}</span>
+          ${knockoutOpening ? "" : `<strong class="tutorial-step-title">${title}</strong>`}
+          <button type="button" class="tutorial-skip-button">${practice?.practiceExit ?? opening?.skip ?? I18nManager.t("tutorial.skip_btn")}</button>
         </div>
-        <div class="tutorial-mission-text">${practice ? practice.practiceGoal : this.quickIntro ? soloCopy().goal : stepInfo.mission}</div>
-        <div class="tutorial-guide-text">${practice ? practice.practiceGuide : (this.tutorialType === "basic" && this.currentStep < 3) || (this.tutorialType === "advanced" && this.currentStep === 4) ? "" : stepInfo.guide}</div>
+        <div class="tutorial-mission-text">${mission}</div>
+        <div class="tutorial-guide-text">${guide}</div>
         ${firstShotTarget ? `<div class="tutorial-first-shot-target">${FIRST_SHOT_TARGET_COPY[I18nManager.currentLang].instruction}</div>` : ""}
         ${practice ? `<div class="tutorial-practice-meter" role="status" aria-live="off"><div class="tutorial-practice-values"><span class="tutorial-practice-target">30–50%</span><span class="tutorial-practice-current" hidden></span><span class="tutorial-practice-last" hidden></span></div><div class="tutorial-practice-track"><span class="tutorial-practice-band"></span><span class="tutorial-practice-last-mark" hidden></span><span class="tutorial-practice-current-mark" hidden></span></div></div>` : ""}
         ${this.showItchSignIn ? `<div class="tutorial-itch-auth"><button type="button" class="tutorial-itch-sign-in">Sign in with itch.io</button><button type="button" class="tutorial-itch-cancel"${this.itchAuthBusy ? "" : " hidden"}>Cancel sign-in</button><p class="tutorial-itch-status" role="status" aria-live="polite"></p></div>` : ""}
@@ -649,6 +666,7 @@ export class TutorialManager {
       this.nextControl = next;
     }
     const firstShot = this.tutorialType === "basic" && this.currentStep === 1;
+    const knockoutOpening = firstShot && this.quickIntro && PLATFORM.id === "crazygames";
     const showPull = firstShot || (king && this.kingSwapped && input.mode === "billiards" && input.aimRuntime.selectedPieceId !== null && !input.strikeMode);
     const pieceId = firstShot ? this.powerPractice ? "white-pawn-d4" : "white-pawn-d6" : bishop && input.aimRuntime.selectedPieceId === null ? "white-bishop-d2" : king && !this.kingSwapped ? (input.kingSwapMode ? "white-pawn-f6" : input.aimRuntime.selectedPieceId === null ? "white-king-d2" : null) : null;
     const mesh = pieceId ? input.sceneRuntime.pieceMeshes.get(pieceId) : showPull ? input.aimParametersRuntime.redDot : undefined;
@@ -662,6 +680,7 @@ export class TutorialManager {
     if (!this.gestureElement) {
       this.gestureElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       this.gestureElement.classList.add("tutorial-gesture");
+      if (knockoutOpening) this.gestureElement.classList.add("tutorial-soft-opening");
       this.gestureElement.setAttribute("aria-hidden", "true");
       this.gestureElement.innerHTML = '<circle r="16"/><path/><circle class="tutorial-target-ring" r="17"/>' + (this.quickIntro ? '<circle class="tutorial-pull-dot" r="4"/>' : '');
       document.body.append(this.gestureElement);
@@ -685,7 +704,8 @@ export class TutorialManager {
     const guideDistance = computeEffectiveMaxDragPixels(
       { pointerType: isTouch ? "touch" : "mouse" }, canvas.height, canvas.width,
     );
-    const end = Math.min(y + pullDistanceForPower(0.4, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT), canvas.bottom - 12);
+    const pullDistance = pullDistanceForPower(0.4, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
+    const end = Math.min(y + (knockoutOpening && isTouch ? Math.max(12, pullDistance) : pullDistance), canvas.bottom - 12);
     this.gestureElement.style.display = guideDepth < -1 || guideDepth > 1 ? "none" : "block";
     const circle = this.gestureElement.querySelector("circle")!;
     circle.setAttribute("cx", String(x)); circle.setAttribute("cy", String(y));
@@ -695,8 +715,9 @@ export class TutorialManager {
       dot.setAttribute("cx", String(x));
       dot.setAttribute("cy", String(y));
       this.gestureElement.style.setProperty("--tutorial-pull", `${pullLength}px`);
-      if (document.body.dataset.firstShotPracticeTarget) {
-        const releaseDistance = pullDistanceForPower(0.2, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
+      if (knockoutOpening || document.body.dataset.firstShotPracticeTarget) {
+        const releasePower = document.body.dataset.firstShotPracticeTarget ? 0.2 : 0.17;
+        const releaseDistance = pullDistanceForPower(releasePower, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
         this.gestureElement.style.setProperty("--tutorial-release", `${Math.min(releaseDistance, pullLength)}px`);
       }
     }
@@ -766,7 +787,7 @@ export class TutorialManager {
   }
 
   /** Optional, reward-free practice never completes or pays for a tutorial course. */
-  private showPracticeChoice(practiceComplete: boolean): void {
+  private showPracticeChoice(practiceComplete: boolean, openingOutcome?: OpeningOutcome): void {
     this.stop();
     gameplay.leave("power-practice-choice");
     const copy = feedbackCopy();
@@ -777,12 +798,13 @@ export class TutorialManager {
     modal.setAttribute("aria-labelledby", "feedback-practice-heading");
     const card = document.createElement("div"); card.className = "tutorial-modal-card";
     const heading = document.createElement("h2"); heading.id = "feedback-practice-heading";
-    heading.textContent = practiceComplete ? copy.practiceSuccess : copy.firstSuccess;
+    heading.textContent = openingOutcome ? copy[openingOutcome] : practiceComplete ? copy.practiceSuccess : copy.firstSuccess;
     const description = document.createElement("p");
-    description.textContent = practiceComplete ? copy.practiceNoReward : copy.firstNext;
+    description.textContent = openingOutcome === "bothFell" ? copy.tryGentler :
+      openingOutcome === "pawnStayed" ? copy.openingNext : practiceComplete ? copy.practiceNoReward : copy.firstNext;
     const actions = document.createElement("div"); actions.className = "feedback-practice-actions";
     const status = document.createElement("p"); status.setAttribute("role", "status");
-    const addAction = (label: string, destination: "stage" | "power" | undefined, id: string) => {
+    const addAction = (label: string, destination: TutorialDestination | undefined, id: string) => {
       const button = document.createElement("button"); button.textContent = label; button.id = id;
       button.onclick = async () => {
         if (button.disabled) return;
@@ -801,7 +823,11 @@ export class TutorialManager {
       actions.append(button); return button;
     };
     if (!practiceComplete) addAction(copy.startStage, "stage", "feedback-start-stage");
-    addAction(practiceComplete ? copy.practiceRetry : copy.practice, "power", "feedback-practice-again");
+    if (openingOutcome === "bothFell") {
+      addAction(copy.retryOpening, "opening", "feedback-retry-opening");
+    } else {
+      addAction(practiceComplete ? copy.practiceRetry : copy.practice, "power", "feedback-practice-again");
+    }
     const exit = addAction(copy.menu, undefined, "feedback-practice-menu");
     card.append(heading, description, actions, status); modal.append(card);
     this.completionModal = modal; document.body.append(modal);

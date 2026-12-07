@@ -32,12 +32,14 @@ try {
   I18nManager.setLanguage(code);
   const copy=feedbackCopy();
   for(const key of Object.keys(LOCALES.en.feedback)){
-   if(key==='practiceMiss'||key==='searchingEmpty')continue;
+   if (typeof copy[key] === 'function') continue;
    assert.equal(copy[key],LOCALES[code].feedback[key],`${code}: feedback ${key}`);
   }
   assert.equal(copy.practiceMiss(42),I18nManager.t('feedback.practiceMiss',{value:42}));
   assert.ok(copy.practiceMiss(42).includes('42')&&!copy.practiceMiss(42).includes('{value}'));
   assert.equal(copy.searchingEmpty('MODE'),I18nManager.t('feedback.searchingEmpty',{mode:'MODE'}));
+  assert.equal(copy.multiOutClean(3), LOCALES[code].feedback.multiOutClean.replace('{enemy}', '3'));
+  assert.equal(copy.multiOutTrade(3, 2), LOCALES[code].feedback.multiOutTrade.replace('{enemy}', '3').replace('{own}', '2'));
   assert.ok(copy.searchingEmpty('MODE').includes('MODE')&&!copy.searchingEmpty('MODE').includes('{mode}'));
  }
  I18nManager.setLanguage('en');assert.equal(feedbackCopy().practice,'Practice a softer shot');

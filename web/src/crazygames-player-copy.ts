@@ -47,6 +47,17 @@ export const soloText: Record<LanguageCode, SoloText> = {
 };
 
 type CardText = { effect: Record<CardId, string>; tradeoff: Record<"size" | "weight" | "giantPawn", string>; scopePieces: string; scopePawns: string; pawnCount: (n: number) => string; detailPawns: string; detailProne: string; titlePawns: string; titleProne: string; pieceTypes: (n: number) => string; stats: Record<"size" | "weight" | "force", string>; pieces: Record<PieceType, string> };
+export const compactCardEffects: Record<LanguageCode, Record<"size" | "weight" | "force", string>> = {
+  ko: { size: "맞히기도, 맞기도 쉬워짐", weight: "속도 그대로, 정면 밀기 강화", force: "같은 세기로 더 빠르게 출발" },
+  en: { size: "Easier to hit and be hit", weight: "Same speed, more frontal push", force: "Same pull, faster start" },
+  ja: { size: "当てやすく、当てられやすい", weight: "初速は同じ、正面で強く押す", force: "同じ引きで初速アップ" },
+  "zh-CN": { size: "更易击中对手，也更易被击中", weight: "初速相同，正面撞击推得更远", force: "相同拉力，起步更快" },
+  de: { size: "Leichter treffen und getroffen werden", weight: "Gleiches Tempo, mehr Schub frontal", force: "Gleicher Zug, schnellerer Start" },
+  fr: { size: "Plus facile de toucher et d’être touché", weight: "Même vitesse, plus de poussée de face", force: "Même traction, départ plus rapide" },
+  es: { size: "Más fácil golpear y recibir golpes", weight: "Misma velocidad, más empuje frontal", force: "Mismo tirón, salida más rápida" },
+  ru: { size: "Легче попасть и в соперника, и в вас", weight: "Та же скорость, сильнее толчок в лоб", force: "Та же оттяжка, старт быстрее" },
+  "pt-BR": { size: "Mais fácil acertar e ser atingido", weight: "Mesma velocidade, mais empurrão de frente", force: "Mesma puxada, saída mais rápida" },
+};
 const pieceNames: Record<LanguageCode, Record<PieceType, string>> = {
   ko: { Pawn: "폰", Knight: "나이트", Bishop: "비숍", Rook: "룩", Queen: "퀸", King: "킹" }, en: { Pawn: "Pawn", Knight: "Knight", Bishop: "Bishop", Rook: "Rook", Queen: "Queen", King: "King" },
   ja: { Pawn: "ポーン", Knight: "ナイト", Bishop: "ビショップ", Rook: "ルーク", Queen: "クイーン", King: "キング" }, "zh-CN": { Pawn: "兵", Knight: "马", Bishop: "象", Rook: "车", Queen: "后", King: "王" },

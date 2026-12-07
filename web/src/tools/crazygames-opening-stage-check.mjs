@@ -30,6 +30,12 @@ for (const portal of [false, true]) {
       const options = { gameMode: "stage", stageNumber };
       const opening = getCrazyGamesOpeningStageInstances(stageNumber);
       assert.equal(opening.length, count * 2);
+      if (stageNumber === 1) {
+        assert.deepEqual(opening.map(piece => piece.id), [
+          "white-pawn-c2", "white-pawn-d2", "white-pawn-f2",
+          ...(portal ? ["black-pawn-c8", "black-pawn-d6", "black-pawn-d8"] : ["black-pawn-c7", "black-pawn-d7", "black-pawn-f7"]),
+        ]);
+      }
       const selected = selectStageSpawnInstances(PIECE_INSTANCES, options);
       assert.equal(selected.length, portal ? count * 2 : 32);
       if (portal) {

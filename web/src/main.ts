@@ -458,6 +458,7 @@ async function bootstrap(): Promise<void> {
   let tutorialInputModeBeforeStart: InputMode | null = null;
   let launchPowerPractice = false;
   const clearStageTip = () => app.querySelector(".feedback-stage-tip")?.remove();
+  const stageOneCueSeenThisSession = new Set<string>();
   let activeOnlineMatchMode: "classic" | "strategy" = "classic";
   let selectedHotseatMapId = DEFAULT_HOTSEAT_MAP_ID;
   let startModeAction:
@@ -993,6 +994,17 @@ async function bootstrap(): Promise<void> {
       : trackedMasteryText(progressStorage),
   });
   const weeklyHud = createWeeklyChallengeHud(app);
+  const shotResult = document.createElement("span");
+  shotResult.dataset.shotResult = "";
+  shotResult.setAttribute("role", "status");
+  turnHud.objectiveBadge.append(shotResult);
+  let shotResultTimer: number | undefined;
+  const clearShotResult = () => {
+    window.clearTimeout(shotResultTimer);
+    shotResult.textContent = "";
+    shotResult.style.visibility = "";
+    if (shotResult.parentElement !== turnHud.objectiveBadge) turnHud.objectiveBadge.append(shotResult);
+  };
   let weeklyHudLanguage = I18nManager.getLanguage();
   let weeklyHudCopy = weeklyChallengeCopy();
   let appliedEnemyBuffStepScale =
@@ -1233,6 +1245,7 @@ async function bootstrap(): Promise<void> {
           clearStageTip();
           if (gameMode === "tutorial") tutorialManager.recordPracticeShot(request.normalizedPower);
           if (PLATFORM.features.solo && gameMode === "stage" && soloRun?.phase === "stage-ready" && binding?.instance.side === "white") {
+            if (shotResult.textContent) clearShotResult();
             soloPendingHumanShot = { id: binding.instance.id, piece: binding.instance.type, power: request.normalizedPower };
             if (soloRun.pendingRetryShot?.piece === binding.instance.type) {
               commitSoloRun(acknowledgeSoloRetryPowerReminder(soloRun));
@@ -1460,6 +1473,7 @@ async function bootstrap(): Promise<void> {
   const resetBoard = async (
     requestedOptions?: StageSpawnOptions,
   ): Promise<void> => {
+    clearShotResult();
     soloLastShot = undefined;
     soloPendingHumanShot = undefined;
     soloLastHumanShot = undefined;
@@ -1803,15 +1817,29 @@ async function bootstrap(): Promise<void> {
     }
     if (PLATFORM.features.solo && stageOptions.gameMode === "stage" && [1, 2, 3, 7].includes(stageOptions.stageNumber)) {
       const copy = feedbackCopy();
-      const tip = document.createElement("aside"); tip.className = "feedback-stage-tip";
-      tip.setAttribute("aria-label", I18nManager.t("lobby.mode_stage"));
-      const close = document.createElement("button"); close.textContent = "×";
-      close.setAttribute("aria-label", I18nManager.t("common.close")); close.onclick = clearStageTip;
-      const text = document.createElement("span");
-      text.textContent = stageOptions.stageNumber === 1
-        ? formatStageOneSurvivorsGoal(getStageOneSurvivorsBest(progressStorage.owner)) ?? copy.stageOpening
-        : stageOptions.stageNumber === 2 ? copy.rookChoice : stageOptions.stageNumber === 3 ? copy.knightChoice : copy.pocketWall;
-      tip.append(close, text); turnHud.element.append(tip);
+      const stageOneBest = stageOptions.stageNumber === 1 ? getStageOneSurvivorsBest(progressStorage.owner) : null;
+      const cueKey = `ca_cg_stage1_opening_cue_v1:${progressStorage.owner === null ? "guest" : `account:${encodeURIComponent(progressStorage.owner)}`}`;
+      let showOpeningCue = false;
+      if (PLATFORM.id === "crazygames" && stageOptions.stageNumber === 1 && stageOneBest === null &&
+          getMaxClearedStage(metaRuntime.storage) === 0 && !stageOneCueSeenThisSession.has(cueKey)) {
+        try { showOpeningCue = localStorage.getItem(cueKey) !== "seen"; }
+        catch { showOpeningCue = true; }
+      }
+      if (PLATFORM.id !== "crazygames" || stageOptions.stageNumber !== 1 || stageOneBest !== null || showOpeningCue) {
+        const tip = document.createElement("aside"); tip.className = "feedback-stage-tip";
+        tip.setAttribute("aria-label", I18nManager.t("lobby.mode_stage"));
+        const close = document.createElement("button"); close.textContent = "×";
+        close.setAttribute("aria-label", I18nManager.t("common.close")); close.onclick = clearStageTip;
+        const text = document.createElement("span");
+        text.textContent = stageOptions.stageNumber === 1
+          ? showOpeningCue ? copy.stageOneOpeningCue : formatStageOneSurvivorsGoal(stageOneBest) ?? copy.stageOpening
+          : stageOptions.stageNumber === 2 ? copy.rookChoice : stageOptions.stageNumber === 3 ? copy.knightChoice : copy.pocketWall;
+        tip.append(close, text); turnHud.element.append(tip);
+        if (showOpeningCue) {
+          stageOneCueSeenThisSession.add(cueKey);
+          try { localStorage.setItem(cueKey, "seen"); } catch { /* Session still suppresses retries. */ }
+        }
+      }
     }
     console.info(
       `[대국] 다시 시작 완료: 백 선공, 물리 ${physicsRuntime.pieces.size}/${expectedPieceCount}, 렌더 ${sceneRuntime.pieceMeshes.size}/${expectedPieceCount}, 수면 ${sleepingCount}/${expectedPieceCount}`,
@@ -2056,10 +2084,21 @@ async function bootstrap(): Promise<void> {
         soloLastHumanShot = shot && { piece: shot.piece, power: shot.power,
           shooterOut: evidence.removedPieces.some(piece => piece.id === shot.id) };
       }
-      soloPendingHumanShot = undefined;
       soloLastShot = { ownOut: evidence.removedPieces.filter(p => p.side === "white").length,
         enemyOut: evidence.removedPieces.filter(p => p.side === "black").length, forced: evidence.forced,
         byAI: evidence.launchingSide === "black" };
+      if (PLATFORM.id === "crazygames" && !soloLastShot.byAI && soloPendingHumanShot && soloLastShot.enemyOut >= 2) {
+        clearShotResult();
+        const { enemyOut, ownOut } = soloLastShot;
+        const copy = feedbackCopy();
+        shotResult.textContent = ownOut ? copy.multiOutTrade(enemyOut, ownOut) : copy.multiOutClean(enemyOut);
+        shotResultTimer = window.setTimeout(() => {
+          // Keep the result buttons in place if the winning shot ended the match.
+          if (shotResult.parentElement === turnHud.objectiveBadge) shotResult.textContent = "";
+          else shotResult.style.visibility = "hidden";
+        }, 2400);
+      }
+      soloPendingHumanShot = undefined;
     }
     const run = masteryRun;
     if (!run || run.mode !== (gameModeRuntime?.mode ?? "hotseat")) return;
@@ -2101,7 +2140,8 @@ async function bootstrap(): Promise<void> {
     }
     if (gameModeRuntime?.mode === "tutorial") {
       if (!tutorialManager.isActive || tutorialManager.isTransitioning) return;
-      const remainingBlack = [...physicsRuntime.pieces.values()].filter(
+      const remainingPieces = [...physicsRuntime.pieces.values()];
+      const remainingBlack = remainingPieces.filter(
         (p) => p.instance.side === "black",
       );
       const hasCustomStrikePoint =
@@ -2114,16 +2154,16 @@ async function bootstrap(): Promise<void> {
         hasCustomStrikePoint,
       );
 
-      const ownKingLost = tutorialManager.isMatchStep && ![...physicsRuntime.pieces.values()].some(p =>
+      const ownKingLost = tutorialManager.isMatchStep && !remainingPieces.some(p =>
         p.instance.side === "white" && (PLATFORM.features.solo && tutorialManager.tutorialType === "basic" || p.instance.type === "King"));
       if (checkResult.cleared && !ownKingLost) {
-        void tutorialManager.handleStepSuccess();
+        void tutorialManager.handleStepSuccess(remainingPieces.some(p => p.instance.side === "white"));
       } else if (!tutorialManager.isMatchStep || ownKingLost) {
         if (checkResult.hint) {
           tutorialManager.showFailureHint(checkResult.hint);
         }
         else tutorialManager.showFailureHint(I18nManager.t("common.retry"));
-        void tutorialManager.retryStep();
+        void tutorialManager.retryStep(checkResult.hint);
       }
     }
   };
@@ -2162,7 +2202,7 @@ async function bootstrap(): Promise<void> {
           }, assets.meta, physicsRuntime.pieces.values(), tuningRuntime.settings.maxLaunchSpeed, I18nManager.getLanguage()),
         }];
       })));
-      if ((run.stage === 3 || run.stage === 4) && PLATFORM.id === "crazygames") {
+      if (PLATFORM.id === "crazygames" && [1, 3, 4].includes(run.stage)) {
         showNextFormation(matchRuntime, cards, {
           gameMode: "stage", stageNumber: run.stage + 1, runCards: run.cards, permanentUpgrades: metaRuntime.state.upgrades,
           enemyBuffStepScale: tuningRuntime.settings.enemyStageBuffScale, cardEffectScale: tuningRuntime.settings.cardEffectScale,
@@ -2419,6 +2459,7 @@ async function bootstrap(): Promise<void> {
       saveMaxClearedStage(metaRuntime.storage, completedStage);
       if (currentSoloRun()?.phase === "ending") void settleSoloRun();
       else presentSoloRun();
+      if (!soloLastShot?.byAI && shotResult.textContent) matchRuntime.winnerHeading.after(shotResult);
       return;
     }
     if (gameMode === "stage") {
@@ -3191,6 +3232,7 @@ async function bootstrap(): Promise<void> {
     );
   });
   returnToMenuAction = async (): Promise<void> => {
+    clearShotResult();
     clearStageTip();
     marketingRuntime.abortMatch("menu_exit");
     weeklyHud.element.hidden = true;
@@ -3525,6 +3567,11 @@ async function bootstrap(): Promise<void> {
     async (destination) => {
       if (destination === "stage") await startLobbyMode(menuRuntime, "stage", 1);
       else if (destination === "power") await menuRuntime.onOpenPowerPractice?.();
+      else if (destination === "opening") {
+        launchQuickIntro = true;
+        try { await startLobbyMode(menuRuntime, "tutorial", 1, "basic"); }
+        finally { launchQuickIntro = false; }
+      }
       else await returnToMainMenu(menuRuntime);
     },
   );

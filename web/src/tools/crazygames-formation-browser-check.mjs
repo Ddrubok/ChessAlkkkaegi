@@ -11,9 +11,11 @@ const server = await createServer({ root: process.cwd(), mode: 'crazygames', log
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
-  for (const stage of [4, 5]) for (const fontSize of [16, 24]) {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
-    await page.route(`http://127.0.0.1:${port}/`, route => route.fulfill({ contentType: 'text/html', body: '<html><head><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/crazygames-progression.css"></head><body><main id="app"></main></body></html>' }));
+  const cases = [2, 4, 5].flatMap(stage => [16, 24].map(fontSize => ({ stage, fontSize, width: 390, height: 844 })));
+  cases.push({ stage: 2, fontSize: 16, width: 800, height: 450 }, { stage: 2, fontSize: 16, width: 821, height: 462 });
+  for (const { stage, fontSize, width, height } of cases) {
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+    await page.route(`http://127.0.0.1:${port}/`, route => route.fulfill({ contentType: 'text/html', body: '<html><head><link rel="stylesheet" href="/src/solo-run.css"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/crazygames-progression.css"></head><body><main id="app"></main></body></html>' }));
     await page.goto(`http://127.0.0.1:${port}/`);
     const result = await page.evaluate(async ({ stageNumber, fontSize }) => {
       document.documentElement.style.fontSize = `${fontSize}px`;
@@ -28,6 +30,20 @@ try {
         { size: { before: .1, after: .1, appliedValues: [{piece:'Pawn',stat:'size',before:1,after:1}] }, giantPawn: { pawnsLost: 4 } });
       showNextFormation(runtime, cards, { gameMode: 'stage', stageNumber, runCards: createRunCardState(), cardEffectScale: 1 }, await (await fetch('/assets/chess-set.meta.json')).json());
       const panel = runtime.overlay.querySelector('.match-result-panel');
+      if (innerWidth > innerHeight) {
+        runtime.overlay.dataset.soloRunState = 'awaiting-card';
+        const bounds = panel.getBoundingClientRect();
+        const title = runtime.winnerHeading.getBoundingClientRect();
+        const preview = panel.querySelector('.stage-formation').getBoundingClientRect();
+        const choices = runtime.cardChoices.getBoundingClientRect();
+        if (title.right > preview.left || preview.bottom > choices.top || panel.scrollTop !== 0)
+          throw Error(`Reward header and choices misplaced at ${innerWidth}×${innerHeight}`);
+        for (const el of panel.querySelectorAll('.upgrade-card, .cg-card-copy, .cg-card-effect:not(.cg-card-effect--full), summary')) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height || r.left < bounds.left || r.right > bounds.right || r.top < bounds.top || r.bottom > Math.min(innerHeight, bounds.bottom))
+            throw Error(`Reward clipped at ${innerWidth}×${innerHeight}: ${el.textContent}`);
+        }
+      }
       const whiteBefore = runtime.resultDetails.querySelectorAll('.formation-piece.white').length;
       const defaultPreview = runtime.resultDetails.querySelector('.stage-formation figcaption span')?.textContent ?? '';
       runtime.cardChoices.querySelectorAll('.upgrade-card')[1].focus();
@@ -46,10 +62,26 @@ try {
       last.focus();
       const prone = runtime.resultDetails.querySelector('.formation-piece.prone') !== null;
       const focusedPreview = last.getAttribute('aria-current') === 'true' && committed === 0;
+      const lines = [...runtime.resultDetails.querySelectorAll('.formation-shot-line')];
+      if (stageNumber === 2) for (const [label, from, to] of [
+        ['nearPawnShot', 'white-pawn-d3', 'black-pawn-d5'],
+        ['farRookShot', 'white-rook-e1', 'black-rook-e8'],
+      ]) {
+        const board = runtime.resultDetails.querySelector('.formation-board');
+        const line = board.querySelector(`[data-shot="${label}"]`);
+        const start = board.querySelector(`[data-piece="${from}"]`);
+        const end = board.querySelector(`[data-piece="${to}"]`);
+        if (!line || line.style.left !== start.style.left || line.style.left !== end.style.left ||
+          line.style.top !== end.style.top || Math.abs(parseFloat(getComputedStyle(line).bottom) -
+          board.clientHeight * (1 - parseFloat(start.style.top) / 100)) > 1 ||
+          !runtime.resultDetails.querySelector(`figcaption [data-shot="${label}"]`)?.textContent?.trim()) {
+          throw Error(`Missing or misplaced ${label} on the selected card`);
+        }
+      }
       const hole = runtime.resultDetails.querySelector('.formation-hole') !== null;
       const rules = runtime.resultDetails.querySelector('.formation-rules')?.textContent ?? '';
       panel.scrollTop = panel.scrollHeight;
-      return { visible, initialScroll, detailOpened, prone, focusedPreview, hole, rules, whiteBefore, whiteAfterGiant, defaultPreview, focusedLabel, committed, ineffectiveShown: runtime.cardChoices.textContent.includes('current value stays the same'), scrollable: panel.scrollHeight > panel.clientHeight, bottomReachable: Math.abs(panel.scrollTop + panel.clientHeight - panel.scrollHeight) <= 2 };
+      return { visible, initialScroll, detailOpened, prone, focusedPreview, shotLines: lines.length, hole, rules, whiteBefore, whiteAfterGiant, defaultPreview, focusedLabel, committed, ineffectiveShown: runtime.cardChoices.textContent.includes('current value stays the same'), scrollable: panel.scrollHeight > panel.clientHeight, bottomReachable: Math.abs(panel.scrollTop + panel.clientHeight - panel.scrollHeight) <= 2 };
     }, { stageNumber: stage, fontSize });
     if (fontSize === 16) assert.ok(result.visible.every(Boolean), `Stage ${stage} at ${fontSize}px cards: ${JSON.stringify(result)}`);
     assert.ok(result.detailOpened && result.focusedPreview && result.prone && result.bottomReachable, `Stage ${stage} at ${fontSize}px interaction: ${JSON.stringify(result)}`);
@@ -58,10 +90,11 @@ try {
     else assert.ok(result.scrollable, `Stage ${stage} at large font should remain scrollable`);
     assert.ok(result.whiteBefore > result.whiteAfterGiant && result.ineffectiveShown, `Stage ${stage} card outcomes: ${JSON.stringify(result)}`);
     assert.equal(result.hole, stage === 5);
+    assert.equal(result.shotLines, stage === 2 ? 2 : 0);
     if (stage === 5) assert.ok(result.rules.includes('20 seconds') && result.rules.includes('d4'));
     await page.close();
   }
-  console.log('PASS CrazyGames 390×844 Stage 3/4 rewards at 16/24px: three cards, details, focus, prone preview, Stage 5 hole and clock');
+  console.log('PASS CrazyGames reward previews at 390×844 (16/24px), 800×450 and 821×462: first-view choices, shot lines, focus, prone preview, hole and clock');
 } finally {
   await browser.close();
   await server.close();

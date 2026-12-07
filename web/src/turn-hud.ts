@@ -6,6 +6,7 @@ import { I18nManager } from "./i18n";
 
 export interface TurnHudRuntime {
   element: HTMLElement;
+  objectiveBadge: HTMLElement;
   update: (now: number, frameDelta: number) => void;
   reset: () => void;
   destroy: () => void;
@@ -125,6 +126,8 @@ export function createTurnHud(
   const objectiveBadge = document.createElement("div");
   objectiveBadge.className = "mastery-hud-objective";
   objectiveBadge.hidden = true;
+  const objectiveText = document.createElement("span");
+  objectiveBadge.appendChild(objectiveText);
   container.appendChild(objectiveBadge);
 
   parent.appendChild(container);
@@ -187,7 +190,7 @@ export function createTurnHud(
     const objective = options.getTrackedObjective?.() ?? null;
     if (objectiveBadge.hidden !== (objective === null)) objectiveBadge.hidden = objective === null;
     if (objectiveHost && objectiveHost.hidden !== (objective === null)) objectiveHost.hidden = objective === null;
-    if (objectiveBadge.textContent !== (objective ?? "")) objectiveBadge.textContent = objective ?? "";
+    if (objectiveText.textContent !== (objective ?? "")) objectiveText.textContent = objective ?? "";
 
     const mainDisplay = isPuzzle ? "none" : "inline-flex";
     if (mainBadge.style.display !== mainDisplay) mainBadge.style.display = mainDisplay;
@@ -296,6 +299,7 @@ export function createTurnHud(
 
   return {
     element: container,
+    objectiveBadge,
     update,
     reset,
     destroy,

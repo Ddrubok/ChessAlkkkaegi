@@ -1,0 +1,12 @@
+<ko-KR>
+• 첫 샷 연습에서는 흰 폰을 당겨 검은 폰을 장외로 밀어냅니다. 두 폰이 함께 떨어지면 같은 샷을 다시 시도할 수 있습니다.
+• 1단계의 첫 배치를 바꾸고, 처음 도전할 때 왼쪽 폰과 가운데 두 폰 중 어느 쪽을 노릴지 안내합니다.
+• 한 번에 상대 말 여러 개를 장외로 보낸 샷은 결과를 바로 보여 줍니다. 내 말이 함께 떨어졌는지도 확인할 수 있습니다.
+• 1단계 승리 후 강화 선택 화면에서 2단계의 두 가지 샷 경로를 미리 볼 수 있습니다. 낮은 가로 화면에서도 스크롤 없이 강화 세 장의 효과를 비교할 수 있습니다.
+</ko-KR>
+<en-US>
+• In first-shot practice, pull back the white pawn and release to knock the black pawn off the board. If both pawns fall, you can try the shot again.
+• Stage 1 has a new starting formation, with a first-time prompt to choose between the pawn on the left and the two lined up in the middle.
+• Shots that knock out multiple enemy pieces show the result right away, including any of your own pieces that fell.
+• After winning Stage 1, the upgrade screen previews two shot paths on the Stage 2 board. You can now compare all three upgrades without scrolling on short landscape screens.
+</en-US>

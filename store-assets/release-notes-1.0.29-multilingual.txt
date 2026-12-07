@@ -1,0 +1,12 @@
+<ko-KR>
+• 기존 연습과 단계 대국을 계속 즐길 수 있도록 앱 빌드를 업데이트했습니다.
+</ko-KR>
+<en-US>
+• Updated the app build for continued play of the existing practice and stage modes.
+</en-US>
+<ja-JP>
+• 既存の練習モードとステージ対局を引き続き楽しめるよう、アプリのビルドを更新しました。
+</ja-JP>
+<fr-FR>
+• Mise à jour de l'application pour continuer à profiter des modes d'entraînement et des niveaux existants.
+</fr-FR>

@@ -11,6 +11,10 @@ import { TURN_TIME_LIMIT_SECONDS } from "./turn-hud";
 import { computeStageBoardCellScale, computeStageBoardHalfExtent, computeStagePieceScale, computeStageSpawnPose, selectStageSpawnInstances, type StageSpawnOptions } from "./stage";
 
 const symbols: Record<PieceType, string> = { Pawn: "♟", Knight: "♞", Rook: "♜", King: "♚", Queen: "♛", Bishop: "♝" };
+const stageTwoShots = [
+  { label: "nearPawnShot", from: "white-pawn-d3", to: "black-pawn-d5" },
+  { label: "farRookShot", from: "white-rook-e1", to: "black-rook-e8" },
+] as const;
 
 export function showNextFormation(runtime: MatchRuntime, cards: readonly UpgradeCard[],
   options: StageSpawnOptions & { runCards: RunCardState }, meta: ChessSetMeta): void {
@@ -27,7 +31,7 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
   const copy = formationText[playerLanguage(I18nManager.getLanguage())];
   choice.textContent = options.stageNumber === 4 ? soloRunText("formationChoice") : "";
   caption.append(title, cardName);
-  if (choice.textContent) caption.append(choice);
+  if (options.stageNumber === 2 || choice.textContent) caption.append(choice);
   const squares: string[] = [];
   for (const hole of getBoardHoleCells(options.gameMode, options.stageNumber)) {
     for (let rank = hole.firstRank; rank <= hole.lastRank; rank++) {
@@ -83,6 +87,7 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
       const { x, z } = computeStageSpawnPose(piece, meta, stage).translation;
       const marker = document.createElement("span");
       marker.className = `formation-piece ${piece.side}${prone && piece.side === "white" ? " prone" : ""}`;
+      if (stage.stageNumber === 2) marker.dataset.piece = piece.id;
       marker.textContent = symbols[piece.type] + "\uFE0E";
       marker.style.setProperty("--piece-size", String(computeStagePieceScale(piece, meta, stage)));
       marker.style.left = `${50 - 50 * x / extent}%`;
@@ -93,6 +98,26 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
       marker.title = `${I18nManager.t("ingame.turn_" + piece.side)} · ${I18nManager.t("lobby.piece_" + piece.type.toLowerCase())} · ${square}${prone && piece.side === "white" ? ` · ${copy.prone}` : ""}`;
       descriptions.push(marker.title);
       board.append(marker);
+    }
+    if (stage.stageNumber === 2) {
+      choice.replaceChildren();
+      for (const shot of stageTwoShots) {
+        const from = board.querySelector<HTMLElement>(`[data-piece="${shot.from}"]`);
+        const to = board.querySelector<HTMLElement>(`[data-piece="${shot.to}"]`);
+        if (!from || !to) continue;
+        const lane = document.createElement("span");
+        lane.className = "formation-shot-line";
+        lane.dataset.shot = shot.label;
+        lane.style.left = from.style.left;
+        lane.style.top = to.style.top;
+        lane.style.bottom = `calc(100% - ${from.style.top})`;
+        board.append(lane);
+        const label = document.createElement("span");
+        label.className = "formation-shot-label";
+        label.dataset.shot = shot.label;
+        label.textContent = soloRunText(shot.label);
+        choice.append(label);
+      }
     }
     board.setAttribute("aria-label", [hazard, ...descriptions].filter(Boolean).join(", "));
   }

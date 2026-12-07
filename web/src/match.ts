@@ -381,7 +381,12 @@ export function showMatchResult(
         top.firstElementChild?.classList.add(`cg-card-icon--${card.id}`);
         addCardLine(top, 'cg-card-copy', cardName);
         button.append(top);
-        addCardLine(button, 'cg-card-effect', presented.effect);
+        if (presented.compactEffect) {
+          addCardLine(button, 'cg-card-effect cg-card-effect--full', presented.effect);
+          addCardLine(button, 'cg-card-effect cg-card-effect--short', presented.compactEffect);
+        } else {
+          addCardLine(button, 'cg-card-effect', presented.effect);
+        }
       } else {
         const title = document.createElement('strong');
         title.textContent = cardName;

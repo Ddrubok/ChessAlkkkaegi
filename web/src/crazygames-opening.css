@@ -35,6 +35,17 @@ body[data-solo-opening="true"] #app .mastery-hud-objective {
   text-align: center;
 }
 #app:has(> .game-canvas-crazygames) .lobby-modes { grid-template-columns: 1fr; }
+.mastery-hud-objective:has(> [data-shot-result]:not(:empty)) {
+  flex-direction: column;
+  justify-content: center;
+  row-gap: 2px;
+}
+[data-shot-result] {
+  color: #ffe1a0;
+  font: 700 13px/1.4 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
 body:has(.game-canvas-crazygames) .tutorial-coach-card {
   background: #29251ef5;
   border-color: #987b4c;
