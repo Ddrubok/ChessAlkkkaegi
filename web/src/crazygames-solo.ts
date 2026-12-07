@@ -3,7 +3,7 @@ import type { StageRunPointState } from "./meta";
 import { I18nManager } from "./i18n";
 import { reportPortalStorageUnavailable } from "./portal-browser-guards";
 import { PLATFORM } from "./platform";
-import { soloText } from "./crazygames-player-copy";
+import { crazyGamesAccountPrivacy, soloText } from "./crazygames-player-copy";
 
 // This browser's stage-boundary checkpoint. Account snapshots and old progress
 // keys stay untouched; cards are not advertised as cross-device cloud saves.
@@ -53,6 +53,7 @@ export function writeSoloCheckpoint(owner: string | null, run: SoloCheckpoint | 
 }
 
 export const soloCopy = () => {
-  const { privacyAccount, privacyBrowser, ...copy } = soloText[I18nManager.getLanguage()];
-  return { ...copy, privacy: PLATFORM.id === "itch" ? privacyBrowser : privacyAccount };
+  const language = I18nManager.getLanguage();
+  const copy = soloText[language];
+  return PLATFORM.id === "itch" ? copy : { ...copy, privacy: crazyGamesAccountPrivacy[language] };
 };
