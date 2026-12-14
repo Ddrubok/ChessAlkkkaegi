@@ -432,7 +432,8 @@ async function bootstrap(): Promise<void> {
     hasPlayerProfile: PLATFORM.features.solo ? false : hadPlayerProfileBeforeBoot,
     hasLaunchInvite: false,
   });
-  let launchQuickIntro = PLATFORM.features.solo && firstTutorialCandidate && readSoloState(progressStorage.owner).intro === null;
+  const shouldOpenFirstFlick = !PLATFORM.features.solo || readSoloState(progressStorage.owner).intro === null;
+  let launchQuickIntro = false;
   if (PLATFORM.features.solo) {
     const showStorageNotice = (): void => {
       if (progressReadPractice || (!soloSessionOnly && portalStoragePersistent) || document.querySelector(".solo-storage-notice")) return;
@@ -991,9 +992,13 @@ async function bootstrap(): Promise<void> {
     isOnlineReady: () => onlineRuntime?.active === true,
     onTimeoutLaunch: handleTurnTimeout,
     hasTurnTimeLimit: () => !gameModeRuntime || !usesSoloOpeningBoard(gameModeRuntime.mode, gameModeRuntime.stageNumber),
-    getTrackedObjective: () => PLATFORM.features.solo && gameModeRuntime?.mode === "stage"
-      ? `${I18nManager.t("ingame.stage_progress", { stage: gameModeRuntime.stageNumber, total: 10 })} · ${soloCopy().remaining}: ${countRemainingPieces(turnRuntime).black} · ${soloCopy().goal}`
-      : trackedMasteryText(progressStorage),
+    getTrackedObjective: () => {
+      if (gameModeRuntime?.mode !== "stage") return trackedMasteryText(progressStorage);
+      const copy = soloCopy();
+      const stage = I18nManager.t("ingame.stage_progress", { stage: gameModeRuntime.stageNumber, total: STAGE_RUN_LENGTH });
+      const tracked = PLATFORM.features.solo ? null : trackedMasteryText(progressStorage);
+      return `${stage} · ${copy.remaining}: ${countRemainingPieces(turnRuntime).black} · ${tracked ?? copy.goal}`;
+    },
   });
   const weeklyHud = createWeeklyChallengeHud(app);
   const shotResult = document.createElement("span");
@@ -1143,7 +1148,7 @@ async function bootstrap(): Promise<void> {
         readsAiTelegraphActive() ||
         onlineRuntime?.isRemoteTelegraphActive() === true,
       isPieceHoverEnabled: () =>
-        PLATFORM.id === "crazygames" && gameModeRuntime?.mode === "stage" &&
+        gameModeRuntime?.mode === "stage" &&
         turnRuntime.phase === "ready" && turnRuntime.currentSide === "white",
       canSelectPiece: (pieceId) =>
         gameModeRuntime?.mode === "online"
@@ -1246,10 +1251,10 @@ async function bootstrap(): Promise<void> {
         if (accepted.accepted) {
           clearStageTip();
           if (gameMode === "tutorial") tutorialManager.recordPracticeShot(request.normalizedPower);
-          if (PLATFORM.features.solo && gameMode === "stage" && soloRun?.phase === "stage-ready" && binding?.instance.side === "white") {
+          if (gameMode === "stage" && binding?.instance.side === "white") {
             if (shotResult.textContent) clearShotResult();
             soloPendingHumanShot = { id: binding.instance.id, piece: binding.instance.type, power: request.normalizedPower };
-            if (soloRun.pendingRetryShot?.piece === binding.instance.type) {
+            if (soloRun?.phase === "stage-ready" && soloRun.pendingRetryShot?.piece === binding.instance.type) {
               commitSoloRun(acknowledgeSoloRetryPowerReminder(soloRun));
               setSoloRetryPowerReminder(inputRuntime, null);
             }
@@ -1489,6 +1494,7 @@ async function bootstrap(): Promise<void> {
     if (PLATFORM.features.solo) {
       document.body.dataset.soloOpening = String(usesSoloOpeningBoard(baseOptions.gameMode, baseOptions.stageNumber));
     }
+    document.body.dataset.stageHud = String(baseOptions.gameMode === "stage");
     if (PLATFORM.id === "crazygames") {
       document.body.dataset.cgGuestStage = String(baseOptions.gameMode === "stage" && isPortalGuest());
     }
@@ -2083,7 +2089,7 @@ async function bootstrap(): Promise<void> {
   });
 
   turnRuntime.onMasterySettlement = (evidence) => {
-    if (PLATFORM.features.solo && gameModeRuntime?.mode === "stage" && soloRun?.phase === "stage-ready" && turnRuntime.lastLaunchInitialSpeed > 0) {
+    if (gameModeRuntime?.mode === "stage" && turnRuntime.lastLaunchInitialSpeed > 0) {
       if (evidence.launchingSide === "white") {
         const shot = soloPendingHumanShot;
         soloLastHumanShot = shot && { piece: shot.piece, power: shot.power,
@@ -2092,7 +2098,7 @@ async function bootstrap(): Promise<void> {
       soloLastShot = { ownOut: evidence.removedPieces.filter(p => p.side === "white").length,
         enemyOut: evidence.removedPieces.filter(p => p.side === "black").length, forced: evidence.forced,
         byAI: evidence.launchingSide === "black" };
-      if (PLATFORM.id === "crazygames" && !soloLastShot.byAI && soloPendingHumanShot && soloLastShot.enemyOut >= 2) {
+      if (!soloLastShot.byAI && soloPendingHumanShot && soloLastShot.enemyOut >= 2) {
         clearShotResult();
         const { enemyOut, ownOut } = soloLastShot;
         const copy = feedbackCopy();
@@ -2581,6 +2587,7 @@ async function bootstrap(): Promise<void> {
         ? onlineRuntime?.mySide ?? null
         : null,
     );
+    if (gameMode === "stage" && !soloLastShot?.byAI && shotResult.textContent) matchRuntime.winnerHeading.after(shotResult);
     if (gameMode === "stage" && !PLATFORM.features.solo) appendMasteryResult(matchRuntime.resultDetails, recentMasteryItems, openAllMastery);
     if (gameMode === "stage" && !PLATFORM.features.solo) appendQuestResult(matchRuntime.resultDetails, questResultBaseline, questStorage, () => openQuestBook(app, questStorage));
     if (gameMode === "online") {
@@ -3533,6 +3540,11 @@ async function bootstrap(): Promise<void> {
     loadingFinished();
   }
   if (PLATFORM.features.solo) loadingFinished();
+  menuRuntime.onOpenFirstFlick = async () => {
+    launchQuickIntro = true;
+    try { await startLobbyMode(menuRuntime, "tutorial", 1, "basic"); }
+    finally { launchQuickIntro = false; }
+  };
   menuRuntime.onOpenPowerPractice = async () => {
     launchPowerPractice = true;
     try { await startLobbyMode(menuRuntime, "tutorial", 1, "basic"); }
@@ -3572,11 +3584,7 @@ async function bootstrap(): Promise<void> {
     async (destination) => {
       if (destination === "stage") await startLobbyMode(menuRuntime, "stage", 1);
       else if (destination === "power") await menuRuntime.onOpenPowerPractice?.();
-      else if (destination === "opening") {
-        launchQuickIntro = true;
-        try { await startLobbyMode(menuRuntime, "tutorial", 1, "basic"); }
-        finally { launchQuickIntro = false; }
-      }
+      else if (destination === "opening") await menuRuntime.onOpenFirstFlick?.();
       else await returnToMainMenu(menuRuntime);
     },
   );
@@ -3608,11 +3616,11 @@ async function bootstrap(): Promise<void> {
     hasIncomingMatch = true;
     await startLobbyMode(menuRuntime, "online");
   }
-  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && (!PLATFORM.features.solo || launchQuickIntro)) {
+  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && shouldOpenFirstFlick) {
     // Invite/Instant Multiplayer take precedence even after the invite is consumed.
     localStorage.setItem("ca_logged_in_user", "true");
     if (!localStorage.getItem("ca_local_nickname")) localStorage.setItem("ca_local_nickname", "Player");
-    await startLobbyMode(menuRuntime, "tutorial", 1, "basic");
+    await menuRuntime.onOpenFirstFlick();
   }
 }
 

@@ -305,7 +305,7 @@
   }
   /* The objective follows the same breakpoint as the compact score row. */
   @media (orientation: landscape) {
-    #app:has(.game-canvas-crazygames):has(.player-banners:not([hidden])) .turn-hud-container > .mastery-hud-objective:not([hidden]) {
+    body[data-stage-hud="true"] #app:has(.player-banners:not([hidden])) .turn-hud-container > .mastery-hud-objective:not([hidden]) {
       position: absolute;
       top: 86px;
       left: 50%;

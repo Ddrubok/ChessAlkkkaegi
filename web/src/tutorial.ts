@@ -14,7 +14,7 @@ import { I18nManager } from "./i18n";
 import { marketingRuntime } from "./marketing-runtime";
 import { getRuntimeText } from "./runtime-text";
 import { Vector3 } from "three";
-import { computeEffectiveMaxDragPixels, isArmedPowerDrag, type InputRuntime } from "./input";
+import { computeEffectiveMaxDragPixels, type InputRuntime } from "./input";
 import { adjustClassicMousePower, getMousePowerDistance, MOUSE_POWER_EXPONENT, pullDistanceForPower } from "./power-controls";
 import { getSupabaseClient } from "./supabase-client";
 import { cancelItchAuth, startItchAuth } from "./itch-auth";
@@ -130,13 +130,14 @@ export class TutorialManager {
     this.powerPractice = powerPractice;
     this.practicePower = null;
     this.lastFailedPracticePercent = null;
-    this.quickIntro = quickIntro && !powerPractice && tutorialType === "basic" && PLATFORM.features.solo;
+    this.quickIntro = quickIntro && !powerPractice && tutorialType === "basic" && startStep === 1;
     this.showItchSignIn = PLATFORM.id === "itch" && this.quickIntro && progressStorage.owner === null;
     this.currentStep = Math.max(1, Math.min(this.stepCount, startStep));
     if (!powerPractice && tutorialType === "basic" && progressStorage.getItem("has_completed_tutorial") === null) {
       progressStorage.setItem("has_completed_tutorial", "started");
     }
     document.body.dataset.tutorial = tutorialType;
+    if (this.quickIntro) document.body.dataset.openingFlick = "true";
     if (PLATFORM.id === "crazygames" && this.quickIntro) {
       document.body.dataset.cgGuestQuickIntro = String(progressStorage.owner === null);
     }
@@ -173,6 +174,7 @@ export class TutorialManager {
     this.nextControl?.classList.remove("tutorial-next-control");
     this.nextControl = null;
     delete document.body.dataset.tutorial;
+    delete document.body.dataset.openingFlick;
     delete document.body.dataset.cgGuestQuickIntro;
     delete document.body.dataset.firstShotPracticeTarget;
     this.coachResizeObserver?.disconnect();
@@ -376,7 +378,7 @@ export class TutorialManager {
     }
 
     if (this.tutorialType === "basic") {
-      if (this.quickIntro && PLATFORM.id === "crazygames" && remainingBlackPieceCount > 0) {
+      if (this.quickIntro && remainingBlackPieceCount > 0) {
         const copy = feedbackCopy();
         return { cleared: false, hint: hadWhiteHitBlack ? copy.pawnStillOn : copy.missedPawn };
       }
@@ -429,7 +431,7 @@ export class TutorialManager {
     }
     const stepInfo = getTutorialStepInfo(this.currentStep, this.tutorialType);
 
-    const openingOutcome = this.quickIntro && PLATFORM.id === "crazygames" && ownPawnOnBoard !== undefined
+    const openingOutcome = this.quickIntro && ownPawnOnBoard !== undefined
       ? ownPawnOnBoard ? "pawnStayed" : "bothFell"
       : undefined;
     this.updateCoachMessage(openingOutcome ? feedbackCopy()[openingOutcome] : stepInfo.successMessage, true);
@@ -440,7 +442,7 @@ export class TutorialManager {
     if (this.quickIntro) {
       // One real knockout is the quick introduction, not the full three-step
       // basic tutorial. Its existing 100P reward remains attached to that course.
-      writeSoloIntro(progressStorage.owner, "complete");
+      if (PLATFORM.features.solo) writeSoloIntro(progressStorage.owner, "complete");
       this.showPracticeChoice(false, openingOutcome);
       return;
     }
@@ -470,7 +472,7 @@ export class TutorialManager {
     if (this.generation === generation) {
       this.isTransitioning = false;
       this.renderCoachOverlay();
-      if (hint && this.quickIntro && PLATFORM.id === "crazygames") this.showFailureHint(hint);
+      if (hint && this.quickIntro) this.showFailureHint(hint);
     }
   }
 
@@ -547,7 +549,6 @@ export class TutorialManager {
     const firstShotTarget = hasFirstShotPracticeTarget(
       PLATFORM.id, this.tutorialType, this.currentStep, this.powerPractice, window.location.search, this.quickIntro,
     );
-    const knockoutOpening = PLATFORM.id === "crazygames" && this.quickIntro;
     if (firstShotTarget) document.body.dataset.firstShotPracticeTarget = "true";
     else delete document.body.dataset.firstShotPracticeTarget;
     if (!this.overlayElement) {
@@ -570,17 +571,17 @@ export class TutorialManager {
         : I18nManager.t("lobby.mode_tutorial");
     const badgePrefix = rawBadge.replace(/\n/g, " ");
     const opening = this.quickIntro ? soloCopy() : null;
-    const title = practice ? "30–50%" : opening?.pull ?? stepInfo.title;
-    const mission = !knockoutOpening && opening ? opening.goal : practice?.practiceGoal ?? stepInfo.mission;
+    const title = practice ? "30–50%" : stepInfo.title;
+    const mission = practice?.practiceGoal ?? stepInfo.mission;
     const needsGuide = this.tutorialType === "basic" ? this.currentStep >= 3 : this.currentStep !== 4;
-    const guide = knockoutOpening ? feedbackCopy().pawnRisk(firstShotTarget ? "20%" : `${OPENING_POWER * 100}%`)
+    const guide = this.quickIntro ? feedbackCopy().pawnRisk(firstShotTarget ? "20%" : `${OPENING_POWER * 100}%`)
       : practice?.practiceGuide ?? (needsGuide ? stepInfo.guide : "");
 
     this.overlayElement.innerHTML = `
       <div class="tutorial-coach-card">
         <div class="tutorial-coach-header">
           <span class="tutorial-step-badge">${practice?.practiceTitle ?? opening?.quick ?? `${badgePrefix} ${this.currentStep}/${this.stepCount}`}</span>
-          ${knockoutOpening ? "" : `<strong class="tutorial-step-title">${title}</strong>`}
+          ${this.quickIntro ? "" : `<strong class="tutorial-step-title">${title}</strong>`}
           <button type="button" class="tutorial-skip-button">${practice?.practiceExit ?? opening?.skip ?? I18nManager.t("tutorial.skip_btn")}</button>
         </div>
         <div class="tutorial-mission-text">${mission}</div>
@@ -617,7 +618,7 @@ export class TutorialManager {
       if (PLATFORM.id === "itch" && this.itchAuthStarted && !await cancelItchAuth()) { button.disabled = false; return; }
       this.itchAuthStarted = false;
       const quick = this.quickIntro;
-      if (quick) writeSoloIntro(progressStorage.owner, "skipped");
+      if (quick && PLATFORM.features.solo) writeSoloIntro(progressStorage.owner, "skipped");
       if (!this.powerPractice && this.tutorialType === "basic" && progressStorage.getItem("has_completed_tutorial") !== "true") {
         progressStorage.setItem("has_completed_tutorial", "skipped");
       }
@@ -668,13 +669,12 @@ export class TutorialManager {
       this.nextControl = next;
     }
     const firstShot = this.tutorialType === "basic" && this.currentStep === 1;
-    const knockoutOpening = firstShot && this.quickIntro && PLATFORM.id === "crazygames";
+    const knockoutOpening = firstShot && this.quickIntro;
     const showPull = firstShot || (king && this.kingSwapped && input.mode === "billiards" && input.aimRuntime.selectedPieceId !== null && !input.strikeMode);
     const pieceId = firstShot ? this.powerPractice ? "white-pawn-d4" : "white-pawn-d6" : bishop && input.aimRuntime.selectedPieceId === null ? "white-bishop-d2" : king && !this.kingSwapped ? (input.kingSwapMode ? "white-pawn-f6" : input.aimRuntime.selectedPieceId === null ? "white-king-d2" : null) : null;
     const mesh = pieceId ? input.sceneRuntime.pieceMeshes.get(pieceId) : showPull ? input.aimParametersRuntime.redDot : undefined;
-    const heldFirstPawn = this.quickIntro && firstShot && canGuide && input.state === "aiming" &&
-      input.gesture?.source === "classic-canvas" && input.gesture.candidatePieceId === pieceId &&
-      (knockoutOpening || !isArmedPowerDrag(input.gesture));
+    const heldFirstPawn = knockoutOpening && canGuide && input.state === "aiming" &&
+      input.gesture?.source === "classic-canvas" && input.gesture.candidatePieceId === pieceId;
     if ((!idle && !heldFirstPawn) || !mesh || !mesh.visible || (pieceId && !input.policy.canSelectPiece(pieceId))) {
       if (this.gestureElement) this.gestureElement.style.display = "none";
       return;
@@ -689,7 +689,7 @@ export class TutorialManager {
     }
     const canvas = input.sceneRuntime.renderer.domElement.getBoundingClientRect();
     mesh.getWorldPosition(this.guidePoint).project(input.sceneRuntime.camera);
-    const drag = knockoutOpening && heldFirstPawn ? input.gesture : null;
+    const drag = heldFirstPawn ? input.gesture : null;
     const x = drag?.startX ?? canvas.left + (this.guidePoint.x + 1) * canvas.width / 2;
     const y = drag?.startY ?? canvas.top + (1 - this.guidePoint.y) * canvas.height / 2;
     const guideDepth = this.guidePoint.z;
@@ -807,7 +807,7 @@ export class TutorialManager {
     heading.textContent = openingOutcome ? copy[openingOutcome] : practiceComplete ? copy.practiceSuccess : copy.firstSuccess;
     const description = document.createElement("p");
     description.textContent = openingOutcome === "bothFell" ? copy.tryGentler :
-      openingOutcome === "pawnStayed" ? copy.openingNext : practiceComplete ? copy.practiceNoReward : copy.firstNext;
+      openingOutcome === "pawnStayed" ? (PLATFORM.features.solo ? copy.openingNext : soloCopy().goal) : practiceComplete ? copy.practiceNoReward : copy.firstNext;
     const actions = document.createElement("div"); actions.className = "feedback-practice-actions";
     const status = document.createElement("p"); status.setAttribute("role", "status");
     const addAction = (label: string, destination: TutorialDestination | undefined, id: string) => {

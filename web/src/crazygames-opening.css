@@ -74,6 +74,20 @@ body:has(.game-canvas-crazygames) .tutorial-step-title { color: #ffe1a0; display
   body[data-solo-opening="true"] #app .mastery-hud-objective { padding: 4px 8px; }
 }
 
+/* Keep the stage goal clear of the mode switch and player cards. */
+@media (orientation: landscape) and (min-height: 641px) {
+  body[data-stage-hud="true"]:not([data-solo-opening="true"]) #app .mastery-hud-objective:not([hidden]) {
+    position: absolute;
+    top: 42px;
+    width: max-content;
+    min-height: 28px;
+    max-width: min(620px, 85vw);
+    padding: 5px 12px;
+    text-align: center;
+    justify-content: center;
+  }
+}
+
 /* The portal's guest notice occupies the first 58px during the introduction. */
 body[data-tutorial][data-cg-guest-quick-intro="true"] {
   --tutorial-coach-top: 106px;
@@ -130,35 +144,44 @@ body:has(.tutorial-practice-meter) #app .aim-power { visibility: hidden; }
 .tutorial-practice-last-mark { width: 2px; background: #ff9470; }
 .tutorial-target-ring { stroke: #ffe7a6; stroke-width: 2; stroke-dasharray: 4 4; opacity: .85; }
 /* Keep the board still when the first-visit privacy row closes. */
-body[data-cg-guest-quick-intro] #app > .game-canvas {
+body[data-opening-flick] #app > .game-canvas {
   height: min(calc(100% - var(--game-board-top) - 8px), max(100px, 100dvh - var(--game-board-top) - 160px));
 }
-body[data-cg-guest-quick-intro] .tutorial-coach-card:lang(ko),
+body[data-opening-flick] .tutorial-coach-card:lang(ko),
 body[data-solo-opening="true"] .feedback-stage-tip:lang(ko) { word-break: keep-all; }
-@media (orientation: portrait) and (min-width: 340px) {
-  body[data-cg-guest-quick-intro] #app .aim-power[data-max-power] {
+@media (orientation: portrait) {
+  body[data-opening-flick] #app .classic-cancel-control:not([hidden]) {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: auto;
+    width: min(46vw, 170px);
+    margin: 0;
+  }
+  body[data-opening-flick] #app .aim-power[data-max-power] {
     left: auto;
-    right: 12px;
+    right: max(12px, env(safe-area-inset-right, 0px));
     bottom: calc(var(--game-dock-bottom) + 16px);
   }
 }
 @media (min-aspect-ratio: 3/2) and (min-width: 720px) {
-  body[data-tutorial][data-cg-guest-quick-intro] #app { --game-board-top: 66px; --game-dock-bottom: 12px; }
-  body[data-cg-guest-quick-intro] #app > .game-canvas {
+  body[data-tutorial][data-opening-flick] #app { --game-board-top: 66px; --game-dock-bottom: 12px; }
+  body[data-opening-flick] #app > .game-canvas {
     height: min(calc(100% - var(--game-board-top) - 8px), calc(100dvh - var(--game-board-top) - 82px), 52vw);
   }
-  body[data-cg-guest-quick-intro] .turn-hud-badge { visibility: hidden; }
-  body[data-cg-guest-quick-intro] .tutorial-coach-overlay {
+  body[data-opening-flick] .turn-hud-badge { visibility: hidden; }
+  body[data-opening-flick] .tutorial-coach-overlay {
     top: 68px;
     left: 2vw;
     transform: none;
     width: min(24vw, 300px);
     animation: none;
   }
-  body[data-cg-guest-quick-intro] .tutorial-coach-card { text-align: left; padding: 12px; }
-  body[data-cg-guest-quick-intro] .tutorial-mission-text { margin-top: 10px; font-size: clamp(14px, 1.25vw, 18px); }
-  body[data-cg-guest-quick-intro] .tutorial-guide-text { color: #ffe1a0; margin-top: 6px; font-size: 13px; }
-  body[data-cg-guest-quick-intro] #app:has(> .game-canvas-crazygames) .classic-cancel-control:not([hidden]) {
+  body[data-opening-flick]:not([data-cg-guest-quick-intro="true"]) .tutorial-coach-overlay {
+    top: max(12px, env(safe-area-inset-top, 0px));
+  }
+  body[data-opening-flick] .tutorial-coach-card { text-align: left; padding: 12px; }
+  body[data-opening-flick] .tutorial-mission-text { margin-top: 10px; font-size: clamp(14px, 1.25vw, 18px); }
+  body[data-opening-flick] .tutorial-guide-text { color: #ffe1a0; margin-top: 6px; font-size: 13px; }
+  body[data-opening-flick] #app:has(> .game-canvas) .classic-cancel-control:not([hidden]) {
     left: auto;
     right: 2vw;
   }
@@ -173,7 +196,7 @@ body[data-solo-opening="true"] .feedback-stage-tip:lang(ko) { word-break: keep-a
     border-color: #987b4c;
     font-size: 13px;
   }
-  body:is([data-cg-guest-quick-intro], [data-solo-opening="true"]) #app:has(> .game-canvas-crazygames) .aim-power[data-max-power] {
+  body:is([data-opening-flick], [data-stage-hud="true"]) #app:has(> .game-canvas) .aim-power[data-max-power] {
     left: auto;
     right: 2vw;
     bottom: 42%;

@@ -554,7 +554,7 @@ export function computeEffectiveMaxDragPixels(
     ), MAX_DRAG_PIXELS);
   if (viewportWidth === undefined) return preferred;
   // The guided 17% touch pull must clear the 8px drag threshold, even in a small embed.
-  if (isTouchPointerEvent(event) && globalThis.document?.body?.dataset?.cgGuestQuickIntro !== undefined) return 72;
+  if (isTouchPointerEvent(event) && globalThis.document?.body?.dataset?.openingFlick === "true") return 72;
   return isTouchPointerEvent(event)
     ? Math.min(preferred, Math.max(0, Math.min(viewportWidth, viewportHeight)) * 0.096)
     : computeViewportPowerDistance(preferred, viewportWidth, viewportHeight);

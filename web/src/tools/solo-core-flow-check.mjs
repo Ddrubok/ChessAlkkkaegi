@@ -14,6 +14,7 @@ const vite = await createServer({ root: fileURLToPath(new URL('../..', import.me
   define:{__CRAZYGAMES_BUILD__:true,__ITCH_BUILD__:false,__POKI_BUILD__:false},
   logLevel:'error',server:{middlewareMode:true,hmr:false,ws:false} });
 try {
+  const { PLATFORM } = await vite.ssrLoadModule('/src/platform.ts');
   const model = await vite.ssrLoadModule('/src/solo-run.ts');
   const cards = await vite.ssrLoadModule('/src/cards.ts');
   const stage = await vite.ssrLoadModule('/src/stage.ts');
@@ -22,7 +23,8 @@ try {
   const meta=JSON.parse(await readFile(new URL('../../public/assets/chess-set.meta.json',import.meta.url),'utf8'));
   let resets=0, starts=0, settlements=0, displayed=null, pick=null, previews=null, failPrepare=false;
   const context = {
-    ...model, ...cards, ...stage, PIECE_INSTANCES, finalCardValues,
+    ...model, ...cards, ...stage, PIECE_INSTANCES, finalCardValues, PLATFORM,
+    showNextFormation(_runtime,_cards,options){assert.equal(options.stageNumber,context.soloRun.stage+1);},
     assets:{meta},physicsRuntime:{pieces:new Map()},cardTuningRuntime:{settings:{}},
     createCardEffectTuning:()=>undefined,I18nManager:{getLanguage:()=>'en'},
     soloRun: model.createSoloRun(null,1,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),

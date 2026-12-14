@@ -1,0 +1,20 @@
+<ko-KR>
+• 처음 실행하면 흰 폰을 17% 표시까지 당겼다가 놓는 연습을 합니다. 튜토리얼 메뉴에서 언제든 다시 연습할 수 있습니다.
+• 두 폰이 함께 떨어졌다면 바로 다시 쏠 수 있습니다. 너무 강하게 쐈을 때는 방금 쓴 세기와 권장 세기를 함께 보여 줍니다.
+• 단계 대국에서 목표와 남은 상대 말 수를 확인할 수 있습니다. 한 번에 상대 말 여러 개를 밀어내면 함께 떨어진 내 말 수도 알려 줍니다.
+</ko-KR>
+<en-US>
+• Try your first flick at the 17% marker. Replay it anytime from the tutorial menu.
+• If both pawns fall, you can retry right away. Hit too hard? Compare your last shot with the suggested power.
+• See the stage objective and how many rivals remain. Knock out several rivals in one shot and see how many of your own pieces fell too.
+</en-US>
+<ja-JP>
+• 初回は白いポーンを17%の目印まで引いて離す練習から始まります。チュートリアルからいつでも再挑戦できます。
+• 両方のポーンが落ちたら、すぐにやり直せます。強すぎたときは直前の強さと目安を比較できます。
+• ステージの目標と相手の残り駒数を表示します。一度に複数の相手の駒を落とすと、一緒に落ちた自分の駒数も確認できます。
+</ja-JP>
+<fr-FR>
+• Pour le premier tir, tirez le pion blanc jusqu’au repère de 17 %, puis relâchez. Retrouvez cet exercice dans le menu des tutoriels.
+• Si les deux pions tombent, réessayez aussitôt. Si le tir était trop fort, comparez sa puissance à la valeur conseillée.
+• Consultez l’objectif du niveau et le nombre de pièces adverses restantes. Si vous en éjectez plusieurs en un tir, le jeu indique aussi vos pertes.
+</fr-FR>

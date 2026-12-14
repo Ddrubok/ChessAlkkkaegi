@@ -145,7 +145,12 @@ function sdkScript(initMode) {
 async function openGame({ observed = true, init = 'ok', normal = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
   const errors = [], external = [];
-  await context.addInitScript(() => localStorage.setItem('app_language', 'en'));
+  // Exercise the lobby as a returning guest. Fresh installs start at first flick.
+  await context.addInitScript(() => {
+    localStorage.setItem('app_language', 'en');
+    localStorage.setItem('ca_logged_in_user', 'true');
+    localStorage.setItem('ca_local_nickname', 'Player');
+  });
   const source = normal ? normalServer.resolvedUrls.local[0] : `${gameOrigin}/${observed ? 'observed' : 'production'}/`;
   await context.route('**/*', route => {
     const url = route.request().url();
@@ -166,7 +171,7 @@ async function openGame({ observed = true, init = 'ok', normal = false } = {}) {
   const frame = page.frames().find(frame => frame.parentFrame() === page.mainFrame());
   assert.ok(frame, 'Game iframe loaded');
   await frame.waitForURL(url => url.href.startsWith(source));
-  if (normal) await frame.locator('#btn-guest-submit').click();
+  if (normal && await frame.locator('#btn-guest-submit').isVisible()) await frame.locator('#btn-guest-submit').click();
   await frame.locator('#menu-recommendation-btn').waitFor({ timeout: 15000 });
   await expandActivities(frame);
   await frame.locator('.lobby-modes button:not([disabled])').first().waitFor({ timeout: 15000 });
