@@ -7,7 +7,7 @@ export function feedbackCopy() {
     practiceGuide: copy("practiceGuide"), practiceSuccess: copy("practiceSuccess"),
     practiceRetry: copy("practiceRetry"), practiceExit: copy("practiceExit"), menu: copy("menu"),
     firstSuccess: copy("firstSuccess"), firstNext: copy("firstNext"), startStage: copy("startStage"),
-    pawnRisk: copy("pawnRisk"), pawnStayed: copy("pawnStayed"), bothFell: copy("bothFell"),
+    pawnRisk: (power: string) => copy("pawnRisk", { power }), pawnStayed: copy("pawnStayed"), bothFell: copy("bothFell"),
     missedPawn: copy("missedPawn"), pawnStillOn: copy("pawnStillOn"), tryGentler: copy("tryGentler"),
     retryOpening: copy("retryOpening"), openingNext: copy("openingNext"),
     multiOutClean: (enemy: number) => copy("multiOutClean", { enemy }),

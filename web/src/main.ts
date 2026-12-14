@@ -307,11 +307,12 @@ async function bootstrap(): Promise<void> {
   app.replaceChildren(loadingPanel);
   initializeSound();
   let portalVerifiedProfile: UserProfile | null = null;
+  let isPortalGuest = () => false;
   const pendingCrazyGamesQuickMatchKey = "ca_crazygames_pending_quick_match";
   let signingInForMatch = false;
   let resumeQuickMatch = false;
   if (PLATFORM.id === "crazygames") {
-    const { onIdentityChanged, getCachedUser } = await import("./crazygames-sdk");
+    const { onIdentityChanged, getCachedUser, getSdk } = await import("./crazygames-sdk");
     const portalClient = getSupabaseClient();
     const pendingPlayer = sessionStorage.getItem(pendingCrazyGamesQuickMatchKey);
     sessionStorage.removeItem(pendingCrazyGamesQuickMatchKey);
@@ -337,6 +338,7 @@ async function bootstrap(): Promise<void> {
       notice.textContent = soloCopy().accountUnavailable;
       document.body.append(notice);
     }
+    isPortalGuest = () => getSdk() !== null && getCachedUser() === null;
   }
   const progressClient = (PLATFORM.features.accounts && PLATFORM.features.cloudProgress) || portalVerifiedProfile ? getSupabaseClient() : null;
   if (PLATFORM.features.accounts && PLATFORM.id !== "itch") await initializeGoogleAuth(progressClient);
@@ -1486,6 +1488,9 @@ async function bootstrap(): Promise<void> {
     };
     if (PLATFORM.features.solo) {
       document.body.dataset.soloOpening = String(usesSoloOpeningBoard(baseOptions.gameMode, baseOptions.stageNumber));
+    }
+    if (PLATFORM.id === "crazygames") {
+      document.body.dataset.cgGuestStage = String(baseOptions.gameMode === "stage" && isPortalGuest());
     }
     turnRuntime.promotionEnabled = !(PLATFORM.features.solo && baseOptions.gameMode === "stage" && baseOptions.stageNumber <= 3);
     // The selected ID survives resets; map state is rebuilt for every match.

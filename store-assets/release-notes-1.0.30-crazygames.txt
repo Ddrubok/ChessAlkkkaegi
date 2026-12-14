@@ -1,0 +1,10 @@
+<ko-KR>
+• 첫 샷 연습에서 흰 폰을 당기는 동안 17% 지점이 표시됩니다. 안내를 닫아도 같은 거리에서 같은 힘으로 쏠 수 있습니다.
+• 두 폰이 함께 떨어지면 바로 다시 쏠 수 있습니다. 너무 강하게 쐈다면 방금 쓴 힘과 권장 세기를 비교해 보세요.
+• 작은 가로 화면에서 조준 중인 말을 가리지 않도록 세기 표시를 옆으로 옮겼습니다. 게스트로 플레이할 때도 단계 목표와 남은 상대 말 수를 확인할 수 있습니다.
+</ko-KR>
+<en-US>
+• A marker shows where to release at 17% power during first-shot practice. Dismissing the privacy notice keeps the pull distance the same.
+• If both pawns fall, retry right away. If you hit too hard, compare your last shot with the suggested power.
+• On short screens, the power meter sits beside the board. Guests can see the stage goal and remaining rivals below the sign-in banner.
+</en-US>

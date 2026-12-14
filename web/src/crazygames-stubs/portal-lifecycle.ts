@@ -1,33 +1,13 @@
-import { getSdk, init as initSdk, isSdkAvailable } from "../crazygames-sdk";
+import { getSdk } from "../crazygames-sdk";
 import { clearRoom } from "../crazygames-multiplayer";
 
-export { isSdkAvailable };
+export { init, isSdkAvailable, loadingFinished } from "../crazygames-sdk";
 export const setAdControls = (_pause: () => void, _resume: () => void): void => {};
 export const setBeforeAd = (_prepare: () => void): void => {};
 export const isAdActive = (): boolean => false;
 
-let loading = false;
-let finished = false;
-let started = false;
 let playing = false;
 let boundaryVersion = 0;
-
-export async function init(): Promise<void> {
-  await initSdk();
-  const game = getSdk()?.game;
-  if (!game || started) return;
-  started = true;
-  game.loadingStart();
-  loading = true;
-  if (finished) loadingFinished();
-}
-
-export function loadingFinished(): void {
-  finished = true;
-  if (!loading) return;
-  loading = false;
-  getSdk()?.game.loadingStop();
-}
 
 export const gameplay = {
   enter(_reason: string, resumeVersion?: number): void {

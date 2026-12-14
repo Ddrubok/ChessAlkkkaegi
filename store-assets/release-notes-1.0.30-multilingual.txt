@@ -1,0 +1,12 @@
+<ko-KR>
+• Android 앱을 1.0.30으로 업데이트했습니다. 기존 조작법과 대국 규칙은 그대로입니다.
+</ko-KR>
+<en-US>
+• Updated the Android app to version 1.0.30. Controls and match rules are unchanged.
+</en-US>
+<ja-JP>
+• Android アプリを 1.0.30 に更新しました。操作方法と対局ルールに変更はありません。
+</ja-JP>
+<fr-FR>
+• Mise à jour de l’application Android vers la version 1.0.30. Les commandes et les règles du jeu restent les mêmes.
+</fr-FR>

@@ -83,6 +83,23 @@ body[data-cg-guest-quick-intro="true"] #app .return-menu-button {
   top: 66px;
 }
 
+/* Guest stage play continues beneath the portal's 58px login banner. */
+body[data-cg-guest-stage="true"]:not([data-tutorial]) #app {
+  --game-board-top: 112px;
+}
+body[data-cg-guest-stage="true"][data-solo-opening="true"]:not([data-tutorial]) #app {
+  --game-board-top: 144px;
+}
+body[data-cg-guest-stage="true"]:not([data-tutorial]) #app .turn-hud-container,
+body[data-cg-guest-stage="true"]:not([data-tutorial]) #app .return-menu-button {
+  top: 66px;
+}
+@media (max-height: 510px) {
+  body[data-cg-guest-stage="true"][data-solo-opening="true"]:not([data-tutorial]) #app {
+    --game-board-top: 136px;
+  }
+}
+
 /* The optional weak-shot meter stays beside the pull path and cancel target. */
 body:has(.tutorial-practice-meter) #app .aim-power { visibility: hidden; }
 .tutorial-practice-meter {
@@ -112,6 +129,56 @@ body:has(.tutorial-practice-meter) #app .aim-power { visibility: hidden; }
 .tutorial-practice-current-mark, .tutorial-practice-last-mark { position: absolute; top: -4px; width: 2px; height: 15px; background: #fff; }
 .tutorial-practice-last-mark { width: 2px; background: #ff9470; }
 .tutorial-target-ring { stroke: #ffe7a6; stroke-width: 2; stroke-dasharray: 4 4; opacity: .85; }
+/* Keep the board still when the first-visit privacy row closes. */
+body[data-cg-guest-quick-intro] #app > .game-canvas {
+  height: min(calc(100% - var(--game-board-top) - 8px), max(100px, 100dvh - var(--game-board-top) - 160px));
+}
+body[data-cg-guest-quick-intro] .tutorial-coach-card:lang(ko),
+body[data-solo-opening="true"] .feedback-stage-tip:lang(ko) { word-break: keep-all; }
+@media (orientation: portrait) and (min-width: 340px) {
+  body[data-cg-guest-quick-intro] #app .aim-power[data-max-power] {
+    left: auto;
+    right: 12px;
+    bottom: calc(var(--game-dock-bottom) + 16px);
+  }
+}
+@media (min-aspect-ratio: 3/2) and (min-width: 720px) {
+  body[data-tutorial][data-cg-guest-quick-intro] #app { --game-board-top: 66px; --game-dock-bottom: 12px; }
+  body[data-cg-guest-quick-intro] #app > .game-canvas {
+    height: min(calc(100% - var(--game-board-top) - 8px), calc(100dvh - var(--game-board-top) - 82px), 52vw);
+  }
+  body[data-cg-guest-quick-intro] .turn-hud-badge { visibility: hidden; }
+  body[data-cg-guest-quick-intro] .tutorial-coach-overlay {
+    top: 68px;
+    left: 2vw;
+    transform: none;
+    width: min(24vw, 300px);
+    animation: none;
+  }
+  body[data-cg-guest-quick-intro] .tutorial-coach-card { text-align: left; padding: 12px; }
+  body[data-cg-guest-quick-intro] .tutorial-mission-text { margin-top: 10px; font-size: clamp(14px, 1.25vw, 18px); }
+  body[data-cg-guest-quick-intro] .tutorial-guide-text { color: #ffe1a0; margin-top: 6px; font-size: 13px; }
+  body[data-cg-guest-quick-intro] #app:has(> .game-canvas-crazygames) .classic-cancel-control:not([hidden]) {
+    left: auto;
+    right: 2vw;
+  }
+  body[data-solo-opening="true"] #app .feedback-stage-tip {
+    position: absolute;
+    left: calc(50% - 48vw);
+    top: 90px;
+    width: min(20vw, 260px);
+    padding: 10px;
+    color: #fff2d6;
+    background: #29251ef5;
+    border-color: #987b4c;
+    font-size: 13px;
+  }
+  body:is([data-cg-guest-quick-intro], [data-solo-opening="true"]) #app:has(> .game-canvas-crazygames) .aim-power[data-max-power] {
+    left: auto;
+    right: 2vw;
+    bottom: 42%;
+  }
+}
 @media (orientation: landscape) and (max-height: 510px) {
   body[data-tutorial][data-cg-guest-quick-intro="true"] { --tutorial-coach-top: 64px; }
   body[data-cg-guest-quick-intro="true"] .turn-hud-badge { visibility: hidden; }

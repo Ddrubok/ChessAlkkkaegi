@@ -15,7 +15,7 @@ import { marketingRuntime } from "./marketing-runtime";
 import { getRuntimeText } from "./runtime-text";
 import { Vector3 } from "three";
 import { computeEffectiveMaxDragPixels, isArmedPowerDrag, type InputRuntime } from "./input";
-import { MOUSE_POWER_EXPONENT, pullDistanceForPower } from "./power-controls";
+import { adjustClassicMousePower, getMousePowerDistance, MOUSE_POWER_EXPONENT, pullDistanceForPower } from "./power-controls";
 import { getSupabaseClient } from "./supabase-client";
 import { cancelItchAuth, startItchAuth } from "./itch-auth";
 import { feedbackCopy } from "./feedback-copy";
@@ -24,6 +24,7 @@ import { isCoarsePointerEnvironment } from "./input-capability";
 export type TutorialType = "basic" | "advanced";
 type TutorialDestination = "stage" | "power" | "opening";
 type OpeningOutcome = "pawnStayed" | "bothFell";
+const OPENING_POWER = 0.17;
 
 const FIRST_SHOT_TARGET_COPY: Record<typeof I18nManager.currentLang, { instruction: string; scale: string }> = {
   ko: { instruction: "당긴 뒤 20% 근처로 줄여서 놓아 보세요.", scale: "목표 20% · 15–25%" },
@@ -136,8 +137,8 @@ export class TutorialManager {
       progressStorage.setItem("has_completed_tutorial", "started");
     }
     document.body.dataset.tutorial = tutorialType;
-    if (PLATFORM.id === "crazygames" && this.quickIntro && progressStorage.owner === null) {
-      document.body.dataset.cgGuestQuickIntro = "true";
+    if (PLATFORM.id === "crazygames" && this.quickIntro) {
+      document.body.dataset.cgGuestQuickIntro = String(progressStorage.owner === null);
     }
     this.renderCoachOverlay();
   }
@@ -146,7 +147,7 @@ export class TutorialManager {
   public get isMatchStep(): boolean { return this.isActive && !this.powerPractice && this.currentStep === this.stepCount; }
 
   public recordPracticeShot(power: number): void {
-    if (this.powerPractice && this.isActive && !this.isTransitioning) this.practicePower = power;
+    if ((this.powerPractice || this.quickIntro) && this.isActive && !this.isTransitioning) this.practicePower = power;
   }
 
   /**
@@ -572,7 +573,8 @@ export class TutorialManager {
     const title = practice ? "30–50%" : opening?.pull ?? stepInfo.title;
     const mission = !knockoutOpening && opening ? opening.goal : practice?.practiceGoal ?? stepInfo.mission;
     const needsGuide = this.tutorialType === "basic" ? this.currentStep >= 3 : this.currentStep !== 4;
-    const guide = knockoutOpening ? feedbackCopy().pawnRisk : practice?.practiceGuide ?? (needsGuide ? stepInfo.guide : "");
+    const guide = knockoutOpening ? feedbackCopy().pawnRisk(firstShotTarget ? "20%" : `${OPENING_POWER * 100}%`)
+      : practice?.practiceGuide ?? (needsGuide ? stepInfo.guide : "");
 
     this.overlayElement.innerHTML = `
       <div class="tutorial-coach-card">
@@ -672,7 +674,7 @@ export class TutorialManager {
     const mesh = pieceId ? input.sceneRuntime.pieceMeshes.get(pieceId) : showPull ? input.aimParametersRuntime.redDot : undefined;
     const heldFirstPawn = this.quickIntro && firstShot && canGuide && input.state === "aiming" &&
       input.gesture?.source === "classic-canvas" && input.gesture.candidatePieceId === pieceId &&
-      !isArmedPowerDrag(input.gesture);
+      (knockoutOpening || !isArmedPowerDrag(input.gesture));
     if ((!idle && !heldFirstPawn) || !mesh || !mesh.visible || (pieceId && !input.policy.canSelectPiece(pieceId))) {
       if (this.gestureElement) this.gestureElement.style.display = "none";
       return;
@@ -687,8 +689,9 @@ export class TutorialManager {
     }
     const canvas = input.sceneRuntime.renderer.domElement.getBoundingClientRect();
     mesh.getWorldPosition(this.guidePoint).project(input.sceneRuntime.camera);
-    const x = canvas.left + (this.guidePoint.x + 1) * canvas.width / 2;
-    const y = canvas.top + (1 - this.guidePoint.y) * canvas.height / 2;
+    const drag = knockoutOpening && heldFirstPawn ? input.gesture : null;
+    const x = drag?.startX ?? canvas.left + (this.guidePoint.x + 1) * canvas.width / 2;
+    const y = drag?.startY ?? canvas.top + (1 - this.guidePoint.y) * canvas.height / 2;
     const guideDepth = this.guidePoint.z;
     const target = this.quickIntro && firstShot ? input.sceneRuntime.pieceMeshes.get("black-pawn-d8") : undefined;
     const targetRing = this.gestureElement.querySelector<SVGCircleElement>(".tutorial-target-ring");
@@ -700,31 +703,33 @@ export class TutorialManager {
         targetRing.setAttribute("cy", String(canvas.top + (1 - this.guidePoint.y) * canvas.height / 2));
       }
     }
-    const isTouch = isCoarsePointerEnvironment();
-    const guideDistance = computeEffectiveMaxDragPixels(
+    const isTouch = drag ? drag.pointerType === "touch" : isCoarsePointerEnvironment();
+    const guideDistance = drag?.maxDragPixels ?? computeEffectiveMaxDragPixels(
       { pointerType: isTouch ? "touch" : "mouse" }, canvas.height, canvas.width,
     );
-    const pullDistance = pullDistanceForPower(0.4, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
-    const end = Math.min(y + (knockoutOpening && isTouch ? Math.max(12, pullDistance) : pullDistance), canvas.bottom - 12);
+    let guidePower = knockoutOpening ? (document.body.dataset.firstShotPracticeTarget ? 0.2 : OPENING_POWER) : 0.4;
+    if (knockoutOpening && !isTouch) {
+      // Invert the linear soft-shot segment for players using a longer mouse preset.
+      const upper = adjustClassicMousePower(0.36, getMousePowerDistance(), guideDistance);
+      guidePower = 0.1 + (guidePower - 0.1) * 0.26 / (upper - 0.1);
+    }
+    const pullDistance = pullDistanceForPower(guidePower, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
+    const end = Math.min(y + pullDistance, canvas.bottom - 12);
     this.gestureElement.style.display = guideDepth < -1 || guideDepth > 1 ? "none" : "block";
     const circle = this.gestureElement.querySelector("circle")!;
-    circle.setAttribute("cx", String(x)); circle.setAttribute("cy", String(y));
+    circle.setAttribute("cx", String(x)); circle.setAttribute("cy", String(drag ? end : y));
     const pullLength = Math.max(0, end - y);
     const dot = this.gestureElement.querySelector(".tutorial-pull-dot");
     if (dot) {
+      dot.setAttribute("visibility", drag ? "hidden" : "visible");
       dot.setAttribute("cx", String(x));
       dot.setAttribute("cy", String(y));
       this.gestureElement.style.setProperty("--tutorial-pull", `${pullLength}px`);
-      if (knockoutOpening || document.body.dataset.firstShotPracticeTarget) {
-        const releasePower = document.body.dataset.firstShotPracticeTarget ? 0.2 : 0.17;
-        const releaseDistance = pullDistanceForPower(releasePower, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
-        this.gestureElement.style.setProperty("--tutorial-release", `${Math.min(releaseDistance, pullLength)}px`);
-      }
     }
     const radius = Math.min(16, pullLength / 4);
     const arrow = Math.min(7, pullLength / 4);
-    circle.setAttribute("r", String(showPull ? radius : 16));
-    this.gestureElement.querySelector("path")!.setAttribute("d", showPull && pullLength > 4 ? `M ${x} ${y + radius + 1} V ${end} m ${-arrow} ${-arrow} l ${arrow} ${arrow} l ${arrow} ${-arrow}` : "");
+    circle.setAttribute("r", String(drag ? 6 : showPull ? radius : 16));
+    this.gestureElement.querySelector("path")!.setAttribute("d", showPull && !drag && pullLength > 4 ? `M ${x} ${y + radius + 1} V ${end} m ${-arrow} ${-arrow} l ${arrow} ${arrow} l ${arrow} ${-arrow}` : "");
   }
 
   private updateFirstShotPracticeTarget(input: InputRuntime): void {
@@ -788,6 +793,7 @@ export class TutorialManager {
 
   /** Optional, reward-free practice never completes or pays for a tutorial course. */
   private showPracticeChoice(practiceComplete: boolean, openingOutcome?: OpeningOutcome): void {
+    const shot = this.practicePower;
     this.stop();
     gameplay.leave("power-practice-choice");
     const copy = feedbackCopy();
@@ -822,10 +828,14 @@ export class TutorialManager {
       };
       actions.append(button); return button;
     };
-    if (!practiceComplete) addAction(copy.startStage, "stage", "feedback-start-stage");
     if (openingOutcome === "bothFell") {
+      if (shot !== null && shot > OPENING_POWER) {
+        description.append(document.createElement("br"), `${Math.round(shot * 100)}% → ${OPENING_POWER * 100}%`);
+      }
       addAction(copy.retryOpening, "opening", "feedback-retry-opening");
-    } else {
+    }
+    if (!practiceComplete) addAction(copy.startStage, "stage", "feedback-start-stage");
+    if (openingOutcome !== "bothFell") {
       addAction(practiceComplete ? copy.practiceRetry : copy.practice, "power", "feedback-practice-again");
     }
     const exit = addAction(copy.menu, undefined, "feedback-practice-menu");

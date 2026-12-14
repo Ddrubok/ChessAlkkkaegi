@@ -23,6 +23,7 @@ globalThis.Audio = class {
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) });
 const account = { __dangerousUserId: 'recovered-1', username: 'Recovered', profilePictureUrl: '' };
+const loading = [];
 const sdkMock = {
   init: async () => { attempts++; if (attempts === 1) throw Error('temporary failure'); },
   user: {
@@ -31,6 +32,8 @@ const sdkMock = {
     addAuthListener: () => { authListeners++; },
   },
   game: {
+    loadingStart: () => loading.push('start'),
+    loadingStop: () => loading.push('stop'),
     settings: { muteAudio: true },
     addSettingsChangeListener: listener => { settingsListener = listener; },
   },
@@ -51,7 +54,12 @@ try {
   assert.equal(sdk.isSdkAvailable(), false);
   assert.equal(await sdk.getUser(), null);
   assert.equal(attempts, 1, 'ordinary checks must not retry failed SDK init');
-  await Promise.all([sdk.init(true), sdk.init(true)]);
+  const life = await vite.ssrLoadModule('/src/crazygames-stubs/portal-lifecycle.ts');
+  const invites = await vite.ssrLoadModule('/src/crazygames-multiplayer.ts');
+  life.loadingFinished();
+  await Promise.all([invites.prepareLaunchInvite(), sdk.init(true)]);
+  life.loadingFinished();
+  assert.deepEqual(loading, ['start', 'stop']);
   assert.equal(attempts, 2, 'explicit recovery must be single flight');
   assert.equal(scripts, 2);
   assert.equal(authListeners, 1);

@@ -101,7 +101,14 @@ export async function getUser(): Promise<CrazyGamesUser | null> {
   return userRequest;
 }
 
-/** A failed attempt is retried only by an explicit login action. */
+let finishedLoading = false;
+export function loadingFinished(): void {
+  if (finishedLoading) return;
+  finishedLoading = true;
+  try { sdk?.game.loadingStop(); } catch { /* A portal event must not block play. */ }
+}
+
+/** Explicit login and invite retries share the same successful initialization. */
 export function init(retry = false): Promise<void> {
   if (initialization && (!retry || !initializationFailed)) return initialization;
   if (typeof window === "undefined" || typeof document === "undefined") return Promise.resolve();
@@ -122,6 +129,10 @@ export function init(retry = false): Promise<void> {
       }
       initializationFailed = sdk === null;
       if (sdk) {
+        try {
+          sdk.game.loadingStart();
+          if (finishedLoading) sdk.game.loadingStop();
+        } catch { /* Keep the SDK initialization promise live if reporting fails. */ }
         setPlatformSoundMuted(sdk.game.settings?.muteAudio === true);
         sdk.game.addSettingsChangeListener?.(settings => setPlatformSoundMuted(settings.muteAudio === true));
       }
