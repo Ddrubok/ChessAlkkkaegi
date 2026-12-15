@@ -167,6 +167,7 @@ export interface MainMenuRuntime {
   visible: boolean;
   confirming: boolean;
   userProfile: UserProfile | null;
+  shopLoginSku?: string;
   onStartMode: (mode: GameMode, selectedStage?: number, tutorialType?: "basic" | "advanced", mapId?: string) => Promise<void>;
   /** 퍼즐 목록을 여는 선택적 연결점입니다. 퍼즐 모듈이 없는 빌드에서는 버튼을 숨깁니다. */
   onOpenPuzzles?: () => void;
@@ -445,7 +446,7 @@ export async function returnToMainMenu(
 /**
  * 메인 메뉴 화면을 갱신한다. (로그인 전: 게스트/로그인/가입 폼 / 로그인 후: 유저 프로필 + 게임 모드 선택)
  */
-export function renderMainMenu(runtime: MainMenuRuntime): void {
+export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string): void {
   const panel = runtime.overlay.querySelector<HTMLElement>(".main-menu-panel");
   if (panel === null) return;
   const oldDialog = panel.querySelector<HTMLDialogElement>(".lobby-fit-dialog[open]");
@@ -491,7 +492,8 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
   }
 
   const user = runtime.userProfile as UserProfile;
-  panel.classList.toggle("lobby-fit", progressStorage.ready && runtime.ready && user !== null);
+  const shopLogin = runtime.shopLoginSku;
+  panel.classList.toggle("lobby-fit", progressStorage.ready && runtime.ready && user !== null && !shopLogin);
   if (PLATFORM.features.solo) panel.dataset.portal = "crazygames";
   else delete panel.dataset.portal;
 
@@ -511,7 +513,7 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
     return;
   }
 
-  if (PLATFORM.features.accounts && PLATFORM.id !== "itch" && user === null) {
+  if (PLATFORM.features.accounts && PLATFORM.id !== "itch" && (user === null || shopLogin)) {
     // -------------------------------------------------------------
     // 1. 미로그인 상태: 로그인 / 회원가입 / 게스트 로그인 뷰
     // -------------------------------------------------------------
@@ -544,7 +546,9 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
       openSettingsModal(runtime.overlay, () => runtime.userProfile);
     });
 
-    let currentAuthTab: "guest" | "login" | "signup" = "guest";
+    let currentAuthTab: "guest" | "login" | "signup" = shopLogin ? "login" : "guest";
+    const guestTab = panel.querySelector<HTMLButtonElement>("#auth-tab-guest")!;
+    if (shopLogin) guestTab.textContent = "← " + lobbyLayoutCopy().shop;
 
     const renderAuthTab = () => {
       const content = panel.querySelector("#auth-tab-content") as HTMLElement;
@@ -695,7 +699,12 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
       appendGoogleSignIn(content);
     };
 
-    panel.querySelector("#auth-tab-guest")?.addEventListener("click", () => {
+    guestTab.addEventListener("click", () => {
+      if (shopLogin) {
+        runtime.shopLoginSku = undefined;
+        renderMainMenu(runtime, shopLogin);
+        return;
+      }
       currentAuthTab = "guest";
       renderAuthTab();
     });
@@ -709,6 +718,7 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
     });
 
     renderAuthTab();
+    if (shopLogin) panel.querySelector<HTMLElement>("#login-email-input")?.focus();
     return;
   }
 
@@ -780,9 +790,28 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
     });
   }
   panel.querySelector("#menu-account-btn")?.addEventListener("click", () => openSheet("account"));
-  panel.querySelector("#menu-shop-btn")?.addEventListener("click", () => {
-    if (PLATFORM.id === "web" && !runtime.busy) openCosmeticShop(runtime.overlay, user.nickname);
-  });
+  const shopButton = panel.querySelector<HTMLButtonElement>("#menu-shop-btn");
+  if (shopButton) {
+    const openShop = (sku?: string) => {
+      if (runtime.busy || !runtime.ready) return;
+      shopButton.focus({ preventScroll: true });
+      openCosmeticShop(runtime.overlay, user.nickname, selected => {
+        // Signing in reloads the app. Only carry the preview choice across that reload.
+        runtime.shopLoginSku = selected;
+        try { sessionStorage.setItem("ca_shop_return", selected); } catch { /* Storage may be disabled. */ }
+        renderMainMenu(runtime);
+      }, sku);
+    };
+    shopButton.addEventListener("click", () => openShop());
+    if (runtime.ready && runtime.visible && !runtime.busy) {
+      let sku = returnToShop;
+      try {
+        sku ??= sessionStorage.getItem("ca_shop_return") ?? undefined;
+        if (sku) sessionStorage.removeItem("ca_shop_return");
+      } catch { /* Cancel still restores the in-memory selection. */ }
+      if (sku) openShop(sku);
+    }
+  }
   const itchStatus = panel.querySelector<HTMLElement>('[data-itch-oauth-status]');
   const itchCancel = panel.querySelector<HTMLButtonElement>('#itch-auth-cancel');
   const itchButton = panel.querySelector<HTMLButtonElement>('#itch-auth-sign-in, #itch-auth-link');
@@ -892,9 +921,12 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
     closeSheet(false);
     if (PLATFORM.features.accounts) openLogoutConfirm(runtime);
   });
+  // Resuming a saved game bypasses the picker. Keep the separate stage/research entry visible.
+  const resumeStage = !PLATFORM.features.solo && !!runtime.getSoloRun?.();
+  if (resumeStage) panel.querySelector<HTMLElement>(".lobby-hero")!.dataset.kind = "resume";
   panel.querySelector("#menu-recommendation-btn")?.addEventListener("click", () => {
     closeSheet(false);
-    if (recommendation.mode === "stage" && !PLATFORM.features.solo) {
+    if (recommendation.mode === "stage" && !PLATFORM.features.solo && !resumeStage) {
       openPveLobbyModal(runtime, (stage) => startLobbyMode(runtime, "stage", stage), recommendation.stage);
     } else {
       void startLobbyMode(runtime, recommendation.mode, recommendation.stage, recommendation.tutorialType);
@@ -1122,10 +1154,14 @@ export function createMainMenu(
     }
   });
   overlay.addEventListener("keydown", (event) => {
+    if (overlay.querySelector(".cosmetic-shop[open]")) return;
     if (event.code !== "Tab") {
       if (event.code === "Escape") {
         const dialog = overlay.querySelector<HTMLDialogElement>(".lobby-fit-dialog[open]");
         if (dialog) dialog.close();
+        else if (runtime.shopLoginSku && (event.target as HTMLElement).closest(".main-menu-panel")) {
+          overlay.querySelector<HTMLButtonElement>("#auth-tab-guest")?.click();
+        }
         event.preventDefault();
       }
       return;

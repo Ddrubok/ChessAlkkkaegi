@@ -54,6 +54,15 @@ try {
   assert.equal(store.getItem(stage), null, 'account B cannot inherit account A');
   await store.activate(null, null);
   assert.equal(store.getItem(stage), '3', 'guest original remains separate');
+  store.setItems({ [points]: '50', [upgrades]: '{}' });
+  assert.equal(store.claimGuestTutorialReward('basic'), 'granted');
+  assert.equal(store.getItem(points), '150');
+  auth = 'account-b'; await store.activate(client, auth);
+  assert.equal(store.getItem(points), null, 'guest reward must not enter a fresh account');
+  assert.equal(store.getItem('has_completed_tutorial'), null);
+  await store.activate(null, null);
+  assert.equal(store.getItem(points), '150', 'guest reward survives account switching once');
+  assert.equal(store.claimGuestTutorialReward('basic'), 'repeat');
 
   auth = 'account-a'; await store.activate(client, auth);
   failWrite = true;
@@ -125,6 +134,19 @@ try {
   await new Promise(resolve => setTimeout(resolve, 10200));
   assert.equal(rows.get(auth).data[stage], '9', 'temporary failures retry automatically');
   assert.equal(store.saveFailed, false);
+  auth = 'account-e';
+  rows.set(auth, { data: { [stage]: '2' }, revision: 1 });
+  await store.activate(client, auth);
+  failWrite = true;
+  store.setItem(stage, '3');
+  assert.equal(await store.flush(), false);
+  rows.set(auth, { data: { [stage]: '2', has_completed_tutorial: 'skipped' }, revision: 2 });
+  failWrite = false;
+  await store.activate(client, auth);
+  assert.equal(store.getItem(stage), '3', 'offline edit survives a newer unrelated server change');
+  assert.equal(store.getItem('has_completed_tutorial'), 'skipped', 'reconnection keeps the newer server field');
+  assert.equal(rows.get(auth).data[stage], '3');
+  assert.equal(rows.get(auth).data.has_completed_tutorial, 'skipped');
   store.suspend(); reloaded.suspend(); damaged.suspend();
-  console.log('PASS account progress: automatic load/save, atomic research, account/guest isolation, offline retry, conflict backup, failed reads, late responses, lost acknowledgement');
+  console.log('PASS account progress: automatic load/save, atomic research, account/guest isolation and reward, offline merge/retry, conflict backup, failed reads, late responses, lost acknowledgement');
 } finally { await vite.close(); }

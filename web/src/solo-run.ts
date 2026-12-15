@@ -1,4 +1,4 @@
-import { applyCardPick, cloneRunCardState, createRunCardState, drawUpgradeCards, type CardId, type RunCardState } from "./cards";
+import { applyCardPick, cloneRunCardState, createRunCardState, drawUpgradeCards, getDisplayedUpgradeCard, type CardId, type RunCardState, type UpgradeCard } from "./cards";
 import { computeStageRunPayout, createStageRunPointState, type StageRunPointState } from "./meta";
 import { readSoloState } from "./crazygames-solo";
 import { PLATFORM } from "./platform";
@@ -14,7 +14,7 @@ export interface SoloHumanShot {
 export interface SoloRun {
   schemaVersion: 3;
   // Older v3 runs have no platform; their storage key supplies the namespace.
-  platform?: "itch" | "crazygames";
+  platform?: "itch" | "crazygames" | "web";
   rulesVersion: "itch-retry-v1";
   owner: string | null;
   runId: string;
@@ -35,8 +35,8 @@ export interface SoloRun {
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;
-const prefix = PLATFORM.id === "itch" ? "ca_itch" : "ca_cg";
-const platform = PLATFORM.id === "itch" ? "itch" : "crazygames";
+const platform = PLATFORM.id === "itch" ? "itch" : PLATFORM.id === "web" ? "web" : "crazygames";
+const prefix = platform === "itch" ? "ca_itch" : platform === "web" ? "ca_web" : "ca_cg";
 const key = (owner: string | null) => `${prefix}_solo_run_v3:${owner ?? "guest"}`;
 const legacyKey = (owner: string | null) => `${prefix}_opening_v2:${owner ?? "guest"}`;
 const idPattern = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
@@ -88,6 +88,9 @@ function valid(run: unknown, owner?: string | null): run is SoloRun {
         offer.id !== `${run.runId}:${offer.stage}` || !Array.isArray(offer.choices) || offer.choices.length < 1 || offer.choices.length > 3 ||
         new Set(offer.choices).size !== offer.choices.length || !offer.choices.every(id => cardIds.includes(id)) ||
         (offer.selected !== null && !offer.choices.includes(offer.selected))) return false;
+    // Older saves can have a different draw, but every offered upgrade must still be playable.
+    if (phase === "awaiting-card" && !offer.choices.every(id =>
+      getDisplayedUpgradeCard(id, c as unknown as RunCardState) !== null)) return false;
   }
   if (result !== null && (!object(result) || !["black", "draw"].includes(result.winner as string) ||
       !count(result.ownOut, 16) || !count(result.enemyOut, 16) || typeof result.forced !== "boolean"
@@ -150,6 +153,7 @@ export function readSoloRun(owner: string | null, storage?: Store): { run: SoloR
       try { parsed = JSON.parse(raw); } catch { return { run: null, issue: "invalid", migrated: false }; }
       return valid(parsed, owner) ? { run: parsed, issue: null, migrated: false } : { run: null, issue: "invalid", migrated: false };
     }
+    if (platform === "web") return { run: null, issue: null, migrated: false };
     const oldRaw = store.getItem(legacyKey(owner));
     if (oldRaw === null) return { run: null, issue: null, migrated: false };
     let oldEnvelope: unknown;
@@ -165,6 +169,20 @@ export function readSoloRun(owner: string | null, storage?: Store): { run: SoloR
     if (!valid(run, owner)) return { run: null, issue: "invalid", migrated: false };
     return saveSoloRun(run, store) ? { run, issue: null, migrated: true } : { run, issue: "storage", migrated: true };
   } catch { return { run: null, issue: "storage", migrated: false }; }
+}
+
+/** The regular campaign keeps its original payout rules. Retire its checkpoint before paying. */
+export function clearWebCheckpoint(run: SoloRun, storage?: Storage): boolean {
+  if (platform !== "web" || run.platform !== "web") return false;
+  try {
+    const store = storage ?? localStorage;
+    const raw = store.getItem(key(run.owner));
+    if (raw === null) return true;
+    const saved: unknown = JSON.parse(raw);
+    if (!valid(saved, run.owner) || saved.runId !== run.runId || saved.revision > run.revision) return false;
+    store.removeItem(key(run.owner));
+    return true;
+  } catch { return false; }
 }
 
 export function saveSoloRun(run: SoloRun, storage?: Store): boolean {
@@ -198,7 +216,11 @@ export function replaceInvalidSoloRun(run: SoloRun, storage?: Store): boolean {
     const raw = store.getItem(key(run.owner));
     if (raw === null) return saveSoloRun(run, store);
     try { if (valid(JSON.parse(raw), run.owner)) return false; } catch {}
-    store.setItem(`${key(run.owner)}:invalid:${Date.now()}`, raw);
+    // Repeated recovery attempts can happen within one millisecond. Never overwrite a prior backup.
+    const backupBase = `${key(run.owner)}:invalid:${Date.now()}`;
+    let backup = backupBase;
+    for (let suffix = 1; store.getItem(backup) !== null; suffix += 1) backup = `${backupBase}:${suffix}`;
+    store.setItem(backup, raw);
     store.setItem(key(run.owner), JSON.stringify(run));
     return typeof window === "undefined" || store !== window.localStorage || portalStoragePersistent;
   } catch { return false; }
@@ -212,10 +234,29 @@ export function recordSoloRunResult(run: SoloRun, winner: "white" | "black" | "d
     result: { ownOut: 0, enemyOut: 0, forced: false, ...summary, winner } });
   const points = { ...run.points, lastClearedStage: run.stage };
   if (run.stage === 10) return next(run, { phase: "ending", points, pendingRetryShot: undefined, endReason: "completed" });
-  const eligible = drawUpgradeCards(run.stage, run.cards).map(card => card.id);
+  const eligible = drawUpgradeCards(run.stage, run.cards, undefined, run.runId).map(card => card.id);
   const selected = choices ? [...choices] : eligible;
   if (selected.length < 1 || selected.length > 3 || new Set(selected).size !== selected.length || !selected.every(id => eligible.includes(id))) throw new Error("Invalid card offer");
   return next(run, { phase: "awaiting-card", points, pendingRetryShot: undefined, offer: { id: `${run.runId}:${run.stage}`, stage: run.stage, choices: selected, selected: null } });
+}
+
+/** Resolve any saved choice using the card state at the time the offer appeared. */
+export function getSoloRunOfferCard(run: Readonly<SoloRun>, cardId: CardId, effectScale?: number): UpgradeCard | null {
+  if (!valid(run) || !run.offer?.choices.includes(cardId) ||
+      (run.phase !== "awaiting-card" && run.phase !== "preparing-stage")) return null;
+  const cards = cloneRunCardState(run.cards);
+  if (run.phase === "preparing-stage") {
+    const selected = run.offer.selected;
+    if (!selected) return null;
+    if (selected === "size" || selected === "weight" || selected === "force") {
+      const key = `${selected}Grade` as "sizeGrade" | "weightGrade" | "forceGrade";
+      cards[key] = (cards[key] - 1) as RunCardState[typeof key];
+    } else {
+      cards[selected] = false;
+    }
+    cards.picksSoFar -= 1;
+  }
+  return getDisplayedUpgradeCard(cardId, cards, effectScale);
 }
 
 export function chooseSoloRunCard(run: SoloRun, cardId: CardId, effectScale?: number): SoloRun {

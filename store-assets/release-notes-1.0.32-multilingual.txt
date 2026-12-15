@@ -1,0 +1,24 @@
+<ko-KR>
+• 폰 세 개로 시작하는 1단계에서 첫 조준의 추천 세기를 확인하세요. 터치 조준과 충돌 효과도 다듬었습니다.
+• 강화 카드를 고르기 전에 다음 판의 배치와 지형을 살펴보세요. 힘을 올린 뒤 같은 속도로 쏘는 방법도 표시됩니다.
+• 도전 결과에서 최고의 한 수를 돌아보고, 패배 후에는 마지막 상황에 맞는 힌트를 확인하세요.
+• 기물이 많은 판에서 화면이 느려질 때 그래픽 부하를 줄였습니다.
+</ko-KR>
+<en-US>
+• Start Stage 1 with three pawns and a suggested power for your first straight shot. Touch aiming and impact effects have been refined.
+• Preview the next board and its hazards before choosing an upgrade. See how far to pull for the same pawn speed after a power boost.
+• Review your best shot and get a tip after a loss based on the last move.
+• On slower touch devices, crowded boards can now use simpler graphics.
+</en-US>
+<ja-JP>
+• ステージ1はポーン3個で開始。初手でまっすぐ狙うと強さの目安が表示されます。タッチ操作と衝突の演出も調整しました。
+• 強化を選ぶ前に次の盤面や障害物を確認できます。パワー強化後にポーンを同じ初速で飛ばすための目安も表示します。
+• 結果画面でベストショットを振り返れます。敗北時は最後の一手に応じたヒントが表示されます。
+• 駒が多い場面で動作が重くなると、描画の負荷を抑えます。
+</ja-JP>
+<fr-FR>
+• Commencez le niveau 1 avec trois pions et un repère de puissance pour le premier tir droit. La visée tactile et les effets de choc ont été affinés.
+• Découvrez le plateau suivant et ses obstacles avant de choisir une amélioration. Un repère aide à conserver la vitesse du pion après un gain de puissance.
+• Retrouvez votre meilleur tir et un conseil après une défaite.
+• Les graphismes s’allègent en cas de ralentissement sur les plateaux chargés.
+</fr-FR>

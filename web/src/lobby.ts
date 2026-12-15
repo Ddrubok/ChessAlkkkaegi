@@ -76,7 +76,7 @@ export function renderHeaderActions(nameOrOptions?: HeaderActionIcon | { showLog
 }
 
 export function getRecommendation(runtime: MainMenuRuntime): { mode: LobbyMode; tutorialType: "basic" | "advanced"; stage: number; assetId: "lobbyHeroStage" | "lobbyHeroTutorial" | "lobbyAvatar"; eyebrow: string; title: string; body: string; cta: string } {
-  const run = PLATFORM.features.solo ? runtime.getSoloRun?.() : null;
+  const run = runtime.getSoloRun?.();
   if (run && run.phase !== "ended") {
     const phaseCopy = run.phase === "awaiting-card"
       ? { title: soloRunText("stageCleared", { stage: run.stage }), cta: soloRunText("chooseNextUpgrade") }

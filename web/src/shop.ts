@@ -1,5 +1,4 @@
 import { I18nManager } from './i18n';
-import { lobbyLayoutCopy } from './lobby-layout-copy';
 import { progressStorage } from './progress-storage';
 import { getPlayerCosmetics } from './banner-theme';
 import { createCosmeticCardElements, updateCosmeticCard } from './cosmetics-view';
@@ -26,7 +25,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: stri
 }
 
 /** Opens the account cosmetic catalog as a modal. The preview never changes the saved loadout. */
-export function openCosmeticShop(parent: HTMLElement, nickname: string): void {
+export function openCosmeticShop(parent: HTMLElement, nickname: string, onLogin: (sku: string) => void, initialSku?: string): void {
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const dialog = element('dialog', 'cosmetic-shop');
   dialog.setAttribute('aria-label', shopCopy(I18nManager.currentLang).heading);
@@ -34,13 +33,13 @@ export function openCosmeticShop(parent: HTMLElement, nickname: string): void {
 
   let owner = progressStorage.owner;
   let state: ShopState | null = null;
-  let selected: Item = ITEMS[1];
+  let selected: Item = ITEMS.find(item => item.sku === initialSku) ?? ITEMS[1];
   let compare = false;
   let busy = false;
   let loading = Boolean(owner);
   let status = '';
   let failedLoad = false;
-  let purchase: { sku: string; price: number; requestId: string } | null = null;
+  let unresolvedSku: string | undefined;
   let confirmDialog: HTMLDialogElement | null = null;
   let sequence = 0;
 
@@ -107,14 +106,15 @@ export function openCosmeticShop(parent: HTMLElement, nickname: string): void {
         const button = element('button', 'shop-item');
         button.type = 'button'; button.dataset.sku = item.sku;
         button.setAttribute('aria-pressed', String(selected.sku === item.sku));
-        button.setAttribute('aria-label', `${shopName(item.sku)}, ${c[item.kind]}, ${owned(item.sku) ? equipped(item.sku) ? c.equipped : c.owned : `${item.price} ${c.balance}`}`);
+        const availability = !guest && !state ? '—' : owned(item.sku) ? equipped(item.sku) ? c.equipped : c.owned : null;
+        button.setAttribute('aria-label', `${shopName(item.sku)}, ${c[item.kind]}, ${availability ?? `${item.price} ${c.balance}`}`);
         if (selected.sku === item.sku) button.classList.add('is-selected');
         const thumb = element('span', `shop-thumb shop-art-${item.art}`);
         thumb.setAttribute('aria-hidden', 'true');
         if (item.slot === 0) thumb.append(element('span', 'shop-sign', index ? '♞' : '♝'));
         const kind = element('span', 'shop-kind', c[item.kind]);
         const name = element('strong', 'shop-name', shopName(item.sku));
-        const price = element('span', 'shop-price', owned(item.sku) ? equipped(item.sku) ? c.equipped : c.owned : `◇ ${item.price}`);
+        const price = element('span', 'shop-price', availability ?? `◇ ${item.price}`);
         if (owned(item.sku)) price.classList.add('is-owned');
         button.append(thumb, kind, name, price);
         button.addEventListener('click', () => { selected = item; compare = false; status = ''; render(); dialog.querySelector<HTMLElement>(`[data-sku="${item.sku}"]`)?.focus({ preventScroll: true }); });
@@ -142,13 +142,21 @@ export function openCosmeticShop(parent: HTMLElement, nickname: string): void {
     product.append(element('h3', '', shopName(selected.sku)), element('p', '', c[`${selected.kind}Desc` as 'titleDesc' | 'frameDesc' | 'backgroundDesc']));
     const actionRow = element('div', 'shop-action-row');
     const feedback = element('p', 'shop-feedback'); feedback.setAttribute('role', 'status');
-    feedback.textContent = status || (guest ? c.signIn : loading ? c.loading : failedLoad ? c.failed : !state ? c.loading : has ? worn ? c.equipped : c.owned : canBuy ? shopText(c.remaining, { amount: state.balance - selected.price }) : shopText(c.insufficient, { amount: selected.price - state.balance }));
-    const accountButton = parent.querySelector<HTMLButtonElement>('#menu-account-btn');
-    const action = element('button', 'shop-action', guest ? lobbyLayoutCopy().account : busy ? c.busy : failedLoad ? c.retry : has ? worn ? c.unequip : c.equip : shopText(c.buy, { price: selected.price }));
-    action.type = 'button'; action.disabled = guest ? !accountButton : busy || loading || (!state && !failedLoad) || (!has && !canBuy && !failedLoad);
+    if (guest) feedback.textContent = c.signIn;
+    else if (failedLoad) feedback.textContent = unresolvedSku ? c.unconfirmed : c.failed;
+    else if (!state) feedback.textContent = unresolvedSku ? c.checking : c.loading;
+    else if (status) feedback.textContent = status;
+    else if (has) feedback.textContent = worn ? c.equipped : c.owned;
+    else feedback.textContent = canBuy
+      ? shopText(c.remaining, { amount: state.balance - selected.price })
+      : shopText(c.insufficient, { amount: selected.price - state.balance });
+    const action = element('button', 'shop-action', guest ? I18nManager.t('lobby.login_tab')
+      : busy || loading ? c.busy : failedLoad ? c.retry
+      : has ? worn ? c.unequip : c.equip : shopText(c.buy, { price: selected.price }));
+    action.type = 'button'; action.disabled = !guest && (busy || loading || (!failedLoad && !has && !canBuy));
     action.addEventListener('click', () => {
-      if (guest) { close(); accountButton?.click(); return; }
-      if (failedLoad) { void load(); return; }
+      if (guest) { close(); onLogin(selected.sku); return; }
+      if (failedLoad) { void load(true); return; }
       if (has) { void changeEquip(selected.sku, !worn); return; }
       openConfirm();
     });
@@ -169,19 +177,24 @@ export function openCosmeticShop(parent: HTMLElement, nickname: string): void {
     dialog.append(shell);
   }
 
-  async function load(): Promise<void> {
+  async function load(restoreFocus = false): Promise<void> {
     if (!owner) return;
     const account = owner, token = ++sequence;
-    loading = true; failedLoad = false; status = ''; render();
+    loading = true; failedLoad = false; status = ''; state = null; render();
     try {
       const next = await getShop();
       if (!isCurrent(account, token)) return;
       state = next;
+      if (unresolvedSku === selected.sku && !owned(selected.sku) && state.balance >= selected.price) status = copy().failed;
+      unresolvedSku = undefined;
     } catch {
       if (!isCurrent(account, token)) return;
-      state = null; failedLoad = true; status = copy().failed;
+      failedLoad = true;
     } finally {
-      if (isCurrent(account, token)) { loading = false; render(); }
+      if (isCurrent(account, token)) {
+        loading = false; render();
+        if (restoreFocus) dialog.querySelector<HTMLElement>('.shop-action')?.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -204,7 +217,6 @@ export function openCosmeticShop(parent: HTMLElement, nickname: string): void {
   function openConfirm(): void {
     if (!owner || busy || !state || owned(selected.sku) || state.balance < selected.price) return;
     const c = copy();
-    purchase = { sku: selected.sku, price: selected.price, requestId: crypto.randomUUID() };
     closeConfirm();
     const confirm = element('dialog', 'shop-confirm');
     confirm.setAttribute('aria-label', c.confirmTitle);
@@ -219,33 +231,30 @@ export function openCosmeticShop(parent: HTMLElement, nickname: string): void {
   }
 
   async function confirmPurchase(): Promise<void> {
-    if (!owner || busy || !purchase || !confirmDialog) return;
-    const account = owner, token = ++sequence, pending = purchase, confirm = confirmDialog;
+    if (!owner || busy || !confirmDialog) return;
+    const account = owner, token = ++sequence, pending = selected, confirm = confirmDialog;
     busy = true;
     const buttons = confirm.querySelectorAll<HTMLButtonElement>('button');
     buttons.forEach(button => button.disabled = true);
     try {
-      const next = await buyShop(pending.sku, pending.price, pending.requestId);
+      const next = await buyShop(pending.sku, pending.price, crypto.randomUUID());
       if (!isCurrent(account, token)) return;
-      state = next; purchase = null; status = ''; busy = false; closeConfirm(); render();
+      state = next; status = ''; busy = false; closeConfirm(); render();
       dialog.querySelector<HTMLElement>('.shop-action')?.focus({ preventScroll: true });
     } catch {
       if (!isCurrent(account, token)) return;
-      const failure = element('p', 'shop-confirm-error', copy().failed);
-      failure.setAttribute('role', 'alert'); confirm.querySelector('.shop-confirm-error')?.remove(); confirm.insertBefore(failure, confirm.querySelector('.shop-confirm-buttons'));
-      buttons.forEach(button => button.disabled = false);
-      buttons[1].textContent = copy().retry;
-      buttons[1].focus();
-    } finally {
-      if (isCurrent(account, token)) busy = false;
+      // A lost response can follow a committed purchase. Retry only the read.
+      unresolvedSku = pending.sku;
+      busy = false; closeConfirm();
+      await load(true);
     }
   }
 
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-  const unsubscribeLanguage = I18nManager.subscribe(() => { render(); if (confirmDialog) { closeConfirm(); purchase = null; } });
+  const unsubscribeLanguage = I18nManager.subscribe(() => { render(); closeConfirm(); });
   const unsubscribeProgress = progressStorage.subscribe(() => {
     if (progressStorage.owner === owner) return;
-    owner = progressStorage.owner; ++sequence; state = null; purchase = null; busy = false; closeConfirm();
+    owner = progressStorage.owner; ++sequence; state = null; unresolvedSku = undefined; status = ''; failedLoad = false; busy = false; closeConfirm();
     if (owner) void load(); else { loading = false; render(); }
   });
   render();

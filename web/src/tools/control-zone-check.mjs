@@ -179,11 +179,14 @@ try {
     for (const mesh of reset.scene.pieceMeshes.values()) reset.scene.scene.remove(mesh);
     reset.scene.pieceMeshes = new Map([...reset.runtime.pieces.keys()].map(id => { const mesh = new Mesh(); reset.scene.scene.add(mesh); return [id, mesh]; }));
     turn.setTurnGameMode(reset.t, mode); turn.resetTurnRuntime(reset.t);
-    assert.equal(state(reset), undefined); assert.equal(reset.runtime.hotseatMap, undefined); assert.equal(reset.runtime.pieces.size, 32);
+    assert.equal(state(reset), undefined); assert.equal(reset.runtime.hotseatMap, undefined);
+    // Stage 3 is a four-a-side Knight opening without Rooks.
+    assert.equal(reset.runtime.pieces.size, mode === 'stage' ? 8 : 32);
     assert.ok(!reset.scene.scene.children.some(mesh => mesh.name.startsWith('ControlZone-')));
     if (mode !== 'hotseat') assert.throws(() => maps.installHotseatMap(reset.runtime, reset.scene, definition, meta), /Hotseat maps/);
-    assert.equal(queue(reset, 'white-rook-a1', .1).accepted, true); assert.equal(turn.applyPendingLaunchBeforeStep(reset.t), true);
-    assert.ok(Math.abs(reset.t.lastLaunchInitialSpeed - config.getMaxLaunchSpeed(mode, 'Rook', reset.t.tuningSettings.maxLaunchSpeed) * .1) < 1e-5);
+    const [id, type] = mode === 'stage' ? ['white-pawn-d2', 'Pawn'] : ['white-rook-a1', 'Rook'];
+    assert.equal(queue(reset, id, .1).accepted, true); assert.equal(turn.applyPendingLaunchBeforeStep(reset.t), true);
+    assert.ok(Math.abs(reset.t.lastLaunchInitialSpeed - config.getMaxLaunchSpeed(mode, type, reset.t.tuningSettings.maxLaunchSpeed) * .1) < 1e-5);
     if (mode === 'stage') assert.equal(reset.runtime.breakableWalls.size, 32);
   }
   const different = await create(); maps.disposeHotseatMap(different.runtime, different.scene);

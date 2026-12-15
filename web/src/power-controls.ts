@@ -60,6 +60,12 @@ export function pullDistanceForPower(power: number, referenceDistance: number, e
   return referenceDistance * Math.pow(Math.max(0, power), 1 / exponent);
 }
 
+// A short pull after crossing the drag threshold still fires. Reserve 0% for no shot.
+export function aimPowerPercent(power: number): number | "<1" {
+  const rounded = Math.round(power * 100);
+  return power > 0 && rounded === 0 ? "<1" : rounded;
+}
+
 // A small canvas can cap every preset at the same distance. Give the longer
 // presets a wider soft-shot band while keeping the original 50–150% reach.
 export function adjustClassicMousePower(power: number, preset: number, referenceDistance: number): number {

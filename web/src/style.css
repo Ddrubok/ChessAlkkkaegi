@@ -528,7 +528,7 @@ body {
 .match-result-overlay {
   position: absolute;
   z-index: 20;
-  inset: 0;
+  inset: 0 0 var(--menu-ad-inset, 0px);
   display: grid;
   place-items: center;
   padding: 1.25rem;
@@ -1484,7 +1484,7 @@ body {
   }
 
   .match-result-overlay {
-    padding-bottom: 60px !important;
+    padding-bottom: max(.5rem, env(safe-area-inset-bottom));
   }
 }
 

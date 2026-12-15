@@ -29,6 +29,14 @@ try {
     pickLobbyRecommendation({ basicTutorialCompleted: false, maxClearedStage: 0, maxStage: 10 }),
     { kind: "tutorial" },
   );
+  assert.deepEqual(
+    pickLobbyRecommendation({ basicTutorialCompleted: false, maxClearedStage: 1, maxStage: 10 }),
+    { kind: "stage", stage: 2, maxClearedStage: 1 },
+  );
+  assert.deepEqual(
+    pickLobbyRecommendation({ basicTutorialCompleted: false, maxClearedStage: 10, maxStage: 10 }),
+    { kind: "online" },
+  );
 
   for (let maxClearedStage = 0; maxClearedStage <= 9; maxClearedStage++) {
     assert.deepEqual(

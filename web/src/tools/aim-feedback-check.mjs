@@ -50,7 +50,8 @@ try {
   assert.equal(runtime.bowstring.visible, true);
   const startX = runtime.bowstring.geometry.points[3];
   aim.updateLaunchPulses(runtime, 1040);
-  assert.ok(runtime.bowstring.geometry.points[3] > startX, 'pull point restores toward piece');
+  assert.ok(Math.abs(runtime.bowstring.geometry.points[3]) < Math.abs(startX) / 4,
+    'the string snaps back most of the distance by half time');
   aim.updateLaunchPulses(runtime, 1080);
   assert.equal(runtime.bowstring.visible, false);
   assert.equal(runtime.launchRestore, null);

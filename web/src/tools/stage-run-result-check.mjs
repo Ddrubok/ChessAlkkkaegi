@@ -52,7 +52,7 @@ try {
     meta.saveMaxClearedStage(storage,drawAt-1);
     const runCardState=cards.createRunCardState();
     const gameModeRuntime={mode:'stage',stageNumber:drawAt,switching:false,onModeChanged:null};
-    const matchRuntime={winner:null};
+    const matchRuntime={winner:null,cardChoices:{append:noop}};
     const menuRuntime={returnButton:{hidden:false},visible:true,onStartMode:async (mode,stage)=>modes.switchGameMode(gameModeRuntime,mode,true,stage)};
     const results=[]; const boards=[]; let failBoard=false;
     const resetBoard=async options=>{if(failBoard)throw Error('board rejected');boards.push(options);matchRuntime.winner=null;};
@@ -64,6 +64,10 @@ try {
       clearStageTip:noop,setTurnGameMode:noop,setTuningGameMode:noop,setCardTuningGameMode:noop,renderMainMenu:noop,STAGE_RUN_LENGTH:10,
       AdManager:{showBanner:noop},appendMasteryResult:noop,recentMasteryItems:[],appendQuestResult:noop,
       questResultBaseline:{},questStorage:{},openQuestBook:noop,app:{},progressStorage:{},
+      recap:{},appendRecap:noop,readRecap:id=>({id}),createQuestId:()=>crypto.randomUUID(),
+      webRecovery:false,soloRun:null,closeWebRun:noop,playtest:null,
+      isMenuBlocking:()=>false,localBalancePreview:false,playStageWinSound:noop,soloLastShot:undefined,shotResult:{textContent:''},
+      showStageOffer:(completed,current,offer)=>{assert.equal(completed,1);assert.equal(current.picksSoFar,0);assert.equal(offer.length,3);},
       resetBoard,returnToMainMenu:async()=>{await modes.switchGameMode(gameModeRuntime,'hotseat',true);},
       showStageRunResult:(runtime,stage,payout,complete,onMenu,winner,onRestart)=>{runtime.winner=winner;results.push({stage,payout,complete,winner,copy:match.createStageRunResultCopy(stage,payout,complete,winner),onMenu,onRestart});},
       showMatchResult:(runtime,winner)=>{runtime.winner=winner;},

@@ -885,7 +885,7 @@ function removeFallenPieces(runtime: TurnRuntime, onLiveRemoval?: (side: PieceSi
 /**
  * 타임아웃에서는 보드 접지 그래프에 속하며 저속인 말만 정지시켜 공중 바디를 얼리지 않는다.
  */
-function settleEligibleBodies(runtime: TurnRuntime): boolean {
+function settleEligibleBodies(runtime: TurnRuntime, fixedStep: number): boolean {
   const groundedPieceIds = collectGroundedPieceIds(runtime);
   let everyBodyEligible = settleHotseatObjects(runtime.physicsRuntime, groundedPieceIds);
   for (const binding of runtime.physicsRuntime.pieces.values()) {
@@ -896,6 +896,17 @@ function settleEligibleBodies(runtime: TurnRuntime): boolean {
       binding.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       binding.body.sleep();
     } else {
+      // 스테이지에서 8초가 지나도 한 칸/초 미만으로 구르는 말은 잔여 회전만 줄인다.
+      // 낙하·반사 중인 말이나 실제 이동 속도에는 정지 명령을 내리지 않는다.
+      if (runtime.gameMode === "stage" && grounded && !slow) {
+        const v = binding.body.linvel();
+        const spin = binding.body.angvel();
+        if (Math.hypot(v.x, v.y, v.z) < runtime.physicsRuntime.recoveryMeta.cellSize &&
+            Math.hypot(spin.x, spin.y, spin.z) > 2 * Math.PI) {
+          const decay = Math.exp(-2 * fixedStep);
+          binding.body.setAngvel({ x: spin.x * decay, y: spin.y * decay, z: spin.z * decay }, true);
+        }
+      }
       everyBodyEligible = false;
     }
   }
@@ -1192,7 +1203,7 @@ export function updateTurnAfterStep(
       runtime.forcedSettleCount += 1;
       runtime.forcedSettleCountedForCurrentSettle = true;
     }
-    if (settleEligibleBodies(runtime)) {
+    if (settleEligibleBodies(runtime, fixedStep)) {
       completeSettlement(runtime);
     }
   }

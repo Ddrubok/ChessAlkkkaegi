@@ -68,6 +68,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "내 폰 3개 · 상대 폰 3개. 한 발 제한이 아닙니다. 약하게 쏘며 위치를 잡아도 됩니다.",
       "stageOneOpeningCue": "왼쪽 폰 하나를 노릴까, 가운데 한 줄로 선 둘을 노릴까?",
       "rookChoice": "폰과 룩을 골라 보세요. 룩의 중앙 타격은 최대 150%지만, 세게 치면 내 말도 떨어질 수 있습니다.",
+      "bishopLane": "중앙 구멍 옆 빈 길로 비숍을 쏴 보세요.",
       "knightChoice": "폰의 지상 공격과 나이트의 도약을 비교해 보세요. 낮은 벽은 넘을 수 있지만, 착지 위치는 세기에 따라 달라집니다. 이 벽은 새 접촉 두 번에 부서집니다."
     },
     "hotseat_map": {
@@ -517,6 +518,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "Three pawns on each side. This is not a one-shot challenge. Softer shots can help you position your pieces.",
       "stageOneOpeningCue": "Aim for the pawn on the left, or line up the two in the middle?",
       "rookChoice": "Choose a Pawn or Rook. A central Rook strike allows 150% power, but a strong shot can send your own piece off too.",
+      "bishopLane": "Send your Bishop down the open lane beside the hole.",
       "knightChoice": "Compare a Pawn's ground shot with a Knight's jump. It can clear low walls; power changes where it lands. These walls break after two new contacts."
     },
     "hotseat_map": {
@@ -965,6 +967,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "双方にポーンが3個ずつあります。1打で決める必要はありません。弱く打って駒の位置を整えることもできます。",
       "stageOneOpeningCue": "左のポーン1個を狙う？ それとも中央に並んだ2個を狙う？",
       "rookChoice": "ポーンかルークを選んでください。ルークの中央ヒットは最大150%ですが、強く打つと自分の駒も落ちることがあります。",
+      "bishopLane": "中央の穴の横にある空いた道をビショップで狙おう。",
       "knightChoice": "ポーンの地上ショットとナイトのジャンプを比べてください。低い壁を越えられますが、着地点はパワーで変わります。この壁は新たに2回接触すると壊れます。"
     },
     "hotseat_map": {
@@ -1413,6 +1416,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "双方各有3个兵。这不是一击挑战。轻击也能帮助你调整棋子位置。",
       "stageOneOpeningCue": "瞄准左边的一个兵，还是瞄准中间排成一线的两个兵？",
       "rookChoice": "选择兵或车。车从中心击中时力度最高可达150%，但猛击也可能把自己的棋子打出场外。",
+      "bishopLane": "试试让象从中央洞口旁的空道冲过去。",
       "knightChoice": "比较兵的地面攻击与马的跳跃。马能越过矮墙；力度会改变落点。这些墙在发生两次新的碰撞后会破碎。"
     },
     "hotseat_map": {
@@ -1861,6 +1865,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "Drei Bauern auf jeder Seite. Du musst die Aufgabe nicht mit einem Stoß lösen. Schwächere Stöße helfen dir, deine Figuren zu positionieren.",
       "stageOneOpeningCue": "Den einzelnen Bauern links anvisieren oder die zwei in einer Reihe in der Mitte?",
       "rookChoice": "Wähle einen Bauern oder Turm. Ein mittiger Treffer mit dem Turm erlaubt bis zu 150 % Kraft, doch ein starker Stoß kann auch deine eigene Figur vom Brett befördern.",
+      "bishopLane": "Spiele den Läufer durch die freie Bahn neben dem Loch.",
       "knightChoice": "Vergleiche den Bodenstoß eines Bauern mit dem Sprung eines Springers. Er kann niedrige Wände überspringen; die Kraft bestimmt den Landeplatz. Diese Wände zerbrechen nach zwei neuen Kontakten."
     },
     "hotseat_map": {
@@ -2309,6 +2314,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "Trois pions de chaque côté. Il n'est pas nécessaire de gagner en un seul tir. Des coups plus doux peuvent vous aider à placer vos pièces.",
       "stageOneOpeningCue": "Viser le pion à gauche ou les deux alignés au centre ?",
       "rookChoice": "Choisissez un pion ou une tour. Un coup centré de la tour permet jusqu'à 150 % de puissance, mais un tir puissant peut aussi éjecter votre propre pièce.",
+      "bishopLane": "Lancez le fou dans le couloir libre à côté du trou.",
       "knightChoice": "Comparez le tir au sol du pion au saut du cavalier. Il peut franchir les murs bas ; sa puissance change son point d'atterrissage. Ces murs se brisent après deux nouveaux contacts."
     },
     "hotseat_map": {
@@ -2757,6 +2763,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "Tres peones por lado. No tienes que resolverlo de un solo tiro. Los tiros suaves pueden ayudarte a colocar las piezas.",
       "stageOneOpeningCue": "¿Apuntar al peón de la izquierda o a los dos alineados en el centro?",
       "rookChoice": "Elige un peón o una torre. Un golpe centrado de la torre permite hasta un 150 % de potencia, pero uno fuerte también puede sacar tu propia pieza del tablero.",
+      "bishopLane": "Lanza el alfil por el paso libre junto al agujero.",
       "knightChoice": "Compara el tiro a ras de suelo del peón con el salto del caballo. Puede superar paredes bajas; la potencia cambia dónde aterriza. Estas paredes se rompen tras dos contactos nuevos."
     },
     "hotseat_map": {
@@ -3205,6 +3212,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "По три пешки с каждой стороны. Необязательно решить задачу одним ударом. Слабые удары помогут расставить фигуры.",
       "stageOneOpeningCue": "Прицелиться в одну пешку слева или в две, стоящие в ряд по центру?",
       "rookChoice": "Выберите пешку или ладью. Удар ладьи по центру допускает силу до 150 %, но сильный удар может выбить и вашу фигуру.",
+      "bishopLane": "Направьте слона по свободной линии рядом с ямой.",
       "knightChoice": "Сравните наземный удар пешки и прыжок коня. Конь перепрыгивает низкие стены; сила влияет на место приземления. Эти стены разрушаются после двух новых столкновений."
     },
     "hotseat_map": {
@@ -3653,6 +3661,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stageOpening": "Três peões de cada lado. Você não precisa resolver tudo em uma jogada. Jogadas mais leves podem ajudar a posicionar suas peças.",
       "stageOneOpeningCue": "Mirar no peão à esquerda ou nos dois alinhados no centro?",
       "rookChoice": "Escolha um peão ou uma torre. Uma batida central da torre permite até 150% de força, mas uma jogada forte também pode derrubar sua própria peça.",
+      "bishopLane": "Lance o bispo pelo caminho livre ao lado do buraco.",
       "knightChoice": "Compare a jogada rasteira do peão com o salto do cavalo. Ele pode passar por paredes baixas; a força muda onde ele cai. Essas paredes se quebram após dois novos contatos."
     },
     "hotseat_map": {

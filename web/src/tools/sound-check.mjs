@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import RAPIER from '@dimforge/rapier3d-compat';
 
 // Only the browser audio boundary is mocked; exercise the production sound module.
-let context, bgm, starts = 0, stops = 0, rejectPlay = false;
+let context, bgm, starts = 0, stops = 0, rejectPlay = false, autoEndOscillators = true;
+const samples = [], tones = [];
 class Context extends EventTarget {
   state = 'suspended'; destination = {};
   constructor() { super(); context = this; }
@@ -15,8 +16,8 @@ class Context extends EventTarget {
   decodeAudioData() { return Promise.resolve({}); }
   currentTime = 0;
   createGain() { return { gain: { value: 1, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; }, exponentialRampToValueAtTime(value) { this.value = value; } }, connect() {}, disconnect() {} }; }
-  createOscillator() { return { frequency: { value: 0, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; }, exponentialRampToValueAtTime(value) { this.value = value; } }, connect() {}, disconnect() {}, start() {}, stop() { this.onended?.(); } }; }
-  createBufferSource() { return { playbackRate: { value: 1 }, connect() {}, disconnect() {}, start() { starts++; }, stop() { stops++; this.onended?.(); } }; }
+  createOscillator() { const tone = { frequency: { value: 0, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; }, exponentialRampToValueAtTime(value) { this.value = value; } }, connect(gain) { tone.gain = gain; }, disconnect() {}, start(time) { tone.startTime = time; tones.push(tone); }, stop(time) { tone.stopTime = time; if (autoEndOscillators) this.onended?.(); } }; return tone; }
+  createBufferSource() { return { playbackRate: { value: 1 }, connect(gain) { this.gain = gain; }, disconnect() {}, start() { starts++; samples.push({ gain: this.gain.gain.value, pitch: this.playbackRate.value }); }, stop() { stops++; this.onended?.(); } }; }
 }
 window.AudioContext = Context;
 globalThis.Audio = class {
@@ -66,6 +67,32 @@ try {
   s.playRingOutSound(false); s.updateAimPowerSounds(1); assert.equal(starts, n);
   s.updateSoundSettings({ muted: false }); await settle();
   s.resetAimPowerSounds(); s.playRingOutSound(false); s.playRingOutSound(true);
+  const launchStart = samples.length;
+  s.playLaunchSound(0); s.playLaunchSound(1); s.playLaunchSound(1.5);
+  assert.equal(samples.length, launchStart + 3);
+  assert.ok(samples.at(-3).gain < samples.at(-2).gain && samples.at(-3).pitch < samples.at(-2).pitch);
+  assert.ok(samples.at(-2).gain < samples.at(-1).gain && samples.at(-2).pitch < samples.at(-1).pitch);
+  assert.ok(samples.at(-1).gain <= 1);
+  const ringStart = tones.length;
+  s.playRingOutSound(false, 1); s.playRingOutSound(false, 2); s.playRingOutSound(false, 9); s.playRingOutSound(true, 2);
+  assert.deepEqual(tones.slice(ringStart).map(tone => tone.frequency.value), [525, 610, 780, 245]);
+  autoEndOscillators = false;
+  const cappedStart = tones.length;
+  s.playRingOutSound(false, 1); s.playRingOutSound(false, 2); s.playRingOutSound(false, 3); s.playRingOutSound(true);
+  assert.deepEqual(tones.slice(cappedStart).map(tone => tone.frequency.value), [525, 610, 245]);
+  s.playRingOutSound(true); assert.equal(tones.length, cappedStart + 3);
+  tones.slice(cappedStart).forEach(tone => tone.onended());
+  autoEndOscillators = true;
+  const winStart = tones.length;
+  s.playStageWinSound();
+  assert.equal(tones.length, winStart + 3);
+  assert.deepEqual(tones.slice(winStart).map(tone => tone.frequency.value), [523.25, 659.25, 783.99]);
+  assert.ok(tones.slice(winStart).every((tone, index) => tone.startTime === index * .07 &&
+    Math.abs(tone.stopTime - tone.startTime - .37) < 1e-9));
+  s.updateSoundSettings({ muted: true });
+  s.playLaunchSound(1); s.playRingOutSound(false, 2); s.playStageWinSound();
+  assert.equal(samples.length, launchStart + 3); assert.equal(tones.length, winStart + 3);
+  s.updateSoundSettings({ muted: false }); await settle();
 
   await RAPIER.init();
   const makeRuntime = (speed, third = false, reverse = false, originOffset = 0, spin = false) => {
@@ -96,7 +123,12 @@ try {
     runtime.world.free();
     return events;
   };
-  const weak = runShot(2), strong = runShot(10), chain = runShot(10, true);
+  const hitStart = tones.length;
+  const weak = runShot(2);
+  assert.equal(tones.length, hitStart, 'a light tap has no bass layer');
+  const strong = runShot(10);
+  assert.deepEqual(tones.slice(hitStart).map(tone => tone.frequency.value), [82], 'a hard contact gets one bass layer');
+  const chain = runShot(10, true);
   assert.equal(weak.length, 1, JSON.stringify(weak));
   assert.equal(strong.length, 1, JSON.stringify(strong));
   assert.ok(strong[0].strength > weak[0].strength, JSON.stringify({ weak, strong }));
@@ -141,5 +173,5 @@ try {
   rejectPlay = false; document.dispatchEvent(new Event('pointerdown')); await settle(); assert.equal(bgm.paused, false);
   s.updateSoundSettings({ sfxVolume: 0 }); n = starts; s.playPieceClickSound(); assert.equal(starts, n);
   runShot(10);assert.equal(bgm.volume,.108,'SFX zero must not duck BGM');
-  console.log('PASS sound: lifecycle, aim cap/hysteresis/cancel/mute, ring-out mute, real Rapier weak/strong/chain/continuous contacts, SFX zero');
+  console.log('PASS sound: lifecycle, aim cap/hysteresis/cancel/mute, launch/ring-out/stage-win mix, real Rapier weak/strong/chain/continuous contacts, SFX zero');
 } finally { globalThis.fetch = originalFetch; await vite.close(); }

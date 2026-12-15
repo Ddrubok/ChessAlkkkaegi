@@ -28,7 +28,7 @@ import {
   synchronizePieceMeshes,
   type SceneRuntime,
 } from "./scene";
-import { capturePreStepImpactState, flushLiveImpactSounds, playSoundEffect, resetPieceHitSoundTracking, scanLivePieceHitSounds } from "./sound";
+import { capturePreStepImpactState, flushLiveImpactSounds, playLaunchSound, resetPieceHitSoundTracking, scanLivePieceHitSounds } from "./sound";
 import { createTurnClock } from "./turn-clock";
 import {
   verifyTuningAfterStep,
@@ -458,10 +458,10 @@ export function startGameLoop(
     ) {
       const stepsPrimaryPhysics = shouldStepPhysics();
       if (stepsPrimaryPhysics) {
-        const launchingPieceId = turnRuntime.pendingLaunch?.pieceId;
-        if (applyPendingLaunchBeforeStep(turnRuntime) && feedbackActive) {
-          playSoundEffect("wood");
-          if (launchingPieceId) confirmLaunchFeedback(aimRuntime, launchingPieceId, now);
+        const launch = turnRuntime.pendingLaunch;
+        if (applyPendingLaunchBeforeStep(turnRuntime) && feedbackActive && launch) {
+          playLaunchSound(launch.normalizedPower);
+          confirmLaunchFeedback(aimRuntime, launch.pieceId, now);
         }
         if (feedbackActive) capturePreStepImpactState(physicsRuntime);
         physicsRuntime.world.step();
@@ -552,6 +552,7 @@ export function startGameLoop(
     const fpsWindowDuration = now - fpsWindowStart;
     if (fpsWindowDuration >= 500) {
       fps = (fpsFrameCount * 1000) / fpsWindowDuration;
+      sceneRuntime.onFrameRate?.(fps);
       fpsFrameCount = 0;
       fpsWindowStart = now;
     }

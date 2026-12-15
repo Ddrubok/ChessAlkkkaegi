@@ -52,6 +52,7 @@ export interface PlayerBannerState {
   opponentCosmetics?: CosmeticLoadout;
   remaining?: Record<PieceSide, number>;
   settling?: boolean;
+  rotating?: boolean;
 }
 
 export function getPlayerBannerModels(state: PlayerBannerState) {
@@ -142,7 +143,7 @@ export function createPlayerBanners(parent: HTMLElement, options: {
   let destroyed = false;
   let lookup = '';
   let rivalEquipment: string[] = [];
-  const lossUntil = { white: 0, black: 0 };
+  const loss = { white: { until: 0, count: 0 }, black: { until: 0, count: 0 } };
 
   const update = () => {
     if (destroyed) return;
@@ -151,7 +152,12 @@ export function createPlayerBanners(parent: HTMLElement, options: {
     if (element.hidden !== hidden) element.hidden = hidden;
     const models = getPlayerBannerModels(state);
     for (const [view, model] of [[self, models.self], [opponent, models.opponent]] as const) {
-      view.card.classList.toggle('piece-loss', !element.hidden && performance.now() < lossUntil[model.side as PieceSide]);
+      const removed = loss[model.side as PieceSide];
+      if (hidden || !state.settling || document.hidden) removed.until = 0;
+      const showLoss = performance.now() < removed.until;
+      view.card.classList.toggle('piece-loss', showLoss);
+      const delta = showLoss ? `−${removed.count}` : '';
+      if (view.count.dataset.loss !== delta) view.count.dataset.loss = delta;
     }
     if (element.hidden) {
       lookup = '';
@@ -221,7 +227,7 @@ export function createPlayerBanners(parent: HTMLElement, options: {
       const color = I18nManager.t(side === 'white' ? 'ingame.turn_white' : 'ingame.turn_black');
       const local = state.mode === 'hotseat';
       const role = local ? (mine ? 'P1' : 'P2') : uiText(mine ? 'seatSelf' : 'seatOther');
-      const turn = !active ? uiText('seatWaiting') : state.settling ? uiText('settling')
+      const turn = !active ? uiText('seatWaiting') : state.rotating ? uiText('seatRotating') : state.settling ? uiText('settling')
         : local ? uiText('seatActive') : I18nManager.t(mine ? 'ingame.my_turn' : 'ingame.opponent_turn');
       const loadout = mine ? selfCosmetics : opponentCosmetics;
       const equipment = mine ? myEquipment : rivalEquipment;
@@ -287,8 +293,11 @@ export function createPlayerBanners(parent: HTMLElement, options: {
   return {
     element,
     update,
-    pieceRemoved(side: PieceSide) { lossUntil[side] = performance.now() + 280; update(); },
-    resetFeedback() { lossUntil.white = 0; lossUntil.black = 0; update(); },
+    pieceRemoved(side: PieceSide, count: number) {
+      loss[side] = { until: performance.now() + 680, count };
+      update();
+    },
+    resetFeedback() { loss.white.until = 0; loss.black.until = 0; update(); },
     destroy() {
       destroyed = true;
       unsubscribeTheme();

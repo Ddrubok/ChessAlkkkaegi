@@ -84,8 +84,8 @@ export const BREAKABLE_WALL_HEIGHT = 0.16;
 // 확대 보드 가장자리 안쪽에 놓이는 벽의 충돌 두께를 셀보다 충분히 얇게 유지한다.
 export const BREAKABLE_WALL_THICKNESS = 0.08;
 
-// 한 조각 파괴 시 Pawn은 지나가고 King은 이웃 조각에 걸리도록 인접 벽이 겹치는 길이를 셀 비율로 정한다.
-export const BREAKABLE_WALL_OVERLAP_CELLS = 0.75;
+// 판 크기가 달라도 벽 한 칸을 깨면 기본 폰은 통과하고 킹은 걸린다.
+export const BREAKABLE_WALL_GAP_CELLS = 0.56;
 
 // 맵 수정안 도면을 155px/월드 단위로 재어 각 벽 끝을 약 0.40만큼 비운 결과를 킹 밑동 지름의 2.4배 대각 출구 폭으로 해석한다.
 // 도면 이미지에서 유도한 값이라 기획자가 수치를 확정하면 이 상수만 교체한다.

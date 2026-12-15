@@ -51,7 +51,6 @@ import {
   CAM_MIN_DISTANCE,
   CAM_PITCH_MAX,
   CAM_PITCH_MIN,
-  KNIGHT_LAUNCH_ANGLE,
   MAX_DRAG_PIXELS,
   TOUCH_PIECE_HIT_RADIUS_PIXELS,
   TOUCH_RED_DOT_HIT_RADIUS_MULTIPLIER,
@@ -61,7 +60,7 @@ import "./input.css";
 import "./piece-hover.css";
 import { createPieceHover } from "./piece-hover";
 import { inputCancelCopy } from "./input-cancel-copy";
-import { computeViewportPowerDistance, getMousePowerDistance, MOUSE_POWER_EXPONENT, powerAtPullDistance, powerControlsCopy, pullDistanceForPower, rayDistanceToRectEdge, subscribeMousePowerDistance } from "./power-controls";
+import { aimPowerPercent, computeViewportPowerDistance, getMousePowerDistance, MOUSE_POWER_EXPONENT, powerAtPullDistance, powerControlsCopy, pullDistanceForPower, rayDistanceToRectEdge, subscribeMousePowerDistance } from "./power-controls";
 import {
   isCoarsePointerEnvironment,
   isTouchPointerEvent,
@@ -206,6 +205,7 @@ export interface InputPolicy {
 }
 
 export interface InputRuntime {
+  resizeZoom?: { preferred: number; fitted: number };
   // 입력 판정에서 렌더 메시와 물리 바디를 같은 id로 찾기 위한 런타임 연결이다.
   sceneRuntime: SceneRuntime;
   physicsRuntime: PhysicsRuntime;
@@ -961,7 +961,7 @@ function refreshBilliardsPreview(
       pieceId,
       horizontal,
       true,
-      undefined,
+      isKnightPiece(pieceId, runtime.physicsRuntime.pieces),
       isRook,
       hasCustomSpin,
       isBishop,
@@ -1060,7 +1060,8 @@ function refreshSoloRetryPowerReminder(runtime: InputRuntime, pieceId: string | 
   const reminder = runtime.soloRetryPowerReminder;
   const piece = pieceId === null ? null : runtime.physicsRuntime.pieces.get(pieceId)?.instance;
   const label = reminder && piece?.side === "white" && piece.type === reminder.piece
-    ? soloRunText("previousPower", { power: new Intl.NumberFormat(I18nManager.getLanguage(), { style: "percent", maximumFractionDigits: 1 }).format(reminder.power) })
+    ? soloRunText("previousPower", { power: aimPowerPercent(reminder.power) === "<1"
+        ? "<1%" : new Intl.NumberFormat(I18nManager.getLanguage(), { style: "percent", maximumFractionDigits: 1 }).format(reminder.power) })
     : null;
   for (const element of [runtime.aimRuntime.powerReadout, runtime.aimParametersRuntime.root]) {
     if (label && reminder) {
@@ -1191,7 +1192,8 @@ function cancelInteraction(
   runtime.activeCaptureElement = null;
   runtime.gesture = null;
   runtime.strikeSurfacePending = null;
-  runtime.heldCameraKeys.clear();
+  // 조준 중에만 멈춘 카메라는 아직 누르고 있는 키로 계속 움직인다.
+  if (clearSelection || runtime.policy.isInputBlocked()) runtime.heldCameraKeys.clear();
   if (
     captureElement !== null &&
     pointerId !== null &&
@@ -1227,6 +1229,46 @@ export function cancelInputInteraction(
   cancelInteraction(runtime, clearSelection);
   if (clearSelection && runtime.mode === "billiards") {
     beginCameraRestore(runtime, runtime.strategy.cameraPolicy);
+  }
+}
+
+export function handleCameraFitChanged(runtime: InputRuntime, resized = false): void {
+  if (runtime.mode !== "classic" || runtime.cameraTransition) runtime.resizeZoom = undefined;
+  if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") {
+    cancelInputInteraction(runtime, false);
+  }
+  // A canceled classic pull retains the selection, but still needs the whole board.
+  if (runtime.mode === "billiards" && runtime.aimRuntime.selectedPieceId !== null) return;
+  if (runtime.state === "aiming" || runtime.state === "charging") return;
+
+  const minimum = runtime.sceneRuntime.minimumCameraDistance;
+  const controls = runtime.sceneRuntime.controls;
+  controls.minDistance = minimum;
+  controls.maxDistance = runtime.mode === "classic"
+    ? Math.max(minimum * 1.8, runtime.sceneRuntime.boardHalfExtent * 4)
+    : minimum;
+  if (runtime.cameraTransition !== null) {
+    runtime.cameraTransition.toSpherical.radius = Math.max(
+      runtime.cameraTransition.toSpherical.radius,
+      minimum,
+    );
+    runtime.cameraTransition.minDistance = minimum;
+    runtime.cameraTransition.maxDistance = controls.maxDistance;
+    return;
+  }
+  const offset = runtime.sceneRuntime.camera.position.clone().sub(controls.target);
+  const distance = offset.length();
+  // Undo only a forced resize zoom. The player may have zoomed manually while rotated.
+  if (runtime.resizeZoom && Math.abs(distance - runtime.resizeZoom.fitted) > 1e-5) runtime.resizeZoom = undefined;
+  const preferred = resized && runtime.mode === "classic" ? runtime.resizeZoom?.preferred ?? distance : distance;
+  const fitted = Math.max(preferred, minimum);
+  if (resized && runtime.mode === "classic") {
+    runtime.resizeZoom = fitted > preferred ? { preferred, fitted } : undefined;
+  }
+  if (Math.abs(distance - fitted) > 1e-5) {
+    runtime.sceneRuntime.camera.position.copy(controls.target).add(offset.setLength(fitted));
+    runtime.sceneRuntime.camera.lookAt(controls.target);
+    controls.update();
   }
 }
 
@@ -1404,27 +1446,7 @@ function createStrategies(): Record<InputMode, InputModeStrategy> {
         if (runtime.preparedStrikeSolution === null) {
           throw new Error("당구식 발사 방향이 준비되지 않았습니다.");
         }
-        const dir = runtime.preparedStrikeSolution.direction.clone();
-        const selectedId = runtime.aimRuntime.selectedPieceId;
-        if (
-          selectedId &&
-          isKnightPiece(selectedId, runtime.physicsRuntime.pieces)
-        ) {
-          const horiz = new Vector3(dir.x, 0, dir.z);
-          if (horiz.lengthSq() > 1e-12) {
-            horiz.normalize();
-          } else {
-            horiz.set(0, 0, 1);
-          }
-          const cosAngle = Math.cos(KNIGHT_LAUNCH_ANGLE);
-          const sinAngle = Math.sin(KNIGHT_LAUNCH_ANGLE);
-          return new Vector3(
-            horiz.x * cosAngle,
-            sinAngle,
-            horiz.z * cosAngle,
-          ).normalize();
-        }
-        return dir;
+        return runtime.preparedStrikeSolution.direction.clone();
       },
       computeApplicationPoint: (runtime) => {
         if (runtime.preparedStrikeSolution === null) {
@@ -1648,6 +1670,11 @@ function handleCanvasPointerDown(
     isTouchPointerEvent(event);
 
   if (runtime.kingSwapMode) {
+    if (runtime.activePointerId !== null) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     const swapTargetId = findSwapTargetPiece(runtime, event);
     runtime.activePointerId = event.pointerId;
     runtime.activeCaptureElement = isBilliardsTouch ? null : canvas;
@@ -1735,9 +1762,10 @@ function handleCanvasPointerDown(
     return;
   }
   if (touchRoute === "blocked") {
-    // 빨간 점 조준 중 추가 손가락은 카메라까지 전달하지 않아 두 입력 소유자가 섞이지 않게 한다.
+    // 두 번째 터치는 발사만 취소하고, 카메라 공전이나 타점 편집을 시작하지 않는다.
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (runtime.gesture?.source === "red-dot") cancelInteraction(runtime, false);
     return;
   }
   if (event.pointerType === "mouse" && event.button !== 0) {
@@ -1904,15 +1932,15 @@ function handleCanvasPointerMove(
     runtime.strikeSurfacePending = { clientX: event.clientX, clientY: event.clientY };
     return;
   }
-  const distance = Math.hypot(
-    event.clientX - gesture.startX,
-    event.clientY - gesture.startY,
-  );
-  gesture.maximumDistance = Math.max(
-    gesture.maximumDistance,
-    distance,
-  );
+  // 빨간 점은 아래로 당긴 거리만 센다. 한 번 기준을 넘기면 되돌려 약하게 쏠 수 있다.
+  const dy = event.clientY - gesture.startY;
+  const distance = gesture.source === "red-dot" ? dy : Math.hypot(event.clientX - gesture.startX, dy);
+  gesture.maximumDistance = Math.max(gesture.maximumDistance, distance);
   if (gesture.maximumDistance > TAP_MAX_DISTANCE_PIXELS) hidePieceHover(runtime);
+  if (gesture.source !== "billiards-canvas" && !isArmedPowerDrag(gesture)) {
+    event.preventDefault();
+    return;
+  }
   if (gesture.source === "classic-canvas") {
     event.preventDefault();
     const overCancel = isPointerOverElement(
@@ -2059,9 +2087,11 @@ function handleCanvasPointerUp(
     }
     return;
   }
-  if (gesture.source === "red-dot") {
-    event.preventDefault();
+  if (gesture.source === "classic-canvas" || gesture.source === "red-dot") {
+    // 마지막 move가 생략돼도 같은 기준으로 놓은 위치의 조준과 세기를 한 번만 계산한다.
     handleCanvasPointerMove(runtime, event);
+  }
+  if (gesture.source === "red-dot") {
     if (
       isArmedPowerDrag(gesture) &&
       shouldLaunchRedDotPull(
@@ -2085,14 +2115,6 @@ function handleCanvasPointerUp(
     return;
   }
   if (gesture.source === "classic-canvas") {
-    event.preventDefault();
-    gesture.maximumDistance = Math.max(gesture.maximumDistance, Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY));
-    updateAimPointer(
-      runtime.aimRuntime, event.clientX, event.clientY,
-      gesture.maxDragPixels, gesture.powerExponent ?? 1,
-      gesture.pointerType === "mouse" ? gesture.mousePowerDistance : undefined,
-      updateReachability(runtime, event),
-    );
     if (isArmedPowerDrag(gesture)) commitActiveLaunch(runtime);
     else cancelInteraction(runtime, false);
     return;
@@ -2648,35 +2670,7 @@ export function createInputRuntime(
       runtime.lastUpdateTime = null;
     }
   });
-  sceneRuntime.onCameraFitChanged = () => {
-    if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") {
-      cancelInputInteraction(runtime, false);
-    }
-    // A canvas resize can happen while aiming. Keep that view and the user's
-    // orbit/zoom choice; only move a board view outward if it no longer fits.
-    if (runtime.aimRuntime.selectedPieceId !== null || runtime.state === "aiming" || runtime.state === "charging") return;
-    const minimum = sceneRuntime.minimumCameraDistance;
-    const controls = sceneRuntime.controls;
-    controls.minDistance = minimum;
-    controls.maxDistance = runtime.mode === "classic"
-      ? Math.max(minimum * 1.8, sceneRuntime.boardHalfExtent * 4)
-      : minimum;
-    if (runtime.cameraTransition !== null) {
-      runtime.cameraTransition.toSpherical.radius = Math.max(
-        runtime.cameraTransition.toSpherical.radius,
-        minimum,
-      );
-      runtime.cameraTransition.minDistance = minimum;
-      runtime.cameraTransition.maxDistance = controls.maxDistance;
-      return;
-    }
-    const offset = sceneRuntime.camera.position.clone().sub(controls.target);
-    if (offset.length() < minimum) {
-      sceneRuntime.camera.position.copy(controls.target).add(offset.setLength(minimum));
-      sceneRuntime.camera.lookAt(controls.target);
-      controls.update();
-    }
-  };
+  sceneRuntime.onCameraFitChanged = resized => handleCameraFitChanged(runtime, resized);
   updateModeToggle(runtime);
   policy.onModeChanged(initialMode);
   beginCameraRestore(runtime, runtime.strategy.cameraPolicy);

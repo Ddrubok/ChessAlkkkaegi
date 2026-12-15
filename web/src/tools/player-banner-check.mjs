@@ -1,5 +1,6 @@
 import './headless-browser-env.mjs';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
@@ -62,6 +63,11 @@ try {
   assert.equal(getPlayerBannerModels({ ...state, opponent: { ...state.opponent, id: 'me' } }).canAddFriend, false);
   assert.equal(getPlayerBannerModels({ ...state, mode: 'hotseat' }).canAddFriend, false);
   assert.equal(getPlayerBannerModels({ ...state, mode: 'hotseat' }).opponent.detail, I18nManager.t('lobby.mode_2p_short'));
+
+  const seatCss = readFileSync(new URL('../player-banner.css', import.meta.url), 'utf8');
+  assert.match(seatCss, /\.seat-score\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(seatCss, /\.seat-turn\s*\{[^}]*flex:\s*1\s+0\s+100%/s);
+  assert.match(seatCss, /\.seat-score\s*>\s*span:first-child[^}]*white-space:\s*nowrap/s);
 
   // 2. Banner Theme & IDs validation (6 total)
   assert.equal(theme.BANNER_THEMES.length, 6);

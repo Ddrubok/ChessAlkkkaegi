@@ -21,3 +21,83 @@
   max-height: calc(100dvh - 1rem);
   overflow-y: auto;
 }
+
+.cg-progression .stage-progress { grid-column: 1 / -1; min-width: 0; }
+.cg-progression .stage-progress:empty { display: none; }
+.match-result-overlay.cg-progression:has(.stage-formation) { grid-template-rows: minmax(0, 1fr); }
+.match-result-overlay.cg-progression .match-result-panel:has(.stage-formation) { box-sizing: border-box; max-height: 100%; }
+.cg-progression .match-result-panel:has(.stage-formation) .match-result-actions:has(> [data-match-menu][hidden]):has(> [data-match-restart][hidden]) { display: none; }
+@supports (grid-template-rows: subgrid) {
+  .cg-progression .match-card-choices .upgrade-card-wrap {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
+.cg-progression .match-card-choices .upgrade-card { align-content: start; gap: .4rem; }
+.cg-progression .match-card-choices .cg-card-effect:lang(ko) { word-break: keep-all; }
+.run-recap { display: grid; gap: .4rem; margin-block: .3rem .55rem; padding-block: .6rem; border-block: 1px solid #665339; }
+.run-recap > div { display: flex; gap: .5rem; justify-content: space-between; align-items: baseline; font-size: .85rem; line-height: 1.45; text-align: start; }
+.run-recap strong { color: #f8d791; }
+.run-recap span { color: #fff6df; overflow-wrap: anywhere; text-align: end; }
+.run-recap .retry-advice { margin: 0 0 .24rem; color: #fff1ce; font-size: .9rem; line-height: 1.4; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .match-result-overlay:not(.cg-progression):has(.run-recap) { padding-top: .45rem; }
+  .match-result-panel:has(.run-recap) {
+    box-sizing: border-box;
+    width: min(36rem, 100%);
+    padding: .65rem 1rem;
+  }
+  .match-result-panel:has(.run-recap) > h1 { font-size: 1.4rem; margin-bottom: .4rem; }
+  .match-result-details:has(.run-recap) { margin: 0 0 .55rem; }
+  .run-recap { padding-block: .35rem; margin: 0; gap: .2rem; }
+}
+.cg-progression .formation-hint { color: #fff1cc; line-height: 1.4; }
+.cg-progression .stage-formation figcaption { max-width: 23rem; overflow-wrap: anywhere; }
+.cg-progression .upgrade-card .cg-card-value { font-size: .88rem !important; color: #ffda8f !important; }
+.cg-progression .cg-card-details summary { box-sizing: border-box; min-height: 44px; padding: .7rem .2rem; }
+.cg-progression .cg-card-details summary:focus-visible { outline: 2px solid #ffe7a3; outline-offset: -2px; }
+.formation-board :is(.formation-wall-breakable,.formation-wall-pocket,.formation-pocket-exit,.formation-pin) {
+  position: absolute; z-index: 1; pointer-events: none; box-sizing: border-box;
+}
+.formation-wall-breakable { background: #ce8748; border: 1px solid #754226; }
+.formation-wall-pocket { background: #ffda92; }
+.formation-pocket-exit { width: 7%; aspect-ratio: 1; border-radius: 50%; background: #150f0d; transform: translate(-50%, -50%); }
+.formation-pin { border-radius: 50%; background: #9debfa; box-shadow: 0 0 0 1px #213e45; }
+.formation-board { container-type: inline-size; }
+.formation-board .formation-piece { font-size: 8cqw; }
+.formation-board:has(.formation-shot-line) .formation-piece { font-size: 10cqw; }
+@media (max-width: 620px) {
+  .cg-progression .match-result-panel:has(.stage-formation) h1 { font-size: 1.4rem; }
+  .cg-progression .match-card-choices .upgrade-card { gap: .16rem; }
+  .cg-progression .cg-card-effect--full { display: none; }
+  .cg-progression .cg-card-effect--short { display: block; }
+  .cg-progression .upgrade-card:has(.cg-card-value) .cg-card-top { flex-wrap: wrap; }
+  .cg-progression .cg-card-details summary { padding: .25rem .2rem; }
+}
+@media (min-width: 621px) and (min-height: 511px) {
+  .cg-progression .formation-board { width: clamp(136px, 23vh, 172px); }
+}
+@media (min-width: 621px) and (max-height: 510px) {
+  .match-result-overlay.cg-progression:has(.stage-formation) { padding-top: .45rem; }
+  .cg-progression .match-result-panel:has(.stage-formation) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .cg-progression .stage-formation figcaption { gap: .12rem; }
+  .cg-progression .stage-formation figcaption span { font-size: .78rem; }
+  .cg-progression .match-result-panel:has(.stage-formation) .match-result-details > p { margin: 0; }
+  .cg-progression .stage-formation { gap: .5rem; }
+  .cg-progression .match-card-choices .upgrade-card { gap: .2rem; }
+}
+@media (min-width: 621px) and (max-height: 360px) {
+  .cg-progression .match-result-panel:has(.stage-formation) {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 2.15fr);
+    padding: .4rem .75rem;
+    gap: .25rem .55rem;
+  }
+  .cg-progression .match-result-panel:has(.stage-formation) > h1 { font-size: 1.2rem; }
+  .cg-progression .stage-formation .formation-board { width: 76px; }
+  .cg-progression .stage-formation figcaption { max-width: none; line-height: 1.15; }
+  .cg-progression .formation-shot-label + .formation-shot-label { margin-top: 0; }
+  .cg-progression .match-card-choices .upgrade-card { padding: .35rem .45rem; line-height: 1.2; }
+  .cg-progression .match-card-choices :is(.cg-card-top,.cg-card-effect,.cg-card-copy) { line-height: 1.2; }
+}

@@ -4,6 +4,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   Scene,
+  Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { createServer } from "vite";
@@ -186,6 +187,33 @@ try {
   );
 
   const expectedAimErrors = [10, 7, 3, 0];
+  const black = (x, z, id = "b") => ({ id, side: "black", x, z });
+  const white = (x, z, id = "w") => ({ id, side: "white", x, z });
+  const pick = (stage, ...pieces) => decideAiShot(pieces, 1, 0, stage);
+  const defended = { ...white(4, 0, "king"), fixed: true };
+  assertSame(pick(4, black(0, 0), defended, white(1, 1)).targetPieceId, "w", "방어 중인 킹 회피");
+  assertSame(pick(4, black(0, 0), defended).targetPieceId, "king", "다른 길이 없는 판의 턴 유지");
+  assertSame(pick(4, black(3.7, 0), white(3.1, 0, "inward"), white(3.7, 2)).targetPieceId,
+    "w", "가까운 외곽보다 실제로 밀리는 방향");
+  const guardedLine = [black(0, 0, "rear"), black(1, 0, "front"), white(4, 0)];
+  assertSame(pick(4, ...guardedLine).pieceId, "front", "아군을 먼저 치는 경로 회피");
+  assertSame(pick(5, black(-3, 0), white(4, 0, "far"), white(-3, 2)).targetPieceId,
+    "w", "중앙 구멍을 가로지르는 지상 경로 회피");
+  assertSame(pick(5, { ...black(-3, 0), knight: true }, white(4, 0, "far"), white(-3, 2)).targetPieceId,
+    "far", "나이트는 공중 경로 검사에 위임");
+  assertSame(pick(9, black(1.5, 2.5), white(1.5, 0.5, "peg"), white(-2, 2.5)).targetPieceId,
+    "w", "c6 핀에 막힌 지상 경로 회피");
+  assertSame(pick(7, black(0, 0), white(1, 0, "near"), white(0, 2), white(0, 3, "behind")).targetPieceId,
+    "w", "정렬된 두 말 연쇄 우선");
+  const last = [black(0, 2), white(0, -2)];
+  const finish = decideAiShot(last, 0.536, 0, 10);
+  if (!(finish.power > 0 && finish.power < configModule.AI_BASE_POWER_MIN)) throw new Error("결승판 마지막 말의 세기 조절 실패");
+  assertSame(decideAiShot(last, 0.536, 0, 10, { minimumPower: 0.5 }).power, 0.5, "명시한 최저 세기 보존");
+  assertSame(decideAiShot(last, 0.536, 0, 10, {}, "weekly").power, 1, "주간 도전 세기 보존");
+  const crowded = [black(0, 3), black(3, 3, "other"), white(0, -2), white(0, -3, "back")];
+  assertSame([0, 1].map(counter => decideAiShot(crowded, 1, counter, 10).power),
+    [0.6, 0.975], "결승 첫 응수 뒤 연쇄 세기 복원");
+  console.log("[통과] 아군·킹 방어·구멍·핀·도약·연쇄·결승판·주간 도전");
   const configuredAimErrors =
     configModule.AI_STAGE_DECISION_BANDS.map(
       (band) => band.maximumAimErrorDegrees,
@@ -199,8 +227,10 @@ try {
     { id: "black-probe", side: "black", x: 0, z: 0 },
     { id: "white-probe", side: "white", x: 3, z: 4 },
   ];
-  const measuredAimErrors = [1, 4, 7, 10].map(
-    (stage, bandIndex) => {
+  const stageLimits = [10, 9, 8, 7, 17 / 3, 13 / 3, 3, 2, 1, 0];
+  const measuredAimErrors = stageLimits.map(
+    (expectedMaximum, index) => {
+      const stage = index + 1;
       let maximumDeviation = 0;
       for (let shotCounter = 0; shotCounter < 20_000; shotCounter += 1) {
         const decision = decideAiShot(
@@ -219,7 +249,6 @@ try {
           Math.abs(decision.variationDegrees),
         );
       }
-      const expectedMaximum = expectedAimErrors[bandIndex];
       if (
         maximumDeviation > expectedMaximum + 1e-12 ||
         (expectedMaximum > 0 &&
@@ -282,33 +311,36 @@ try {
   const geometries = await loadPieceGeometries(
     configModule.PIECE_TYPES,
   );
-  const scene = new Scene();
-  const pieceMeshes = new Map();
-  const material = new MeshBasicMaterial();
-  for (const binding of physicsRuntime.pieces.values()) {
-    const mesh = new Mesh(
-      geometries.get(binding.instance.type),
-      material,
-    );
-    const translation = binding.body.translation();
-    const rotation = binding.body.rotation();
-    mesh.name = binding.instance.id;
-    mesh.position.set(translation.x, translation.y, translation.z);
-    mesh.quaternion.set(
-      rotation.x,
-      rotation.y,
-      rotation.z,
-      rotation.w,
-    );
-    mesh.updateMatrixWorld(true);
-    scene.add(mesh);
-    pieceMeshes.set(binding.instance.id, mesh);
+  function createBoardScene(board) {
+    const scene = new Scene();
+    const pieceMeshes = new Map();
+    const material = new MeshBasicMaterial();
+    for (const binding of board.pieces.values()) {
+      const mesh = new Mesh(
+        geometries.get(binding.instance.type),
+        material,
+      );
+      const translation = binding.body.translation();
+      const rotation = binding.body.rotation();
+      mesh.name = binding.instance.id;
+      mesh.position.set(translation.x, translation.y, translation.z);
+      mesh.quaternion.set(
+        rotation.x,
+        rotation.y,
+        rotation.z,
+        rotation.w,
+      );
+      mesh.updateMatrixWorld(true);
+      scene.add(mesh);
+      pieceMeshes.set(binding.instance.id, mesh);
+    }
+    return {
+      scene,
+      pieceMeshes,
+      controls: { enabled: true },
+    };
   }
-  const sceneRuntime = {
-    scene,
-    pieceMeshes,
-    controls: { enabled: true },
-  };
+  const sceneRuntime = createBoardScene(physicsRuntime);
   const tuningSettings = {
     maxLaunchSpeed: configModule.MAX_LAUNCH_SPEED,
     strikeHeightRatio: configModule.STRIKE_HEIGHT_RATIO,
@@ -400,6 +432,49 @@ try {
   }
   const counts = turnModule.countRemainingPieces(turnRuntime);
   assertBodiesHealthy(physicsRuntime, "3발 종료");
+  const { computeStrikeApplicationPoint } = await vite.ssrLoadModule("/src/aimparams.ts");
+  const instance = id => layoutModule.PIECE_INSTANCES.find(piece => piece.id === id);
+  // 실제 충돌과 턴 종료까지 확인한다. 후반의 세 말만 남은 국면을 재구성한다.
+  async function endgame(stageNumber, roster, shoot) {
+    const board = await physicsModule.createPhysicsRuntime(meta, roster, boardHalfExtent, { gameMode: "stage", stageNumber });
+    physicsModule.preSettlePhysics(board);
+    const scene = createBoardScene(board);
+    const turns = turnModule.createTurnRuntime(board, scene, tuningSettings);
+    turnModule.setTurnGameMode(turns, "stage");
+    shoot(board, scene, turns);
+    if (!turns.pendingLaunch) throw new Error("종반 샷 예약 실패");
+    let steps = 0;
+    while (turns.phase !== "ready" && turns.phase !== "match-over") {
+      if (++steps > 12 / configModule.FIXED_STEP) throw new Error(`${stageNumber}단계 종반 샷 12초 초과`);
+      turnModule.applyPendingLaunchBeforeStep(turns);
+      board.world.step();
+      turnModule.updateTurnAfterStep(turns, configModule.FIXED_STEP);
+    }
+    const remaining = turnModule.countRemainingPieces(turns);
+    board.world.free();
+    console.log(`[통과] ${stageNumber}단계 종반 ${steps} step, 백 ${remaining.white} 흑 ${remaining.black}`);
+    return remaining;
+  }
+  const rolling = ["black-bishop-c8", "white-pawn-c2", "white-bishop-c1"].map(instance);
+  const settled = await endgame(5, rolling, (board, scene, turns) => {
+    turns.currentSide = "black";
+    const ai = createAiRuntime(board, scene, turns, meta.cellSize, () => "stage", () => 5, null,
+      () => ({ minimumPower: 0.22, maximumPower: 0.22 }));
+    ai.shotCounter = 1;
+    updateAiRuntime(ai, 0);
+    updateAiRuntime(ai, 800);
+  });
+  assertSame(settled, { white: 2, black: 1 }, "장시간 구르던 말의 잔여 회전 정리");
+  const comeback = ["white-bishop-c1", "black-pawn-a7", "black-pawn-b7"].map((id, index) =>
+    ({ ...instance(id), startingSquare: { file: "d", rank: [1, 7, 8][index] } }));
+  const result = await endgame(10, comeback, (board, scene, turns) => {
+    const pieceId = comeback[0].id;
+    const applicationPoint = computeStrikeApplicationPoint(board.pieces.get(pieceId),
+      scene.pieceMeshes.get(pieceId), tuningSettings.strikeHeightRatio);
+    turnModule.queueTurnLaunch(turns, { pieceId, direction: new Vector3(0, 0, 1),
+      normalizedPower: 1, applicationPoint, speedMultiplier: 1 });
+  });
+  assertSame(result, { white: 1, black: 0 }, "비숍 한 말로 폰 둘을 밀어내는 역전 경로");
   console.log(
     `[통과] 실제 32말 AI 3발 스모크: preSettle=${preSettle.steps} step, shots=${JSON.stringify(shotSummaries)}, remaining=${JSON.stringify(counts)}, sleeping=${physicsRuntime.pieces.size}/${physicsRuntime.pieces.size}`,
   );

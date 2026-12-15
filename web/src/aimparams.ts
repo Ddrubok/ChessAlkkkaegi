@@ -8,8 +8,8 @@ import {
   Vector3,
 } from "three";
 import { computePieceWorldAabb, getAimMaxPower, updateRetryScale } from "./aim";
-import { CAM_PITCH_MAX, CAM_PITCH_MIN } from "./config";
-import { powerControlsCopy } from "./power-controls";
+import { CAM_PITCH_MAX, CAM_PITCH_MIN, KNIGHT_LAUNCH_ANGLE_DEG } from "./config";
+import { aimPowerPercent, powerControlsCopy } from "./power-controls";
 import type { PieceBodyBinding } from "./physics";
 import type { SceneRuntime } from "./scene";
 import type { TuningRuntime } from "./tuning";
@@ -140,7 +140,7 @@ export function computeStrikeSolution(
     0,
     1,
   );
-  const elevationDegrees = 60 - 120 * pitchRatio;
+  const elevationDegrees = binding.instance.type === "Knight" ? KNIGHT_LAUNCH_ANGLE_DEG : 60 - 120 * pitchRatio;
   const elevation = MathUtils.degToRad(elevationDegrees);
   const direction = horizontal
     .clone()
@@ -261,7 +261,7 @@ export function updateStrikePreview(
   runtime.redDot.visible = true;
   runtime.root.hidden = false;
   runtime.error.hidden = true;
-  const percent = Math.round(runtime.normalizedPower * 100);
+  const percent = aimPowerPercent(runtime.normalizedPower);
   const isBishopSpin =
     (binding.instance.type === "Bishop" || binding.instance.type === "Queen") &&
     runtime.strikePointOverride !== null;
@@ -273,7 +273,7 @@ export function updateStrikePreview(
         : `${uiText("power")} ${percent}%`;
   runtime.feedback.textContent = [
     `${powerText} · ${uiText("pitch")} ${solution.cameraPitchDegrees.toFixed(1)}°`,
-    `${uiText("elevation")} ${solution.elevationDegrees.toFixed(1)}°`,
+    `${uiText("elevation")} ${solution.elevationDegrees.toFixed(1).replace("-0.0", "0.0")}°`,
     typeof document !== "undefined" && document.body?.dataset?.matchLayout === "true" &&
       window.innerHeight <= 540 && window.innerWidth > 600 ? "" : powerControlsCopy().hint,
   ].join("\n");

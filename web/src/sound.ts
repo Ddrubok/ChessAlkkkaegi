@@ -67,7 +67,7 @@ interface SoundRuntime {
   // live fixed step에서만 갱신하는 말·말과 말·맵 충돌음 접촉·제한 상태다.
   pieceHits: PieceHitSoundState;
   duckUntil: number;
-  ringOutVoices: number;
+  ringOutVoices: { own: number; other: number };
   synthSources: Set<OscillatorNode>;
 }
 
@@ -319,7 +319,7 @@ export function initializeSound(): void {
     powerThresholds: { limit: 1, overdriveArmed: true, maxArmed: true, lastPower: 0 },
     pieceHits: hitState,
     duckUntil: 0,
-    ringOutVoices: 0,
+    ringOutVoices: { own: 0, other: 0 },
     synthSources: new Set(),
   };
   soundRuntime = runtime;
@@ -358,6 +358,12 @@ export function initializeSound(): void {
  */
 export function playPieceClickSound(): void {
   playSoundEffect("button");
+}
+
+/** Confirmed impulse, including up to 150% Rook/Queen overdrive. */
+export function playLaunchSound(power: number): void {
+  const strength = Number.isFinite(power) ? Math.min(1.5, Math.max(0, power)) : 0;
+  playSoundEffect("wood", .34 + strength * .4, .9 + strength * .15);
 }
 
 /** A new gesture, cap change, or cancellation clears the live tension voice. */
@@ -429,27 +435,54 @@ export function updateAimPowerSounds(normalizedPower: number, maxPower = 1): voi
   if (cue) playSoundEffect(cue, 0.55);
 }
 
-/** Confirmed ring-out only; the caller determines whose piece left the board. */
-export function playRingOutSound(isOwn: boolean): void {
+// Short effects share the SFX bus and its mute, background and source cleanup.
+function playTone(from: number, to: number, peak: number, seconds: number, delay = 0, onEnd?: () => void): boolean {
   const runtime = soundRuntime;
-  if (!runtime || !runtime.unlocked || !canPlaySound() || runtime.sfxGain.gain.value === 0 ||
-      runtime.context.state !== "running" || !runtime.context.createOscillator || runtime.ringOutVoices >= 2) return;
-  const oscillator = runtime.context.createOscillator();
-  const gain = runtime.context.createGain();
-  const now = runtime.context.currentTime;
-  oscillator.type = "sine";
-  oscillator.frequency.setValueAtTime(isOwn ? 330 : 420, now);
-  oscillator.frequency.exponentialRampToValueAtTime(isOwn ? 245 : 525, now + 0.14);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.055, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
-  oscillator.connect(gain);
-  gain.connect(runtime.sfxGain);
-  runtime.ringOutVoices += 1;
-  runtime.synthSources.add(oscillator);
-  oscillator.onended = () => { runtime.ringOutVoices -= 1; runtime.synthSources.delete(oscillator); oscillator.disconnect(); gain.disconnect(); };
-  oscillator.start(now);
-  oscillator.stop(now + 0.2);
+  if (!runtime?.unlocked || !canPlaySound() || runtime.sfxGain.gain.value === 0 ||
+      runtime.context.state !== "running" || !runtime.context.createOscillator || runtime.synthSources.size >= 7) return false;
+  try {
+    const oscillator = runtime.context.createOscillator();
+    const gain = runtime.context.createGain();
+    const start = runtime.context.currentTime + delay;
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(from, start);
+    if (to !== from) oscillator.frequency.exponentialRampToValueAtTime(to, start + seconds * .7);
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + .01);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + seconds);
+    oscillator.connect(gain);
+    gain.connect(runtime.sfxGain);
+    oscillator.onended = () => {
+      runtime.synthSources.delete(oscillator);
+      oscillator.disconnect();
+      gain.disconnect();
+      onEnd?.();
+    };
+    oscillator.start(start);
+    runtime.synthSources.add(oscillator);
+    oscillator.stop(start + seconds + .01);
+    return true;
+  } catch (error) {
+    warnSoundOnce(runtime, "tone", "Short audio cue unavailable.", error);
+    return false;
+  }
+}
+
+/** Count comes from confirmed removals of this side during the current shot. */
+export function playRingOutSound(isOwn: boolean, count = 1): void {
+  const voices = soundRuntime?.ringOutVoices;
+  const side = isOwn ? "own" : "other";
+  if (!voices || voices[side] >= (isOwn ? 1 : 2)) return;
+  const step = Math.min(3, Math.max(0, count - 1));
+  const played = playTone(isOwn ? 330 : 420 + 55 * step, isOwn ? 245 : 525 + 85 * step,
+    isOwn ? .055 : step ? .06 : .075, .19, 0, () => { voices[side]--; });
+  if (played) voices[side]++;
+}
+
+export function playStageWinSound(): void {
+  for (const [index, hz] of [523.25, 659.25, 783.99].entries()) {
+    playTone(hz, hz, .062, .36, index * .07);
+  }
 }
 
 export function resetPieceHitSoundTracking(): void {
@@ -571,6 +604,8 @@ export function flushLiveImpactSounds(now: number): ImpactFeedbackEvent[] {
     }
     if (runtime?.unlocked && runtime.context.state === "running" && runtime.sfxGain.gain.value > 0 &&
         candidate.score >= 0.65 && canPlaySound() && runtime.duckUntil < performance.now()) {
+      // A short low knock under the first hard contact, never one per bouncing piece.
+      playTone(165, 82, .105 * candidate.score, .12);
       runtime.duckUntil = performance.now() + 150;
       applySoundSettings();
       setTimeout(() => { if (runtime.duckUntil <= performance.now()) applySoundSettings(); }, 155);

@@ -376,10 +376,15 @@ try {
   for (const [pointerType, threshold] of [['mouse', 4], ['touch', 8]]) {
     const runtime = createTestRuntime('classic');
     pointerDown(runtime, event(startX, startY, 42, pointerType));
+    pointerMove(runtime, event(startX, startY + threshold, 42, pointerType));
+    assert.equal(runtime.aimRuntime.activeAim.normalizedPower, 0, 'unarmed drag has no preview power');
+    assert.equal(runtime.aimRuntime.powerReadout.textContent, '0%');
     pointerUp(runtime, event(startX, startY + threshold, 42, pointerType));
     assert.equal(launchQueueCalls.length, 0, `${pointerType} click jitter`);
     pointerDown(runtime, event(startX, startY, 43, pointerType));
     pointerMove(runtime, event(startX, startY + threshold + 1, 43, pointerType));
+    pointerMove(runtime, event(startX, startY + 1, 43, pointerType));
+    assert.equal(runtime.aimRuntime.powerReadout.textContent, pointerType === 'mouse' ? '<1%' : '1%');
     pointerUp(runtime, event(startX, startY + 1, 43, pointerType));
     assert.equal(launchQueueCalls.length, 1, `${pointerType} armed pull back`);
     const releaseOnly = createTestRuntime('classic');
@@ -445,6 +450,8 @@ try {
     runtime.activeCaptureElement = mockCanvas;
     runtime.gesture = { source: 'red-dot', startX, startY: 100, pointerType, maximumDistance: 0,
       candidatePieceId: whitePieceMesh.name, maxDragPixels: 180, mousePowerDistance: 180 };
+    pointerMove(runtime, event(startX + 32, 100 + threshold, 42, pointerType));
+    assert.equal(runtime.aimParametersRuntime.normalizedPower, 0, 'sideways movement cannot arm a downward pull');
     pointerUp(runtime, event(startX, 100 + threshold, 42, pointerType));
     assert.equal(launchQueueCalls.length, 0, `${pointerType} red-dot jitter`);
     const armed = createTestRuntime('billiards');
@@ -470,6 +477,46 @@ try {
     assert.equal(launchQueueCalls.length, 1, `${pointerType} red-dot release only movement`);
   }
   powerControls.resetMousePowerDistance();
+  {
+    const runtime = createTestRuntime('billiards');
+    const piece = bindings.get(whitePieceMesh.name).instance;
+    piece.type = 'Knight'; // Promoted pawn keeps its original id.
+    runtime.aimRuntime.selectedPieceId = whitePieceMesh.name;
+    testRefreshBilliardsPreview(runtime);
+    const { KNIGHT_LAUNCH_ANGLE_DEG } = await vite.ssrLoadModule('/src/config.ts');
+    assert.equal(runtime.preparedStrikeSolution.elevationDegrees, KNIGHT_LAUNCH_ANGLE_DEG);
+    assert.ok(runtime.aimParametersRuntime.feedback.textContent.includes(KNIGHT_LAUNCH_ANGLE_DEG.toFixed(1) + '°'));
+    assert.ok(runtime.aimRuntime.activeAim.isKnight);
+    const direction = runtime.strategy.computeLaunchDirection(runtime);
+    assert.ok(direction.distanceTo(runtime.aimRuntime.activeAim.direction) < 1e-10);
+    assert.ok(Math.abs(direction.y - Math.sin(KNIGHT_LAUNCH_ANGLE_DEG * Math.PI / 180)) < 1e-10);
+    delete piece.type;
+  }
+  {
+    const runtime = createTestRuntime('billiards');
+    runtime.aimRuntime.selectedPieceId = whitePieceMesh.name;
+    testRefreshBilliardsPreview(runtime);
+    pointerDown(runtime, event(startX, startY, 51, 'touch'));
+    assert.equal(runtime.state, 'charging');
+    pointerMove(runtime, event(startX, startY + 40, 51, 'touch'));
+    pointerDown(runtime, event(startX + 70, startY, 52, 'touch'));
+    assert.equal(runtime.activePointerId, null, 'second touch cancels red-dot charge');
+    pointerUp(runtime, event(startX, startY + 40, 51, 'touch'));
+    assert.equal(launchQueueCalls.length, 0);
+    assert.equal(runtime.aimRuntime.selectedPieceId, whitePieceMesh.name);
+
+    runtime.heldCameraKeys.add('KeyW');
+    internalCancel(runtime, false);
+    assert.ok(runtime.heldCameraKeys.has('KeyW'), 'canceling the pull does not release a held camera key');
+    internalCancel(runtime, true);
+    assert.equal(runtime.heldCameraKeys.size, 0, 'focus loss clears held keys');
+
+    runtime.kingSwapMode = true;
+    pointerDown(runtime, event(startX, startY, 53, 'touch'));
+    pointerDown(runtime, event(5, 5, 54, 'touch'));
+    assert.equal(runtime.activePointerId, 53, 'second touch cannot replace the swap target');
+    assert.equal(runtime.gesture.candidatePieceId, whitePieceMesh.name);
+  }
   {
     const runtime=createTestRuntime('billiards');
     runtime.aimRuntime.selectedPieceId=whitePieceMesh.name;

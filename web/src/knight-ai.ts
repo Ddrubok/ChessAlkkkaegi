@@ -114,7 +114,7 @@ export function planKnightShot(options: {
 }
 
 /** First parametric intersection along a segment, or Infinity. Stable ordering resolves exact ties. */
-function segmentBoxEntry(start: Vector3, end: Vector3, box: Box3): number {
+export function segmentBoxEntry(start: Vector3, end: Vector3, box: Box3): number {
   let enter = 0, leave = 1;
   for (const axis of ["x", "y", "z"] as const) {
     const delta = end[axis] - start[axis];

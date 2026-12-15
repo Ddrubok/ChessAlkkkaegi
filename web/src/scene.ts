@@ -3,11 +3,14 @@ import { StartupFailure } from "./startup-failure";
 import {
   ACESFilmicToneMapping,
   BoxGeometry,
+  BufferAttribute,
+  type BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
   DirectionalLight,
   HemisphereLight,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   NearestFilter,
@@ -112,7 +115,9 @@ export interface SceneRuntime {
   // 재시작 때 새 흑 메시가 기존 공유 재질을 그대로 사용하도록 보존한다.
   blackPieceMaterial: MeshStandardMaterial;
   // 리사이즈 뒤 현재 입력 모드의 거리·피치 계약을 다시 적용하는 선택적 연결점이다.
-  onCameraFitChanged: (() => void) | null;
+  onCameraFitChanged: ((resized: boolean) => void) | null;
+  onFrameRate?: (fps: number) => void;
+  lightPieces?: { geometry: BufferGeometry; original: BufferAttribute; reduced: BufferAttribute }[];
 }
 
 // 첫 화면과 핫시트 생성에서는 모든 렌더 메시를 원본 배율로 둔다.
@@ -300,7 +305,7 @@ export function centerBoardProjection(runtime: SceneRuntime): void {
 /**
  * 카메라를 고정 피치로 다시 놓고 현재 화면에서 필요한 거리와 줌 한계를 갱신한다.
  */
-export function fitCameraToBoard(runtime: SceneRuntime): void {
+export function fitCameraToBoard(runtime: SceneRuntime, resized = false): void {
   const horizontalDirection = new Vector3(
     runtime.camera.position.x - runtime.controls.target.x,
     0,
@@ -323,7 +328,7 @@ export function fitCameraToBoard(runtime: SceneRuntime): void {
   );
   runtime.minimumCameraDistance = minimumDistance;
   if (runtime.onCameraFitChanged !== null) {
-    runtime.onCameraFitChanged();
+    runtime.onCameraFitChanged(resized);
     centerBoardProjection(runtime);
     return;
   }
@@ -822,7 +827,10 @@ export function createSceneRuntime(
   } catch (error) {
     throw new StartupFailure("graphics", error);
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  let pixelRatioLimit = 2;
+  let slowWindows = 0;
+  const setBoardResolution = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioLimit));
+  setBoardResolution();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.outputColorSpace = SRGBColorSpace;
@@ -863,6 +871,8 @@ export function createSceneRuntime(
     -boardHalfExtent * 1.15,
   );
   sunlight.castShadow = true;
+  cacheBoardShadows(scene, sunlight);
+  renderer.domElement.addEventListener("webglcontextrestored", () => { sunlight.shadow.needsUpdate = true; });
   sunlight.shadow.mapSize.set(2048, 2048);
   sunlight.shadow.camera.left = -boardHalfExtent * 1.35;
   sunlight.shadow.camera.right = boardHalfExtent * 1.35;
@@ -977,6 +987,7 @@ export function createSceneRuntime(
     );
   }
 
+  let detailRequested = false;
   const runtime: SceneRuntime = {
     recoveryAssets: assets,
     recoverySpawnOptions: stageOptions,
@@ -998,6 +1009,22 @@ export function createSceneRuntime(
     whitePieceMaterial: whiteMaterial,
     blackPieceMaterial: blackMaterial,
     onCameraFitChanged: null,
+    // Half-second samples. Keep DOM text, picking coordinates and the physics clock unchanged.
+    onFrameRate(fps) {
+      slowWindows = isCoarsePointerEnvironment() && fps > 0 && fps < 28 && !document.hidden ? slowWindows + 1 : 0;
+      if (slowWindows < 4) return;
+      slowWindows = 0;
+      if (renderer.getPixelRatio() > 1) {
+        pixelRatioLimit = renderer.getPixelRatio() > 1.25 ? 1.25 : 1;
+        setBoardResolution();
+      }
+      if (renderer.getPixelRatio() > 1 || pieceMeshes.size < 16 || detailRequested) return;
+      detailRequested = true;
+      void prepareLightPieces(assets).then(pieces => {
+        runtime.lightPieces = pieces;
+        sunlight.shadow.needsUpdate = true;
+      }).catch(() => { /* Original meshes remain usable if the optional decoder is offline. */ });
+    },
   };
   let fittingControls = false;
   controls.addEventListener("change", () => {
@@ -1015,9 +1042,9 @@ export function createSceneRuntime(
     controls.rotateSpeed = viewport.height / Math.max(window.innerHeight, 1);
     camera.aspect = viewport.width / Math.max(viewport.height, 1);
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    setBoardResolution();
     renderer.setSize(viewport.width, Math.max(viewport.height, 1), false);
-    fitCameraToBoard(runtime);
+    fitCameraToBoard(runtime, true);
   };
   window.addEventListener("resize", handleResize);
   // Tutorial copy and control visibility can resize the canvas without resizing the window.
@@ -1044,6 +1071,43 @@ export function createSceneRuntime(
     );
   }
   return runtime;
+}
+
+// Keep original vertices and normals. Only the triangle list changes during a crowded draw.
+async function prepareLightPieces(assets: ChessAssets) {
+  const { MeshoptSimplifier } = await import("meshoptimizer/simplifier");
+  await MeshoptSimplifier.ready;
+  const pieces: NonNullable<SceneRuntime["lightPieces"]> = [];
+  for (const geometry of assets.geometries.values()) {
+    const original = geometry.index;
+    const position = geometry.getAttribute("position");
+    if (!original || !(position.array instanceof Float32Array) || position.itemSize !== 3) continue;
+    const [indices] = MeshoptSimplifier.simplify(new Uint32Array(original.array), position.array, 3,
+      Math.floor(original.count * .2 / 3) * 3, .02, ["Permissive"]);
+    pieces.push({ geometry, original, reduced: new BufferAttribute(indices, 1) });
+  }
+  return pieces;
+}
+
+// The sun is fixed. Three updates world matrices before this hook, including moving map parts.
+export function cacheBoardShadows(scene: Scene, sun: DirectionalLight): void {
+  const casters: { id: number; world: Matrix4 }[] = [];
+  let count = 0;
+  sun.shadow.autoUpdate = false;
+  const visit: Parameters<Scene["traverseVisible"]>[0] = object => {
+    if (!object.castShadow || !(object instanceof Mesh)) return;
+    const slot = casters[count++] ??= { id: -1, world: new Matrix4() };
+    if (slot.id === object.id && slot.world.equals(object.matrixWorld)) return;
+    slot.id = object.id;
+    slot.world.copy(object.matrixWorld);
+    sun.shadow.needsUpdate = true;
+  };
+  scene.onBeforeRender = () => {
+    count = 0;
+    scene.traverseVisible(visit);
+    if (count !== casters.length || !sun.shadow.map) sun.shadow.needsUpdate = true;
+    casters.length = count;
+  };
 }
 
 /**

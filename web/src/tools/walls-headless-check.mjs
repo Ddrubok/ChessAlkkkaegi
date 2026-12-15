@@ -73,7 +73,7 @@ async function createStageThreeRuntime(modules, meta) {
   };
   const runtime = await modules.physics.createPhysicsRuntime(
     meta,
-    modules.layout.PIECE_INSTANCES,
+    [...modules.layout.PIECE_INSTANCES],
     modules.stage.computeStageBoardHalfExtent(
       meta.cellSize,
       "stage",
@@ -131,10 +131,23 @@ function destroyWall(modules, runtime, wallId) {
 /**
  * 열린 구멍으로 말을 직선 이동시켜 통과 또는 이웃 벽 반사를 측정한다.
  */
-async function measureGapPassage(modules, meta, pieceId) {
-  const { runtime } = await createStageThreeRuntime(
-    modules,
+async function measureGapPassage(modules, meta, pieceId, stageNumber) {
+  const pieceInstance = modules.layout.PIECE_INSTANCES.find(
+    (instance) => instance.id === pieceId,
+  );
+  assertCondition(
+    pieceInstance !== undefined,
+    `${pieceId} is missing from the fixture.`,
+  );
+  const runtime = await modules.physics.createPhysicsRuntime(
     meta,
+    [pieceInstance],
+    modules.stage.computeStageBoardHalfExtent(
+      meta.cellSize,
+      "stage",
+      stageNumber,
+    ),
+    { gameMode: "stage", stageNumber },
   );
   const definition = destroyWall(
     modules,
@@ -266,7 +279,7 @@ try {
   modules.physics.resetPhysicsPieces(
     runtime,
     meta,
-    modules.layout.PIECE_INSTANCES,
+    [...modules.layout.PIECE_INSTANCES],
     options,
   );
   const independentWall = runtime.breakableWalls.get(wallId);
@@ -376,29 +389,16 @@ try {
     `[통과 d] 벽 범위·복원: stage=${stageCounts.map(([stageNumber, count]) => `${stageNumber}:${count}`).join(",")}, hotseat=${hotseatCount}, stage4 reset=32/32`,
   );
 
-  const gapWidth = walls.computeBreakableWallGapWidth(
-    runtime.boardHalfExtent,
-    meta.cellSize,
-  );
-  const pawnPass = await measureGapPassage(
-    modules,
-    meta,
-    "white-pawn-d2",
-  );
-  const kingBlock = await measureGapPassage(
-    modules,
-    meta,
-    "white-king-e1",
-  );
-  assertCondition(
-    pawnPass.minimumZ < -pawnPass.boardHalfExtent &&
-      kingBlock.minimumZ >
-        -kingBlock.boardHalfExtent - 0.05,
-    `구멍 통과 판정이 다릅니다: Pawn=${JSON.stringify(pawnPass)}, King=${JSON.stringify(kingBlock)}`,
-  );
-  console.log(
-    `[통과 e] 파괴 구멍=${gapWidth.toFixed(6)}, Pawn minZ=${pawnPass.minimumZ.toFixed(6)} 통과, King minZ=${kingBlock.minimumZ.toFixed(6)} 차단`,
-  );
+  for (const stageNumber of [3, 4, 5, 6]) {
+    const pawnPass = await measureGapPassage(modules, meta, "white-pawn-d2", stageNumber);
+    const kingBlock = await measureGapPassage(modules, meta, "white-king-e1", stageNumber);
+    const gapWidth = walls.computeBreakableWallGapWidth(pawnPass.boardHalfExtent, meta.cellSize);
+    assertCondition(
+      pawnPass.minimumZ < -pawnPass.boardHalfExtent && kingBlock.minimumZ > -kingBlock.boardHalfExtent - 0.05,
+      `${stageNumber}단계 구멍 판정 오류: Pawn=${JSON.stringify(pawnPass)}, King=${JSON.stringify(kingBlock)}`,
+    );
+    console.log(`[통과 e] ${stageNumber}단계 파괴 구멍=${gapWidth.toFixed(6)}, Pawn 통과, King 차단`);
+  }
 
   const hopped = await createStageThreeRuntime(modules, meta);
   const hoppedPawn =

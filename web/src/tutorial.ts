@@ -15,7 +15,7 @@ import { marketingRuntime } from "./marketing-runtime";
 import { getRuntimeText } from "./runtime-text";
 import { Vector3 } from "three";
 import { computeEffectiveMaxDragPixels, type InputRuntime } from "./input";
-import { adjustClassicMousePower, getMousePowerDistance, MOUSE_POWER_EXPONENT, pullDistanceForPower } from "./power-controls";
+import { adjustClassicMousePower, aimPowerPercent, getMousePowerDistance, MOUSE_POWER_EXPONENT, pullDistanceForPower } from "./power-controls";
 import { getSupabaseClient } from "./supabase-client";
 import { cancelItchAuth, startItchAuth } from "./itch-auth";
 import { feedbackCopy } from "./feedback-copy";
@@ -81,7 +81,7 @@ export class TutorialManager {
   public quickIntro = false;
   public powerPractice = false;
   private practicePower: number | null = null;
-  private lastFailedPracticePercent: number | null = null;
+  private lastFailedPracticePercent: number | "<1" | null = null;
   private practiceModalCleanup: (() => void) | null = null;
   private showItchSignIn = false;
   private itchAuthBusy = false;
@@ -371,8 +371,8 @@ export class TutorialManager {
     if (!this.isActive) return { cleared: false };
     if (this.powerPractice) {
       if (this.practicePower === null) return { cleared: false, hint: feedbackCopy().practiceGuide };
-      const percent = Math.round(this.practicePower * 100);
-      if (percent >= 30 && percent <= 50) return { cleared: true };
+      const percent = aimPowerPercent(this.practicePower);
+      if (typeof percent === "number" && percent >= 30 && percent <= 50) return { cleared: true };
       this.lastFailedPracticePercent = percent;
       return { cleared: false, hint: feedbackCopy().practiceMiss(percent) };
     }
@@ -746,7 +746,7 @@ export class TutorialManager {
     if (!meter) return;
     const aim = input.aimRuntime.activeAim;
     const current = aim && (input.state === "aiming" || input.state === "charging") && input.activePointerId !== null
-      ? Math.round(aim.normalizedPower * 100) : null;
+      ? aimPowerPercent(aim.normalizedPower) : null;
     const last = this.lastFailedPracticePercent;
     const state = `${current}/${last}/${I18nManager.currentLang}`;
     if (meter.dataset.reading === state) return;
@@ -760,7 +760,7 @@ export class TutorialManager {
       currentMark.hidden = current === null;
       if (current !== null) {
         currentText.textContent = `${current}%`;
-        currentMark.style.left = `${Math.min(100, Math.max(0, current))}%`;
+        currentMark.style.left = `${current === "<1" ? 0 : Math.min(100, Math.max(0, current))}%`;
       }
     }
     if (lastText && lastMark) {
@@ -768,7 +768,7 @@ export class TutorialManager {
       lastMark.hidden = last === null;
       if (last !== null) {
         lastText.textContent = `${soloRunText("yourLastShot")} · ${last}%`;
-        lastMark.style.left = `${Math.min(100, Math.max(0, last))}%`;
+        lastMark.style.left = `${last === "<1" ? 0 : Math.min(100, Math.max(0, last))}%`;
       }
     }
   }

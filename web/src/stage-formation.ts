@@ -2,6 +2,9 @@ import type { ChessSetMeta } from "./assets";
 import { applyCardPick, cloneRunCardState, isProneStartCardActive, type UpgradeCard, type RunCardState } from "./cards";
 import { formationPreviewText, formationText, playerLanguage } from "./crazygames-player-copy";
 import { computeBoardHoleRectangles, getBoardHoleCells } from "./holes";
+import { formationTacticsCue } from "./formation-tactics";
+import { computePinballObstacleDefinitions, hasPinballObstacles } from "./obstacles";
+import { computeBreakableWallSegments, computePocketKingBaseRadius, computePocketWallGeometry, computePocketWallSegments, hasBreakableWalls, hasPocketWalls } from "./walls";
 import type { PieceType } from "./config";
 import { I18nManager } from "./i18n";
 import { PIECE_INSTANCES } from "./layout";
@@ -28,10 +31,13 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
   title.textContent = soloRunText("nextFormation", { stage: options.stageNumber });
   const cardName = document.createElement("span");
   const choice = document.createElement("span");
+  const tactic = document.createElement("span");
+  tactic.className = "formation-hint";
   const copy = formationText[playerLanguage(I18nManager.getLanguage())];
   choice.textContent = options.stageNumber === 4 ? soloRunText("formationChoice") : "";
   caption.append(title, cardName);
   if (options.stageNumber === 2 || choice.textContent) caption.append(choice);
+  caption.append(tactic);
   const squares: string[] = [];
   for (const hole of getBoardHoleCells(options.gameMode, options.stageNumber)) {
     for (let rank = hole.firstRank; rank <= hole.lastRank; rank++) {
@@ -63,7 +69,39 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
     marker.style.height = `${50 * (hole.maxZ - hole.minZ) / extent}%`;
     board.append(marker);
   }
-  const holes = [...board.children];
+  const addRectangle = (className: string, x: number, z: number, halfX: number, halfZ: number) => {
+    const marker = document.createElement("span");
+    marker.className = className;
+    marker.style.left = `${50 - 50 * (x + halfX) / extent}%`;
+    marker.style.top = `${50 - 50 * (z + halfZ) / extent}%`;
+    marker.style.width = `${50 * halfX * 2 / extent}%`;
+    marker.style.height = `${50 * halfZ * 2 / extent}%`;
+    board.append(marker);
+  };
+  if (hasBreakableWalls(options.gameMode, options.stageNumber)) {
+    for (const wall of computeBreakableWallSegments(extent, 0, meta.cellSize)) {
+      addRectangle("formation-wall-breakable", wall.center.x, wall.center.z, wall.halfExtents.x, wall.halfExtents.z);
+    }
+  } else if (hasPocketWalls(options.gameMode, options.stageNumber)) {
+    const radius = computePocketKingBaseRadius(meta.pieces.King.colliderPoints, meta.pieces.King.bounds.y);
+    for (const wall of computePocketWallSegments(extent, 0, radius)) {
+      addRectangle("formation-wall-pocket", wall.center.x, wall.center.z, wall.halfExtents.x, wall.halfExtents.z);
+    }
+    const inset = computePocketWallGeometry(extent, radius).sideSetback / 2;
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      const exit = document.createElement("span");
+      exit.className = "formation-pocket-exit";
+      exit.style.left = `${50 - 50 * x * (extent - inset) / extent}%`;
+      exit.style.top = `${50 - 50 * z * (extent - inset) / extent}%`;
+      board.append(exit);
+    }
+  }
+  if (hasPinballObstacles(options.gameMode, options.stageNumber)) {
+    for (const pin of computePinballObstacleDefinitions(meta.cellSize, 0)) {
+      addRectangle("formation-pin", pin.center.x, pin.center.z, pin.radius, pin.radius);
+    }
+  }
+  const terrain = [...board.children];
   let shown: UpgradeCard | undefined;
   function preview(card: UpgradeCard) {
     if (shown === card) return;
@@ -73,7 +111,8 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
     const stage = { ...options, runCards };
     const language = playerLanguage(I18nManager.getLanguage());
     cardName.textContent = formationPreviewText[language](I18nManager.t(`cards.${card.id}_name`));
-    board.replaceChildren(...holes);
+    tactic.textContent = formationTacticsCue(language, stage, card.id);
+    board.replaceChildren(...terrain);
     runtime.cardChoices.querySelectorAll<HTMLElement>(".upgrade-card-wrap").forEach((wrap, index) => {
       const active = cards[index] === card;
       wrap.classList.toggle("cg-previewed", active);
@@ -119,10 +158,11 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
         choice.append(label);
       }
     }
-    board.setAttribute("aria-label", [hazard, ...descriptions].filter(Boolean).join(", "));
+    board.setAttribute("aria-label", [hazard, tactic.textContent, ...descriptions].filter(Boolean).join(", "));
   }
   runtime.cardChoices.querySelectorAll<HTMLElement>(".upgrade-card-wrap").forEach((wrap, index) => {
     const card = cards[index];
+    // 화면이 바뀔 때 정지한 마우스가 키보드의 첫 선택을 덮어쓰지 않도록 한다.
     wrap.addEventListener("pointermove", event => {
       if (event.pointerType === "mouse" && (event.movementX || event.movementY)) preview(card);
     });
@@ -131,7 +171,8 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
     wrap.addEventListener("pointerleave", () => {
       const focused = [...runtime.cardChoices.querySelectorAll<HTMLElement>(".upgrade-card-wrap")]
         .find(candidate => candidate.contains(document.activeElement));
-      preview(cards[focused ? [...runtime.cardChoices.children].indexOf(focused) : 0]);
+      const focusedIndex = focused ? [...runtime.cardChoices.querySelectorAll<HTMLElement>(".upgrade-card-wrap")].indexOf(focused) : -1;
+      preview(cards[focusedIndex >= 0 ? focusedIndex : 0]);
     });
   });
   preview(cards[0]);

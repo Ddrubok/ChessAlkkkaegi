@@ -59,7 +59,7 @@ try {
       settleStageRunPoints: () => { settlements++; }, recordStageRunClear: () => { rewards++; },
     };
     const factory = new Function(...Object.keys(bindings), `
-      let soloRun = initialSoloRun, soloActionPending = false;
+      let soloRun = initialSoloRun, soloActionPending = false, playtest = null;
       const currentSoloRun = () => soloRun;
       const commitSoloRun = next => { soloRun = next; persistSoloRun(next); };
       const restoreSoloBoundary = () => { Object.assign(runCardState, soloRun.cards); Object.assign(stageRunPoints, soloRun.points); };
@@ -102,8 +102,14 @@ try {
     }
     const snapshot = { cards: structuredClone(runCards), points: { ...points } };
     let checkpoints = 0, settlements = 0, rewards = 0, shown = 0;
+    const soloLastShot = stage % 2 ? { ownOut: 1, enemyOut: 1, forced: false, byAI: false } : undefined;
     const bindings = {
-      PLATFORM: platform.PLATFORM, soloRun: null, gameModeRuntime: { mode: 'stage', stageNumber: stage },
+      PLATFORM: platform.PLATFORM, soloRun: null, webRecovery: false, closeWebRun: noop, playtest: null, gameModeRuntime: { mode: 'stage', stageNumber: stage },
+      soloLastShot, recap: {}, appendRecap: (_container, reached, upgrades, _recap, last) => {
+        assert.deepEqual(last, soloLastShot && { ...soloLastShot, winner: 'draw' });
+        assert.equal(reached, stage);
+        assert.deepEqual(upgrades, snapshot.cards);
+      },
       matchRuntime: { winner: null }, inputRuntime: {}, turnRuntime: {}, onlineRuntime: null,
       lockInputForMatchOver: noop, marketingRuntime: { endMatch: noop }, gameplay: { enter: noop },
       metaRuntime: { state: { points: 100 }, storage: {} }, runCardState: runCards, stageRunPoints: points,

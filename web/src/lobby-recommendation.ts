@@ -22,7 +22,7 @@ export function pickLobbyRecommendation(input: {
   maxClearedStage: number;
   maxStage: number;
 }): LobbyRecommendation {
-  if (!input.basicTutorialCompleted) return { kind: "tutorial" };
+  if (!input.basicTutorialCompleted && input.maxClearedStage === 0) return { kind: "tutorial" };
   if (input.maxClearedStage < input.maxStage) {
     return {
       kind: "stage",

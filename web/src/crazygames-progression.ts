@@ -54,7 +54,13 @@ export function presentCard(card: UpgradeCard, language: string, preview?: CardP
     ((preview?.appliedValues?.length ?? 0) > 0
       ? preview!.appliedValues!.every(value => Math.abs(value.after - value.before) < 1e-9)
       : before !== undefined && after !== undefined && Math.abs(after - before) < 1e-9);
+  // A pawn's initial speed scales linearly with power. Do not apply this to the Knight's jump.
+  const pawn = card.id === "force" && preview?.appliedValues?.find(value => value.piece === copy.pieces.Pawn);
+  const sameSpeed = pawn && pawn.before > 0 && pawn.after > pawn.before
+    ? `${cardValueText[lang].pawnPull} 50% → ≈${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(50 * pawn.before / pawn.after)}%`
+    : null;
   const measuredDetail = [
+    ...(sameSpeed ? [sameSpeed] : []),
     ...appliedValues,
     ...(bonusChange ? [`${cardValueText[lang].bonus}: ${bonusChange}`] : []),
   ];

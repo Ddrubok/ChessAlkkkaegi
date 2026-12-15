@@ -11,9 +11,11 @@ const origin = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ channel: "msedge" });
 try {
   for (const [x, release, expected] of [
-    [181, 12, "한 수로 상대 말 2개 장외"],
-    [181, 28, "상대 말 2개 장외 · 내 말 1개 장외"],
-    [151, 7.7, ""],
+    [176, 27, "한 수로 상대 말 2개 장외"],
+    [176, 28, "한 수로 상대 말 2개 장외"],
+    [176, 48, "상대 말 2개 장외 · 내 말 1개 장외"],
+    [138, 16, ""],
+    [138, 24, ""],
   ]) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await page.route("**/*", route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
@@ -33,13 +35,28 @@ try {
         .observe(el, { childList: true });
     });
     const touch = await page.context().newCDPSession(page);
-    const move = dy => touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: 496 + dy }] });
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: 496 }] });
+    assert(await openingTip.evaluate(tip => [...document.querySelectorAll(".match-seat")].every(
+      seat => seat.getBoundingClientRect().bottom <= tip.getBoundingClientRect().top)));
+    const y = 512;
+    const move = dy => touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + dy }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
     await openingTip.waitFor({ state: "detached", timeout: 2500 });
     await move(20);
+    const guide = page.locator(".opening-strength");
+    await guide.waitFor({ state: "visible", timeout: 2500 });
+    assert.equal(await guide.innerText(), x === 176 ? "추천 38%" : "추천 22%");
     await move(release);
+    if (release === 27 || release === 16) {
+      await page.waitForFunction(value => document.querySelector(".aim-power").textContent === value,
+        x === 176 ? "38%" : "22%", { timeout: 2500 });
+    }
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.waitForFunction(() => document.querySelector(".turn-hud-side").textContent.includes("상대 턴"));
+    await guide.waitFor({ state: "hidden", timeout: 2500 });
+    assert.equal(await page.locator('.match-seat[data-side="black"] .seat-score b').textContent(), expected ? "1" : "2");
+    if (release === 27 || release === 16) {
+      assert.equal(await page.locator('.match-seat[data-side="white"] .seat-score b').textContent(), "3");
+    }
     if (expected) {
       assert.equal(await result.innerText(), expected);
       assert.equal(await result.evaluate(el => getComputedStyle(el).pointerEvents), "none");

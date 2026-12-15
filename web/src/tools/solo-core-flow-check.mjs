@@ -18,6 +18,20 @@ try {
   const model = await vite.ssrLoadModule('/src/solo-run.ts');
   const cards = await vite.ssrLoadModule('/src/cards.ts');
   const stage = await vite.ssrLoadModule('/src/stage.ts');
+  const { readRecap, recordStage } = await vite.ssrLoadModule('/src/run-recap.ts');
+  const saved = new Map();
+  globalThis.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+  const stats = readRecap("same", null);
+  const shot = { stage: 2, piece: "Rook", power: 1.25, enemyOut: 2, ownOut: 1 };
+  recordStage(stats, null, 2, shot);
+  recordStage(stats, null, 2, { ...shot, ownOut: 0 });
+  recordStage(stats, null, 3, { ...shot, stage: 3, enemyOut: 1 });
+  recordStage(stats, null, 3);
+  assert.deepEqual(readRecap("same", null).shot, { ...shot, ownOut: 0 }, "best shot breaks ties by friendly losses");
+  assert.deepEqual(readRecap("fresh", null), { id: "fresh", previous: 3, best: 3 });
+  assert.equal(readRecap("fresh", "member").previous, 0);
+  saved.set([...saved.keys()][0], "{");
+  assert.equal(readRecap("same", null).shot, undefined, "malformed recap cannot block a run");
   const { PIECE_INSTANCES } = await vite.ssrLoadModule('/src/layout.ts');
   const { finalCardValues } = await vite.ssrLoadModule('/src/feedback-card-preview.ts');
   const meta=JSON.parse(await readFile(new URL('../../public/assets/chess-set.meta.json',import.meta.url),'utf8'));
@@ -29,6 +43,7 @@ try {
     createCardEffectTuning:()=>undefined,I18nManager:{getLanguage:()=>'en'},
     soloRun: model.createSoloRun(null,1,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
     soloActionPending:false, soloLookupPending:false, soloSaved:true, soloSessionOnly:false,
+    recap:{}, appendRecap(){}, playtest:null,
     soloLastShot:undefined, soloLastHumanShot:undefined,
     portalStoragePersistent:true, retryPortalWrites(){},
     progressStorage:{owner:null, lookupSoloRunSettlement:async()=>({status:'unpaid'}),
@@ -107,7 +122,7 @@ try {
   for(const phase of ['stage-result','awaiting-card','preparing-stage','stage-ready']) {
     let resumed=0;
     const next=await runInNewContext(boundary,{
-      PLATFORM:{features:{solo:true}},mode:'stage',soloRun:{phase},async resumeSoloRun(){resumed++;},
+      PLATFORM:{features:{solo:true}},mode:'stage',webRecovery:false,soloRun:{phase},async resumeSoloRun(){resumed++;},
     });
     assert.equal(resumed,phase==='stage-ready'?0:1);
     assert.equal(next,phase==='stage-ready'?'prepare':undefined,'saved panels must bypass board setup');

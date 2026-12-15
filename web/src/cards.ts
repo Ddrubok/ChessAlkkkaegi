@@ -420,6 +420,14 @@ function hashCardDraw(stageNumber: number, picksSoFar: number): number {
   return (hash ^ (hash >>> 16)) >>> 0;
 }
 
+function hashCardSeed(seed: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = Math.imul(hash ^ seed.charCodeAt(index), 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 /**
  * 현재 풀에서 해시가 가리키는 카드 하나를 제거해 중복 없는 슬롯을 만든다.
  */
@@ -491,6 +499,16 @@ export function getRemainingCardPool(
   });
 }
 
+/** Resolve a card's grade and bonus for the state before it is picked. */
+export function getDisplayedUpgradeCard(
+  cardId: CardId,
+  state: Readonly<RunCardState>,
+  cardEffectScale: number = CARD_EFFECT_SCALE,
+): UpgradeCard | null {
+  const card = getRemainingCardPool(state, cardEffectScale).find(candidate => candidate.id === cardId);
+  return card ? createDisplayedCard(card, state, cardEffectScale) : null;
+}
+
 /**
  * 일반 두 장을 먼저 보장하고 세 번째를 결정적 일반 70%·특수 30%로 뽑는다.
  */
@@ -498,6 +516,7 @@ export function drawUpgradeCards(
   stageNumber: number,
   state: Readonly<RunCardState>,
   cardEffectScale: number = CARD_EFFECT_SCALE,
+  seed?: string,
 ): UpgradeCard[] {
   if (!Number.isInteger(stageNumber) || stageNumber < 1) {
     throw new Error(
@@ -515,7 +534,9 @@ export function drawUpgradeCards(
     (card) => card.category === "special",
   );
   const drawn: UpgradeCard[] = [];
-  let hash = hashCardDraw(stageNumber, state.picksSoFar);
+  // The first-stage lesson and callers without a seed retain their original draw.
+  const seedMix = seed === undefined || stageNumber === 1 ? 0 : hashCardSeed(seed);
+  let hash = hashCardDraw(stageNumber ^ seedMix, state.picksSoFar);
   for (
     let slot = 0;
     slot < 2 && generalPool.length > 0;
@@ -529,7 +550,7 @@ export function drawUpgradeCards(
   }
 
   const categoryHash = hashCardDraw(
-    stageNumber ^ 0x6d2b79f5,
+    stageNumber ^ 0x6d2b79f5 ^ seedMix,
     state.picksSoFar + 17,
   );
   const prefersGeneral =
@@ -545,6 +566,17 @@ export function drawUpgradeCards(
     takeDeterministicCard(fallbackPool, categoryHash);
   if (thirdCard !== null) {
     drawn.push(thirdCard);
+  }
+
+  // With a seeded run, fill a short offer when the remaining pool can supply it.
+  // The legacy unseeded sequence must stay byte-for-byte compatible.
+  if (seed !== undefined && stageNumber > 1 && drawn.length < 3) {
+    const used = new Set(drawn.map(card => card.id));
+    const available = remaining.filter(card => !used.has(card.id));
+    while (drawn.length < 3 && available.length > 0) {
+      const card = takeDeterministicCard(available, hashCardDraw(hash ^ seedMix, drawn.length));
+      if (card) drawn.push(card);
+    }
   }
 
   return drawn.map((card) =>

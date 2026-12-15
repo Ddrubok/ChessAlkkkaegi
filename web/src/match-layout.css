@@ -86,6 +86,13 @@ body[data-match-layout="true"] #app .turn-hud-container .feedback-stage-tip {
 #app:has(.player-banners:not([hidden])) .match-strength-label {
   display: block; margin-right: auto; color: #f5f8fb; font-size: .74em;
 }
+.opening-strength { font-size: .72em; margin-right: auto; color: #b6ebff; white-space: nowrap; }
+.opening-strength:empty { display: none; }
+.opening-strength.with-mark::before {
+  content: ""; position: absolute; z-index: 4; bottom: -1px; left: var(--opening-mark);
+  width: 3px; height: 13px; border-radius: 2px; transform: translateX(-50%);
+  background: #c2f1ff; box-shadow: 0 0 0 1px #132435;
+}
 #app:has(.player-banners:not([hidden])) .match-strength:has(.aim-power[hidden])::before {
   content: "0%"; order: 1;
 }
@@ -209,7 +216,9 @@ html[data-high-contrast="true"] #app .match-dock { background: #000; border-colo
   body[data-match-layout="true"] #app .turn-hud-container {
     flex-direction: column; padding-top: 48px; font-size: clamp(14px, 4.2vw, 19px);
   }
-  body[data-match-layout="true"] #app .return-menu-button { top: calc(var(--match-top) + 6px); }
+  body[data-match-layout="true"] #app .return-menu-button {
+    top: calc(var(--match-top) + 6px); width: max-content; max-width: 45vw;
+  }
   body[data-match-layout="true"] #app .match-progress { top: 18px; }
   body[data-match-layout="true"] #app .turn-hud-badge { position: absolute; right: 74px; top: 10px; }
   body[data-match-layout="true"] #app .turn-hud-container > .mastery-hud-objective:not([hidden]) {
@@ -223,12 +232,14 @@ html[data-high-contrast="true"] #app .match-dock { background: #000; border-colo
   #app:has(.player-banners:not([hidden])) .match-dock .input-mode-toggle { grid-column: 1 / -1; }
   #app:has(.player-banners:not([hidden])) .input-mode-toggle button { padding: 0 4px; flex: 1; }
   #app:has(.player-banners:not([hidden])) .match-dock:has(.classic-cancel-control:not([hidden])) .input-mode-toggle { grid-column: 1; }
-  body[data-match-layout="true"] #app:has(.player-banners:not([hidden])) .match-dock .classic-cancel-control { max-width: 100%; width: 100%; }
+  body[data-match-layout="true"] #app:has(.player-banners:not([hidden])) .match-dock .classic-cancel-control { flex: 1; min-width: 0; max-width: 100%; width: 100%; }
   #app:has(.player-banners:not([hidden])) .match-dock .classic-cancel-btn { padding: 4px; }
   body[data-match-layout="true"] #app .aim-parameters, body[data-match-layout="true"] #app .king-swap-banner {
     bottom: calc(var(--game-dock-bottom) + 110px);
   }
-  body[data-match-layout="true"] #app .turn-hud-container .feedback-stage-tip { top: var(--game-board-top); }
+  body[data-match-layout="true"] #app .turn-hud-container .feedback-stage-tip {
+    top: calc(var(--game-board-top) + clamp(12px, 4vw, 28px));
+  }
 }
 @media (max-height: 680px) and (max-aspect-ratio: 13/10) {
   body[data-match-layout="true"]:not([data-tutorial]) #app:has(> .game-canvas) {

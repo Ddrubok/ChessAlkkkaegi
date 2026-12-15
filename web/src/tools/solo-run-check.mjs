@@ -8,9 +8,20 @@ const prefix = platform === "itch" ? "ca_itch" : "ca_cg";
 const expectedRules = "itch-retry-v1"; // Shared settlement rule accepted by local and account receipts.
 const vite = await createServer({ root: fileURLToPath(new URL("../..", import.meta.url)), configFile: false,
   define: { __ITCH_BUILD__: platform === "itch", __CRAZYGAMES_BUILD__: platform === "crazygames", __POKI_BUILD__: false },
-  logLevel: "error", appType: "custom", server: { middlewareMode: true } });
+  logLevel: "error", appType: "custom", server: { middlewareMode: true, hmr: false } });
 try {
-  const { createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordSoloRunResult, chooseSoloRunCard, retrySoloRun, acknowledgeSoloRetryPowerReminder, readySoloRun, acknowledgeSoloCardHint, endSoloRun, finishSoloRun, soloRunPayout } = await vite.ssrLoadModule("/src/solo-run.ts");
+  const { createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordSoloRunResult, chooseSoloRunCard, getSoloRunOfferCard, retrySoloRun, acknowledgeSoloRetryPowerReminder, readySoloRun, acknowledgeSoloCardHint, endSoloRun, finishSoloRun, soloRunPayout } = await vite.ssrLoadModule("/src/solo-run.ts");
+  const { drawUpgradeCards, getRemainingCardPool, createRunCardState } = await vite.ssrLoadModule("/src/cards.ts");
+  const { readRecap, recordStage } = await vite.ssrLoadModule("/src/run-recap.ts");
+  const recapItems = new Map();
+  globalThis.localStorage = { getItem: key => recapItems.get(key) ?? null, setItem: (key, value) => recapItems.set(key, value) };
+  const recap = readRecap("recap-run", null);
+  const bestShot = { stage: 1, piece: "Pawn", power: 1, ownOut: 0, enemyOut: 3 };
+  recordStage(recap, null, 1, bestShot);
+  recordStage(recap, null, 2, { ...bestShot, stage: 2, enemyOut: 1 });
+  assert.equal(readRecap("recap-run", null).best, 2, "a weaker shot still records the later stage");
+  assert.deepEqual(readRecap("recap-run", null).shot, bestShot);
+  delete globalThis.localStorage;
   const items = new Map();
   const store = { getItem: key => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value); } };
   const id = "12345678-1234-4123-8123-123456789abc";
@@ -57,6 +68,10 @@ try {
   assert.equal(won.phase, "awaiting-card");
   assert.equal(won.offer.id, `${id}:1`);
   assert.equal(won.cards.picksSoFar, 0);
+  assert.deepEqual(drawUpgradeCards(1, won.cards, undefined, id), drawUpgradeCards(1, won.cards), "stage 1 lesson is unchanged");
+  assert.ok(getSoloRunOfferCard(won, won.offer.choices[0])?.name);
+  assert.equal(getSoloRunOfferCard(won, "bogus"), null, "nonoffers are rejected");
+  assert.equal(getSoloRunOfferCard(initial, "size"), null);
   assert.equal(saveSoloRun(won, store), true);
   assert.deepEqual(readSoloRun(null, store).run.offer, won.offer, "reload keeps the original card offer");
   assert.throws(() => recordSoloRunResult(won, "white"));
@@ -64,6 +79,8 @@ try {
   assert.equal(picked.phase, "preparing-stage");
   assert.equal(picked.cards.picksSoFar, 1);
   assert.equal(picked.stage, 2);
+  assert.equal(getSoloRunOfferCard(picked, picked.offer.selected)?.name, getSoloRunOfferCard(won, picked.offer.selected)?.name,
+    "selected card retains its displayed grade during preparation");
   assert.equal(saveSoloRun(picked, store), true);
   assert.equal(readSoloRun(null, store).run.offer.selected, picked.offer.selected);
   assert.throws(() => chooseSoloRunCard(picked, won.offer.choices[0]));
@@ -77,6 +94,33 @@ try {
   assert.equal(saveSoloRun(seen, store), true);
   assert.equal(readSoloRun(null, store).run.pendingCardHint, undefined);
   assert.equal(soloRunPayout(picked), soloRunPayout(won));
+  const stageTwo = recordSoloRunResult(ready, "white");
+  assert.deepEqual(stageTwo.offer.choices, drawUpgradeCards(2, ready.cards, undefined, id).map(card => card.id));
+  const legacyOffer = { ...stageTwo, offer: { ...stageTwo.offer,
+    choices: drawUpgradeCards(2, ready.cards).map(card => card.id) } };
+  const oldStoreItems = new Map();
+  const oldStore = { getItem: key => oldStoreItems.get(key) ?? null, setItem: (key, value) => oldStoreItems.set(key, value) };
+  assert.equal(saveSoloRun(legacyOffer, oldStore), true, "old unseeded offers still load");
+  assert.deepEqual(readSoloRun(null, oldStore).run.offer.choices, legacyOffer.offer.choices);
+  assert.ok(getSoloRunOfferCard(readSoloRun(null, oldStore).run, legacyOffer.offer.choices[0]));
+  assert.equal(chooseSoloRunCard(readSoloRun(null, oldStore).run, legacyOffer.offer.choices[0]).offer.selected,
+    legacyOffer.offer.choices[0]);
+  assert.equal(saveSoloRun({ ...legacyOffer, offer: { ...legacyOffer.offer, id: "stale" } }, oldStore), false);
+  const stateWithOneGeneral = { ...createRunCardState(), sizeGrade: 5, weightGrade: 5, forceGrade: 0, picksSoFar: 10 };
+  assert.equal(getRemainingCardPool(stateWithOneGeneral).length, 3);
+  assert.equal(drawUpgradeCards(3, stateWithOneGeneral, undefined, id).length, 3,
+    "three valid cards fill a seeded offer");
+  const seedRuns = [id, "22345678-1234-4123-8123-123456789abc", "32345678-1234-4123-8123-123456789abc"];
+  assert.ok(new Set(seedRuns.map(seed => drawUpgradeCards(2, ready.cards, undefined, seed).map(card => card.id).join(","))).size > 1,
+    "later stages vary across run IDs");
+  let generalThird = 0;
+  for (let sample = 0; sample < 1000; sample += 1) {
+    const offer = drawUpgradeCards(2, createRunCardState(), undefined, `sample-${sample}`);
+    assert.equal(offer.length, 3);
+    assert.equal(new Set(offer.map(card => card.id)).size, 3, "an offer has no duplicate IDs");
+    if (offer[2].category === "general") generalThird += 1;
+  }
+  assert.ok(generalThird >= 620 && generalThird <= 780, `third-slot general weight: ${generalThird}/1000`);
   assert.equal(initial.cards.picksSoFar, 0);
   assert.equal(saveSoloRun(initial, store), false);
   assert.equal(saveSoloRun(createSoloRun(null, 1, "22345678-1234-4123-8123-123456789abc"), store), false);
@@ -128,6 +172,26 @@ try {
   assert.equal(replaceInvalidSoloRun(initial, corruptStore), true);
   assert.equal(readSoloRun(null, corruptStore).run.runId, initial.runId);
   assert.ok([...corrupt].some(([key,value]) => key.includes(':invalid:') && value === '{broken'));
+  const futureKey = `${prefix}_solo_run_v3:guest`;
+  const backupBase = `${futureKey}:invalid:1234`;
+  const priorBackup = "older unsupported checkpoint";
+  const future = JSON.stringify({ ...initial, schemaVersion: 4 });
+  const futureItems = new Map([[futureKey, future], [backupBase, priorBackup]]);
+  const futureStore = { getItem: key => futureItems.get(key) ?? null, setItem: (key, value) => futureItems.set(key, value) };
+  const originalNow = Date.now;
+  Date.now = () => 1234;
+  try {
+    assert.equal(readSoloRun(null, futureStore).issue, "invalid");
+    assert.equal(replaceInvalidSoloRun(initial, futureStore), true);
+  } finally { Date.now = originalNow; }
+  assert.equal(futureItems.get(backupBase), priorBackup, "recovery keeps an earlier backup");
+  assert.equal(futureItems.get(`${backupBase}:1`), future, "future-format bytes survive replacement");
+  assert.equal(readSoloRun(null, futureStore).run.runId, initial.runId);
+  const failedReplacement = new Map([[futureKey, future]]);
+  const failedReplaceStore = { getItem: key => failedReplacement.get(key) ?? null,
+    setItem: (key, value) => { if (key === futureKey) throw Error("quota"); failedReplacement.set(key, value); } };
+  assert.equal(replaceInvalidSoloRun(initial, failedReplaceStore), false);
+  assert.equal(failedReplacement.get(futureKey), future, "failed replacement leaves the unsupported save intact");
   const noRun = {getItem:key=>key.includes('opening_v2')?JSON.stringify({intro:'complete',run:null}):null,setItem:()=>{throw Error('not expected');}};
   assert.equal(readSoloRun(null,noRun).issue,null,'completed intro without a run is valid');
   const brokenLegacy = new Map([[`${prefix}_opening_v2:guest`, '{broken']]);

@@ -1,10 +1,16 @@
 ﻿import { I18nManager, type LanguageCode } from "./i18n";
 const languages: LanguageCode[] = ["ko", "en", "ja", "zh-CN", "de", "fr", "es", "ru", "pt-BR"];
 export const UI_COPY = {
+ openingPower: ["추천 {power}%","Try {power}%","目安 {power}%","试试 {power}%","Tipp {power}%","Essai {power}%","Prueba {power}%","Ориентир {power}%","Teste {power}%"],
+ openingAngle: ["대각선 조준","Aim diagonally","斜めに狙う","斜着瞄准","Schräg zielen","Visez en biais","Apunta en diagonal","Цельтесь наискось","Mire na diagonal"],
+ retryDefense: ["상대가 내 마지막 말을 밀어냈어요. 다음엔 가장자리에서 벗어나 보세요.","Your rival knocked out your last piece. Try staying away from the edge.","相手に最後の駒を落とされました。次は端を避けましょう。","对手击出了你最后的棋子。下次试着远离边缘。","Der Gegner hat deine letzte Figur verdrängt. Meide den Rand.","Votre adversaire a éjecté votre dernière pièce. Évitez le bord.","Tu rival sacó tu última pieza. Intenta alejarte del borde.","Соперник выбил вашу последнюю фигуру. Держитесь подальше от края.","O rival tirou sua última peça. Tente ficar longe da borda."],
+ retrySelf: ["내 마지막 말이 나갔어요. 다음엔 더 짧게 당겨 보세요.","Your last piece went out on your shot. Try a shorter pull.","自分の手で最後の駒が落ちました。次は短く引きましょう。","你出手时最后一枚己方棋子出界了。试着拉短一点。","Deine letzte Figur ging bei deinem Zug ins Aus. Zieh kürzer.","Votre dernière pièce est sortie sur votre tir. Tirez moins fort.","Tu última pieza salió en tu turno. Tira con menos fuerza.","Вашим ходом выбита последняя своя фигура. Потяните слабее.","Sua última peça saiu na sua jogada. Puxe um pouco menos."],
+ retryDraw: ["양쪽 모두 말이 남지 않았어요. 다음엔 내 말을 남겨 보세요.","Both sides lost their last piece. Try keeping yours on the board.","両方の最後の駒が落ちました。次は自分の駒を残しましょう。","双方都没有棋子了。试着让你的棋子留在棋盘上。","Beide Seiten sind ohne Figuren. Versuche, deine auf dem Brett zu halten.","Il ne reste aucune pièce. Essayez de garder la vôtre sur le plateau.","Ambos se quedaron sin piezas. Intenta mantener la tuya en el tablero.","На доске не осталось фигур. Постарайтесь сохранить свою.","Os dois ficaram sem peças. Tente manter a sua no tabuleiro."],
  pauseGame: ["일시정지","Pause","一時停止","暂停","Pause","Pause","Pausa","Пауза","Pausa"],
  seatSelf: ["나","You","自分","我","Du","Moi","Tú","Вы","Você"],
  seatOther: ["상대","Rival","相手","对手","Gegner","Adversaire","Rival","Соперник","Rival"],
  seatWaiting: ["대기 중","Waiting","待機中","等待","Wartet","En attente","Espera","Ждёт","Espera"],
+ seatRotating: ["시점 전환 중","Turning board","視点切替中","视角切换中","Brett dreht sich","Rotation","Girando tablero","Поворот доски","Girando tabuleiro"],
  seatActive: ["진행 중","Playing","手番","行动中","Am Zug","Joue","Juega","Ход","Jogando"],
  stageGoal: ["상대 말을 모두 밀어내세요","Knock all opposing pieces off the board","相手の駒をすべて押し出そう","将对方的棋子全部击出棋盘","Stoße alle gegnerischen Figuren vom Brett","Éjectez toutes les pièces adverses","Expulsa todas las piezas rivales","Выбейте все фигуры соперника","Derrube todas as peças rivais"],
  stagePull: ["흰 폰을 뒤로 당겼다가 놓으세요.","Pull a white pawn back and release.","白いポーンを引いて放そう。","向后拉动白兵并松开。","Ziehe einen weißen Bauern zurück und lass los.","Tirez un pion blanc et relâchez.","Tira de un peón blanco y suéltalo.","Оттяните белую пешку и отпустите.","Puxe um peão branco e solte."],

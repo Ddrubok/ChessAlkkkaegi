@@ -11,7 +11,7 @@ const mocks = {
   './impact-feedback': 'export function createImpactFeedback(scene) { return { reset() {}, add() {}, render() { scene.renderer.render(); } }; }',
   './input': 'export function isInputCameraTransitioning() { return false; } export function updateInputRuntime() {}',
   './scene': 'export function synchronizePieceMeshes() { return 0; }',
-  './sound': 'export function capturePreStepImpactState() {} export function flushLiveImpactSounds() { return []; } export function playSoundEffect() {} export function resetPieceHitSoundTracking() {} export function scanLivePieceHitSounds() {}',
+  './sound': 'export function capturePreStepImpactState() {} export function flushLiveImpactSounds() { return []; } export function playLaunchSound() {} export function resetPieceHitSoundTracking() {} export function scanLivePieceHitSounds() {}',
   './tuning': 'export function verifyTuningAfterStep() {}',
   './turn': 'export function applyPendingLaunchBeforeStep() { return false; } export function collectGroundedPieceIds() { return new Set(); } export function countRemainingPieces() { return { white: 0, black: 0 }; } export function updateTurnAfterStep() {} export function updateTurnCamera() {} export function wakeAllTurnPieces() {}',
 };

@@ -106,14 +106,14 @@ export const identityText: Record<LanguageCode, IdentityText> = {
   "pt-BR": { max: n => `Máx. ${n}%`, central: "golpe central", spin: "golpe com efeito", spinRicochet: "ricochete com efeito", jump: "salto de 65°", noPromotion: "sem promoção nesta partida", promotion: "promoção na outra ponta", noSpecial: "habilidades indisponíveis aqui", usedSpecial: "habilidade já usada", readySpecial: "uma troca ou defesa", rook: "O golpe central chega a 150%; com efeito, o limite é 100%. Um tiro forte também pode derrubar sua própria peça.", queen: "Golpes centrais ou com efeito chegam a 150%. Um golpe fora do centro adiciona rotação e altera o ricochete após o contato.", bishop: "Um golpe fora do centro adiciona rotação. O contato durante a rotação desvia a peça para o lado.", knight: "Um arco alto passa por cima das peças próximas. Mesmo um tiro fraco recebe força mínima de salto; um tiro forte pode passar do alvo próximo.", pawnNoPromotion: "Um tiro leve pelo chão pode empurrar uma peça próxima ou ajustar a posição. A promoção não está disponível aqui.", pawnPromotion: "Alcance a outra ponta e sobreviva à vez do adversário para promover.", king: "Use uma vez por partida troca ou defesa. Ambas ficam indisponíveis em partidas online e quebra-cabeças." },
 };
 
-export const cardValueText: Record<LanguageCode, { title: string; bonus: string }> = {
-  ko: { title: "다음 단계 적용값", bonus: "카드 보너스 교체" },
-  en: { title: "Applied next stage", bonus: "Card bonus replaces" },
-  ja: { title: "次のステージでの適用値", bonus: "カード効果の置き換え" },
-  "zh-CN": { title: "下一关的实际数值", bonus: "卡牌加成替换" },
-  de: { title: "Werte in der nächsten Stufe", bonus: "Kartenbonus ersetzt" },
-  fr: { title: "Valeurs au niveau suivant", bonus: "Bonus de carte remplacé" },
-  es: { title: "Valores en la siguiente fase", bonus: "Bonus de carta sustituido" },
-  ru: { title: "Значения на следующем этапе", bonus: "Бонус карты заменён" },
-  "pt-BR": { title: "Valores na próxima fase", bonus: "Bônus de carta substituído" },
+export const cardValueText: Record<LanguageCode, { title: string; bonus: string; pawnPull: string }> = {
+  ko: { title: "다음 단계 적용값", bonus: "카드 보너스 교체", pawnPull: "폰 출발 속도 유지" },
+  en: { title: "Applied next stage", bonus: "Card bonus replaces", pawnPull: "Pawn power for the same speed" },
+  ja: { title: "次のステージでの適用値", bonus: "カード効果の置き換え", pawnPull: "同じ初速を出すポーンの強さ" },
+  "zh-CN": { title: "下一关的实际数值", bonus: "卡牌加成替换", pawnPull: "兵达到相同初速的力度" },
+  de: { title: "Werte in der nächsten Stufe", bonus: "Kartenbonus ersetzt", pawnPull: "Bauer bei gleicher Startgeschwindigkeit" },
+  fr: { title: "Valeurs au niveau suivant", bonus: "Bonus de carte remplacé", pawnPull: "Pion à vitesse initiale égale" },
+  es: { title: "Valores en la siguiente fase", bonus: "Bonus de carta sustituido", pawnPull: "Peón a igual velocidad inicial" },
+  ru: { title: "Значения на следующем этапе", bonus: "Бонус карты заменён", pawnPull: "Пешка при той же начальной скорости" },
+  "pt-BR": { title: "Valores na próxima fase", bonus: "Bônus de carta substituído", pawnPull: "Peão com a mesma velocidade inicial" },
 };

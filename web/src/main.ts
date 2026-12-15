@@ -1,15 +1,17 @@
 import { PLATFORM } from "./platform";
 import { installUiNavigation } from "./ui-navigation";
 import { readSoloState, writeSoloCheckpoint, soloCopy } from "./crazygames-solo";
-import { createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordSoloRunResult, chooseSoloRunCard,
+import { clearWebCheckpoint, createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordSoloRunResult, getSoloRunOfferCard, chooseSoloRunCard,
   retrySoloRun, readySoloRun, acknowledgeSoloCardHint, acknowledgeSoloRetryPowerReminder, endSoloRun, finishSoloRun, soloRunPayout, type SoloHumanShot, type SoloRun } from "./solo-run";
 import { soloRunText } from "./solo-run-copy";
+import { appendRecap, readRecap, recordStage } from "./run-recap";
 import { showSoloRunState, confirmSoloRunEnd } from "./solo-run-ui";
 import { claimSoloRunTab } from "./solo-run-lock";
 import { portalStoragePersistent, reportPortalStorageUnavailable, retryPortalWrites, useTemporaryPortalStorage } from "./portal-browser-guards";
 import "./crazygames-opening.css";
 import "./solo-run.css";
 import { marketingRuntime } from "./marketing-runtime";
+import { createStagePlaytest } from "./stage-playtest";
 import { gameplay, isAdActive, loadingFinished, setBeforeAd } from "./poki-sdk";
 import { CLASSIC_MAX_LAUNCH_SPEED, CLASSIC_KNIGHT_MAX_LAUNCH_SPEED, getMaxLaunchSpeed, type PieceType } from "./config";
 import { backFromDialog, installAndroidBackHandler } from "./android-back";
@@ -87,6 +89,8 @@ import {
   resetRunCardState,
   restoreRunCardState,
   type CardId,
+  type RunCardState,
+  type UpgradeCard,
   UPGRADE_CARDS,
 } from "./cards";
 import {
@@ -149,6 +153,7 @@ import {
 } from "./menu";
 import {
   computePermanentForceBonus,
+  computePermanentWeightFraction,
   computeStageRunPayout,
   createMetaRuntime,
   getMaxClearedStage,
@@ -181,6 +186,7 @@ import {
 import {
   initializeSound,
   playRingOutSound,
+  playStageWinSound,
   playSoundEffect,
   resetPieceHitSoundTracking,
 } from "./sound";
@@ -286,6 +292,7 @@ function assertBoardAgreement(
  */
 async function bootstrap(): Promise<void> {
   installUiNavigation();
+  const playtest = new URLSearchParams(location.search).get("playtest") === "1" ? createStagePlaytest() : null;
   const hadPlayerProfileBeforeBoot = localStorage.getItem("ca_logged_in_user") === "true";
   const localBalancePreview = import.meta.env.DEV &&
     ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) &&
@@ -352,6 +359,8 @@ async function bootstrap(): Promise<void> {
   const sessionUser = progressSession?.data.session?.user;
   const progressOwner = sessionUser && !sessionUser.is_anonymous ? sessionUser.id : null;
   const soloTabClaim = PLATFORM.features.solo ? await claimSoloRunTab(progressOwner) : "acquired";
+  // Acquire the checkpoint before the loading panel can expose a partially built lobby.
+  const webRecovery = PLATFORM.id === "web" && !localBalancePreview && await claimSoloRunTab(progressOwner) === "acquired";
   let soloSessionOnly = soloTabClaim === "session-only";
   let progressReadPractice = false;
   if (soloTabClaim === "occupied") {
@@ -628,9 +637,11 @@ async function bootstrap(): Promise<void> {
   let weeklyRunOwner: string | null = null;
   let weeklySavePending = false, weeklySaveError = false;
   const stageRunPoints = createStageRunPointState();
-  const soloLoaded = PLATFORM.features.solo ? readSoloRun(progressStorage.owner) : null;
+  const soloLoaded = PLATFORM.features.solo || webRecovery ? readSoloRun(progressStorage.owner) : null;
   let soloRun: SoloRun | null = soloLoaded?.run ?? null;
+  let recap = readRecap(soloRun?.runId ?? "", progressStorage.owner);
   let soloSaved = soloLoaded?.issue !== "storage";
+  let webCheckpointStored = webRecovery && !!soloRun;
   let soloLookupPending = false;
   let soloLastShot: { ownOut: number; enemyOut: number; forced: boolean; byAI: boolean } | undefined;
   let soloPendingHumanShot: { id: string; piece: PieceType; power: number } | undefined;
@@ -648,15 +659,36 @@ async function bootstrap(): Promise<void> {
   menuRuntime.onStartNewSoloRun = stage => startModeAction!("stage", stage, "basic", undefined, true);
   const commitSoloRun = (next: SoloRun): void => {
     if (next.owner !== progressStorage.owner) throw new Error(soloRunText("conflict"));
+    if (recap.id !== next.runId) recap = readRecap(next.runId, next.owner);
     soloRun = next;
     soloSaved = saveSoloRun(next) && portalStoragePersistent;
     if (!soloSaved && next.revision === 0 && soloLoaded?.issue === "invalid") soloSaved = replaceInvalidSoloRun(next) && portalStoragePersistent;
     if (soloSaved && next.revision === 0) { soloReadNotice?.remove(); soloReadNotice = null; }
+    if (webRecovery) {
+      webCheckpointStored ||= soloSaved;
+      if (!soloSaved && !soloReadNotice) {
+        soloReadNotice = document.createElement("p");
+        soloReadNotice.className = "solo-storage-notice";
+        soloReadNotice.setAttribute("role", "status");
+        soloReadNotice.textContent = soloRunText("sessionOnly");
+        document.body.append(soloReadNotice);
+      } else if (soloSaved) { soloReadNotice?.remove(); soloReadNotice = null; }
+      return;
+    }
     if (!soloSaved || soloSessionOnly) {
       if (!soloSaved) reportPortalStorageUnavailable();
       const notice = document.querySelector<HTMLElement>("[data-portal-storage-notice]");
       if (notice) notice.textContent = soloRunText(soloSessionOnly ? "sessionFallback" : "sessionOnly");
     }
+  };
+  const closeWebRun = (): boolean => {
+    if (!webRecovery || !soloRun) return true;
+    if (webCheckpointStored && !clearWebCheckpoint(soloRun)) return false;
+    webCheckpointStored = false;
+    soloRun = null;
+    soloReadNotice?.remove();
+    soloReadNotice = null;
+    return true;
   };
   const restoreSoloBoundary = (): void => {
     if (!soloRun) return;
@@ -980,6 +1012,7 @@ async function bootstrap(): Promise<void> {
     getState: () => ({
       visible: !localBalancePreview && !isMenuBlocking(menuRuntime) && gameModeRuntime !== null && !gameModeRuntime.switching && turnRuntime.phase !== "match-over",
       settling: turnRuntime.phase === "settling",
+      rotating: turnRuntime.phase === "camera-rotating",
       mode: gameModeRuntime?.mode ?? "hotseat", stage: gameModeRuntime?.stageNumber ?? 1,
       currentSide: turnRuntime.currentSide, mySide: onlineRuntime?.mySide ?? null,
       remaining: countRemainingPieces(turnRuntime),
@@ -1291,6 +1324,7 @@ async function bootstrap(): Promise<void> {
           ["stage", "tutorial", "puzzle"].includes(gameMode) && masteryRun.mode === gameMode) {
           if (!tuningIsDefault()) masteryRun.eligible = false;
           masteryRun.automaticLaunchActive = false;
+          if (gameMode === "stage" && masteryRun.eligible) playtest?.shot();
           const launchEventId = `${masteryRun.eventId}:L${turnRuntime.turnNumber}:${request.pieceId}`.slice(0, 96);
           masteryRun.activePlayerLaunchId = launchEventId;
           masteryRun.banner.launchType = binding.instance.type;
@@ -1316,6 +1350,17 @@ async function bootstrap(): Promise<void> {
   label.className = "match-strength-label";
   const prompt = document.createElement("span");
   prompt.className = "match-gesture";
+  const guide = document.createElement("span");
+  guide.className = "opening-strength";
+  let firstPull = false;
+  let guideValue = "";
+  const showFirstPull = (value: string) => {
+    if (guideValue === value) return;
+    guideValue = value;
+    guide.textContent = !value ? "" : value === "angle" ? uiText("openingAngle") : uiText("openingPower", { power: value });
+    guide.style.setProperty("--opening-mark", value && value !== "angle" ? value + "%" : "0%");
+    guide.classList.toggle("with-mark", !!value && value !== "angle");
+  };
   const refreshDockCopy = () => {
     label.textContent = uiText("power");
     prompt.textContent = uiText("stagePull");
@@ -1324,7 +1369,7 @@ async function bootstrap(): Promise<void> {
   };
   refreshDockCopy();
   I18nManager.subscribe(refreshDockCopy);
-  readout.append(label, aimRuntime.powerReadout);
+  readout.append(label, guide, aimRuntime.powerReadout);
   dock.append(prompt, inputRuntime.modeToggle, readout, inputRuntime.actionBar);
   if (inputRuntime.cancelControl) dock.append(inputRuntime.cancelControl);
   app.append(dock);
@@ -1540,6 +1585,11 @@ async function bootstrap(): Promise<void> {
     stageProgress.textContent = baseOptions.gameMode === "stage" ? I18nManager.t("lobby.stage_label", { stage: baseOptions.stageNumber }) : "";
     stageProgress.dataset.total = "/ " + STAGE_RUN_LENGTH;
     prompt.hidden = baseOptions.gameMode !== "stage" || baseOptions.stageNumber !== 1;
+    showFirstPull("");
+    const upgrades = metaRuntime.state.upgrades;
+    firstPull = !prompt.hidden && getMaxClearedStage(metaRuntime.storage) === 0 &&
+      !runCardState.picksSoFar && !upgrades.playerSizeLevel && !computePermanentForceBonus(upgrades, "Pawn") &&
+      !computePermanentWeightFraction(upgrades, "Pawn") && tuningIsDefault();
     stageProgress.dataset.stage = baseOptions.gameMode === "stage" ? String(baseOptions.stageNumber) : "";
     if (PLATFORM.id === "crazygames") {
       document.body.dataset.cgGuestStage = String(baseOptions.gameMode === "stage" && isPortalGuest());
@@ -1877,7 +1927,10 @@ async function bootstrap(): Promise<void> {
           ) < 1e-9,
       });
     }
-    if (PLATFORM.features.solo && stageOptions.gameMode === "stage" && [1, 2, 3, 7].includes(stageOptions.stageNumber)) {
+    if (stageOptions.gameMode === "stage" && (stageOptions.stageNumber === 5 ||
+        (stageOptions.stageNumber === 1 && PLATFORM.features.solo) ||
+        ([2, 3, 7].includes(stageOptions.stageNumber) &&
+          (PLATFORM.features.solo || getMaxClearedStage(metaRuntime.storage) < stageOptions.stageNumber)))) {
       const copy = feedbackCopy();
       const stageOneBest = stageOptions.stageNumber === 1 ? getStageOneSurvivorsBest(progressStorage.owner) : null;
       const cueKey = `ca_cg_stage1_opening_cue_v1:${progressStorage.owner === null ? "guest" : `account:${encodeURIComponent(progressStorage.owner)}`}`;
@@ -1895,7 +1948,9 @@ async function bootstrap(): Promise<void> {
         const text = document.createElement("span");
         text.textContent = stageOptions.stageNumber === 1
           ? showOpeningCue ? copy.stageOneOpeningCue : formatStageOneSurvivorsGoal(stageOneBest) ?? copy.stageOpening
-          : stageOptions.stageNumber === 2 ? copy.rookChoice : stageOptions.stageNumber === 3 ? copy.knightChoice : copy.pocketWall;
+          : stageOptions.stageNumber === 2 ? copy.rookChoice
+          : stageOptions.stageNumber === 3 ? copy.knightChoice
+          : stageOptions.stageNumber === 5 ? copy.bishopLane : copy.pocketWall;
         tip.append(close, text); turnHud.element.append(tip);
         if (showOpeningCue) {
           stageOneCueSeenThisSession.add(cueKey);
@@ -1903,6 +1958,7 @@ async function bootstrap(): Promise<void> {
         }
       }
     }
+    if (stageOptions.gameMode === "stage" && masteryRun.eligible) playtest?.start(stageOptions.stageNumber);
     console.info(
       `[대국] 다시 시작 완료: 백 선공, 물리 ${physicsRuntime.pieces.size}/${expectedPieceCount}, 렌더 ${sceneRuntime.pieceMeshes.size}/${expectedPieceCount}, 수면 ${sleepingCount}/${expectedPieceCount}`,
     );
@@ -1987,7 +2043,7 @@ async function bootstrap(): Promise<void> {
     else resetRunCardState(runCardState);
     delete stageRunPoints.startedAtStage;
     Object.assign(stageRunPoints, nextRunPoints);
-    if (PLATFORM.features.solo && mode === "stage" && soloRun) {
+    if (mode === "stage" && soloRun && (PLATFORM.features.solo || webRecovery && soloRun.stage === gameModeRuntime?.stageNumber)) {
       restoreSoloBoundary();
     }
     setTurnGameMode(turnRuntime, mode);
@@ -2001,6 +2057,13 @@ async function bootstrap(): Promise<void> {
     try {
       const stageNumber = gameModeRuntime?.stageNumber ?? 1;
       await resetBoard({ gameMode: mode, stageNumber });
+      if (mode === "stage" && !PLATFORM.features.solo) {
+        if (webRecovery && (!soloRun || soloRun.stage !== stageNumber)) {
+          if (!closeWebRun()) throw new Error(soloRunText("saveFailed"));
+          commitSoloRun(createSoloRun(progressStorage.owner, stageNumber));
+        }
+        recap = readRecap(soloRun?.runId ?? createQuestId(), progressStorage.owner);
+      }
     } catch (error: unknown) {
       restoreRunCardState(runCardState, previousCards);
       delete stageRunPoints.startedAtStage;
@@ -2149,6 +2212,12 @@ async function bootstrap(): Promise<void> {
       soloLastShot = { ownOut: evidence.removedPieces.filter(p => p.side === "white").length,
         enemyOut: evidence.removedPieces.filter(p => p.side === "black").length, forced: evidence.forced,
         byAI: evidence.launchingSide === "black" };
+      if (!soloLastShot.byAI && soloPendingHumanShot && masteryRun?.eligible && !masteryRun.automaticLaunchActive) {
+        if (soloLastShot.enemyOut > 0) playtest?.out();
+        const stage = gameModeRuntime.stageNumber;
+        recordStage(recap, progressStorage.owner, stage, { stage, piece: soloPendingHumanShot.piece,
+          power: soloPendingHumanShot.power, enemyOut: soloLastShot.enemyOut, ownOut: soloLastShot.ownOut });
+      }
       if (!soloLastShot.byAI && soloPendingHumanShot && soloLastShot.enemyOut >= 2) {
         clearShotResult();
         const { enemyOut, ownOut } = soloLastShot;
@@ -2231,6 +2300,35 @@ async function bootstrap(): Promise<void> {
   };
 
   let soloConfirmedPayout: number | undefined;
+  const showStageOffer = (completed: number, current: RunCardState, cards: readonly UpgradeCard[],
+    pick: (id: CardId) => Promise<void>, menu: (() => Promise<void>) | null) => {
+    const settings = tuningRuntime.settings;
+    const options = {
+      gameMode: "stage" as const, stageNumber: completed + 1, runCards: current,
+      permanentUpgrades: metaRuntime.state.upgrades, enemyBuffStepScale: settings.enemyStageBuffScale,
+      cardEffectScale: settings.cardEffectScale, cardTuning: createCardEffectTuning(cardTuningRuntime.settings),
+    };
+    const pawnCount = (runCards: RunCardState) => selectStageSpawnInstances(PIECE_INSTANCES, { ...options, runCards })
+      .filter(p => p.side === "white" && p.type === "Pawn").length;
+    const previews = Object.fromEntries(cards.map(({ id }) => {
+      const next = cloneRunCardState(current);
+      applyCardPick(next, id, options.cardEffectScale);
+      if (id === "giantPawn") return [id, { pawnsLost: pawnCount(current) - pawnCount(next) }];
+      if (id === "proneStart") return [id, {}];
+      const bonus = (state: RunCardState) => computeTunedGeneralCardEffect("stage", state, id, options.cardEffectScale, options.cardTuning);
+      return [id, {
+        before: bonus(current), after: bonus(next),
+        appliedValues: finalCardValues(id, current, next, options, assets.meta,
+          physicsRuntime.pieces.values(), settings.maxLaunchSpeed, I18nManager.getLanguage()),
+      }];
+    }));
+    playtest?.offer(completed, cards.map(card => card.id));
+    showMatchResult(matchRuntime, "white", "stage", completed, async () => {}, cards, async id => {
+      await pick(id);
+      playtest?.pick(completed, id);
+    }, menu, null, previews);
+    showNextFormation(matchRuntime, cards, options, assets.meta);
+  };
   const presentSoloRun = (): void => {
     if (!soloRun) return;
     clearStageTip();
@@ -2239,38 +2337,12 @@ async function bootstrap(): Promise<void> {
     lockInputForMatchOver(inputRuntime);
     if (soloRun.phase === "awaiting-card") {
       const run = soloRun;
-      const offered = drawUpgradeCards(run.stage, run.cards, tuningRuntime.settings.cardEffectScale);
-      const cards = run.offer!.choices.map(id => offered.find(card => card.id === id) ?? UPGRADE_CARDS.find(card => card.id === id)!).filter(Boolean);
-      showMatchResult(matchRuntime, "white", "stage", run.stage, async () => {}, cards, async cardId => {
-        if (!soloRun || soloRun.runId !== run.runId || soloRun.phase !== "awaiting-card") return;
+      const cards = run.offer!.choices.map(id => getSoloRunOfferCard(run, id, tuningRuntime.settings.cardEffectScale)!);
+      showStageOffer(run.stage, run.cards, cards, async cardId => {
+        if (!soloRun || soloRun.runId !== run.runId || soloRun.revision !== run.revision || soloRun.phase !== "awaiting-card") return;
         commitSoloRun(chooseSoloRunCard(soloRun, cardId, tuningRuntime.settings.cardEffectScale));
         await prepareSoloRunBoard();
-      }, () => returnToMainMenu(menuRuntime), null, Object.fromEntries(cards.map(card => {
-        const next = cloneRunCardState(run.cards);
-        applyCardPick(next, card.id, tuningRuntime.settings.cardEffectScale);
-        if (card.id === "giantPawn") {
-          const count = (state: typeof next) => selectStageSpawnInstances(PIECE_INSTANCES, { gameMode: "stage", stageNumber: run.stage + 1, runCards: state }).filter(p => p.side === "white" && p.type === "Pawn").length;
-          return [card.id, { pawnsLost: count(run.cards) - count(next) }];
-        }
-        if (card.id === "proneStart") return [card.id, {}];
-        const tuning = createCardEffectTuning(cardTuningRuntime.settings);
-        return [card.id, {
-          before: computeTunedGeneralCardEffect("stage", run.cards, card.id, tuningRuntime.settings.cardEffectScale, tuning),
-          after: computeTunedGeneralCardEffect("stage", next, card.id, tuningRuntime.settings.cardEffectScale, tuning),
-          appliedValues: finalCardValues(card.id, run.cards, next, {
-            gameMode: "stage", stageNumber: run.stage + 1,
-            permanentUpgrades: metaRuntime.state.upgrades,
-            cardEffectScale: tuningRuntime.settings.cardEffectScale, cardTuning: tuning,
-          }, assets.meta, physicsRuntime.pieces.values(), tuningRuntime.settings.maxLaunchSpeed, I18nManager.getLanguage()),
-        }];
-      })));
-      if (PLATFORM.id === "crazygames" && [1, 3, 4].includes(run.stage)) {
-        showNextFormation(matchRuntime, cards, {
-          gameMode: "stage", stageNumber: run.stage + 1, runCards: run.cards, permanentUpgrades: metaRuntime.state.upgrades,
-          enemyBuffStepScale: tuningRuntime.settings.enemyStageBuffScale, cardEffectScale: tuningRuntime.settings.cardEffectScale,
-          cardTuning: createCardEffectTuning(cardTuningRuntime.settings),
-        }, assets.meta);
-      }
+      }, () => returnToMainMenu(menuRuntime));
       matchRuntime.overlay.dataset.soloRunState = run.phase;
       matchRuntime.menuButton.hidden = false;
       matchRuntime.menuButton.textContent = soloRunText("menu");
@@ -2280,6 +2352,10 @@ async function bootstrap(): Promise<void> {
         else if (soloRun?.phase === "ending") await settleSoloRun();
         else await prepareSoloRunBoard();
       }, () => returnToMainMenu(menuRuntime), countRemainingPieces(turnRuntime), soloConfirmedPayout);
+      if (soloRun.phase === "stage-result" || soloRun.phase === "ended") {
+        appendRecap(matchRuntime.resultDetails, soloRun.stage, soloRun.cards, recap,
+          soloRun.phase === "stage-result" && soloRun.result?.observed ? soloRun.result : undefined);
+      }
       if (soloLookupPending) {
         matchRuntime.winnerHeading.textContent = soloRunText("settlementPending");
         matchRuntime.restartButton.textContent = soloRunText("settlementRetry");
@@ -2294,7 +2370,8 @@ async function bootstrap(): Promise<void> {
     if (!soloRun || soloActionPending || soloRun.owner !== progressStorage.owner) return;
     soloActionPending = true;
     try {
-      if (soloRun.phase === "stage-result") commitSoloRun(retrySoloRun(soloRun));
+      const retry = soloRun.phase === "stage-result";
+      if (retry) commitSoloRun(retrySoloRun(soloRun));
       if (soloRun.phase !== "stage-ready" && soloRun.phase !== "preparing-stage") return;
       const run = soloRun;
       restoreSoloBoundary();
@@ -2308,6 +2385,7 @@ async function bootstrap(): Promise<void> {
       else commitSoloRun(run);
       ensureGameLoopStarted();
       hideMatchResult(matchRuntime);
+      if (retry) playtest?.retry();
       gameplay.enter("solo-stage-retry"); marketingRuntime.startLocalMatch("stage");
     } catch (error) {
       presentSoloRun();
@@ -2386,6 +2464,7 @@ async function bootstrap(): Promise<void> {
     if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, null);
     // Reuse the same new-run transaction and readiness checks as the lobby.
     await menuRuntime.onStartMode("stage", 1);
+    playtest?.retry();
     hideMainMenuAfterModeStart(menuRuntime);
   };
   setMatchOverHandler(turnRuntime, (winner) => {
@@ -2393,6 +2472,9 @@ async function bootstrap(): Promise<void> {
     clearStageTip();
     // A settled stage can be reported again by a delayed callback; credit it once.
     if (gameMode === "stage" && matchRuntime.winner !== null) return;
+    if (gameMode === "stage" && winner === "white" && !isMenuBlocking(menuRuntime) && !localBalancePreview) {
+      playStageWinSound();
+    }
     lockInputForMatchOver(inputRuntime);
     if (gameMode === "tutorial") {
       return;
@@ -2401,6 +2483,8 @@ async function bootstrap(): Promise<void> {
       marketingRuntime.endMatch(winner, gameMode === "online" ? onlineRuntime?.mySide ?? "white" : "white");
     }
     const completedStage = gameModeRuntime?.stageNumber ?? 1;
+    if (gameMode === "stage" && masteryRun?.eligible) playtest?.finish(winner === "white" ? "win" : winner === "black" ? "loss" : "draw");
+    if (gameMode === "stage" && masteryRun?.eligible) recordStage(recap, progressStorage.owner, completedStage);
     if (PLATFORM.features.solo && gameMode === "stage" && soloRun && winner !== "white") {
       if (soloRun.phase !== "stage-ready") return;
       const remaining = countRemainingPieces(turnRuntime);
@@ -2515,9 +2599,7 @@ async function bootstrap(): Promise<void> {
     const openAllMastery = () => openMasteryBook(app, progressStorage, () => { void returnToMainMenu(menuRuntime); });
     if (PLATFORM.features.solo && gameMode === "stage" && soloRun) {
       if (soloRun.phase !== "stage-ready") return;
-      const choices = completedStage < 10 ? drawUpgradeCards(completedStage, runCardState,
-        tuningRuntime.settings.cardEffectScale).map(card => card.id) : undefined;
-      commitSoloRun(recordSoloRunResult(soloRun, winner, choices, soloLastShot));
+      commitSoloRun(recordSoloRunResult(soloRun, winner, undefined, soloLastShot));
       if (winner === "white" && completedStage === 1 && !soloSessionOnly) {
         recordStageOneSurvivorsBest(soloRun.owner, countRemainingPieces(turnRuntime).white);
       }
@@ -2537,27 +2619,41 @@ async function bootstrap(): Promise<void> {
         winner === "white" &&
         completedStage === STAGE_RUN_LENGTH;
       if (winner !== "white" || completedRun) {
-        if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, null);
-        const payout = settleStageRunPoints(
-          metaRuntime,
-          stageRunPoints,
-        );
-        renderMainMenu(menuRuntime);
-        menuRuntime.returnButton.hidden = true;
-        if (!PLATFORM.features.solo) void AdManager.showBanner();
-        showStageRunResult(
-          matchRuntime,
-          completedStage,
-          payout,
-          completedRun,
-          () => returnToMainMenu(menuRuntime, true),
-          winner,
-          restartStageRun,
-        );
-        if (!PLATFORM.features.solo) {
-          appendMasteryResult(matchRuntime.resultDetails, recentMasteryItems, openAllMastery);
-          appendQuestResult(matchRuntime.resultDetails, questResultBaseline, questStorage, () => openQuestBook(app, questStorage));
-        }
+        const settle = (): void => {
+          if (webRecovery && !closeWebRun()) {
+            // Another attempt must not credit points while the old board is still resumable.
+            showMatchResult(matchRuntime, winner, "stage", completedStage, async () => settle());
+            matchRuntime.menuButton.hidden = true;
+            matchRuntime.restartButton.textContent = soloRunText("settlementRetry");
+            matchRuntime.actionStatus.hidden = false;
+            matchRuntime.actionStatus.textContent = soloRunText("saveFailed");
+            return;
+          }
+          if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, null);
+          const payout = settleStageRunPoints(
+            metaRuntime,
+            stageRunPoints,
+          );
+          renderMainMenu(menuRuntime);
+          menuRuntime.returnButton.hidden = true;
+          if (!PLATFORM.features.solo) void AdManager.showBanner();
+          showStageRunResult(
+            matchRuntime,
+            completedStage,
+            payout,
+            completedRun,
+            () => returnToMainMenu(menuRuntime, true),
+            winner,
+            restartStageRun,
+          );
+          appendRecap(matchRuntime.resultDetails, completedStage, runCardState, recap,
+            winner !== "white" && soloLastShot ? { ...soloLastShot, winner } : undefined);
+          if (!PLATFORM.features.solo) {
+            appendMasteryResult(matchRuntime.resultDetails, recentMasteryItems, openAllMastery);
+            appendQuestResult(matchRuntime.resultDetails, questResultBaseline, questStorage, () => openQuestBook(app, questStorage));
+          }
+        };
+        settle();
         return;
       }
     }
@@ -2586,6 +2682,7 @@ async function bootstrap(): Promise<void> {
             completedStage,
             runCardState,
             tuningRuntime.settings.cardEffectScale,
+            recap.id,
           )
         : [];
     const selectUpgradeCard =
@@ -2611,6 +2708,9 @@ async function bootstrap(): Promise<void> {
                 gameMode: "stage",
                 stageNumber: nextStage,
               });
+              if (webRecovery && soloRun?.phase === "awaiting-card") {
+                commitSoloRun(readySoloRun(chooseSoloRunCard(soloRun, cardId, tuningRuntime.settings.cardEffectScale)));
+              }
               if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, {
                 stage: nextStage, metaPoints: metaRuntime.state.points, cards: cloneRunCardState(runCardState), points: { ...stageRunPoints },
               });
@@ -2625,26 +2725,24 @@ async function bootstrap(): Promise<void> {
             }
           }
         : null;
-    showMatchResult(
-      matchRuntime,
-      winner,
-      gameMode,
-      completedStage,
-      restartAfterResult,
-      upgradeCards,
-      selectUpgradeCard,
-      gameMode === "stage" && winner === "black"
-        ? () => returnToMainMenu(menuRuntime, true)
-        : gameMode === "online"
-          ? () => returnToMainMenu(menuRuntime, true)
-          : null,
-      gameMode === "online"
-        ? onlineRuntime?.mySide ?? null
-        : null,
-    );
+    if (selectUpgradeCard && upgradeCards.length) {
+      if (webRecovery && soloRun?.phase === "stage-ready" && soloRun.stage === completedStage && masteryRun?.eligible) {
+        commitSoloRun(recordSoloRunResult(soloRun, "white", upgradeCards.map(card => card.id)));
+      }
+      showStageOffer(completedStage, runCardState, upgradeCards, selectUpgradeCard, null);
+    } else {
+      showMatchResult(matchRuntime, winner, gameMode, completedStage, restartAfterResult, [], null,
+        gameMode === "online" || (gameMode === "stage" && winner === "black") ? () => returnToMainMenu(menuRuntime, true) : null,
+        gameMode === "online" ? onlineRuntime?.mySide ?? null : null);
+    }
     if (gameMode === "stage" && !soloLastShot?.byAI && shotResult.textContent) matchRuntime.winnerHeading.after(shotResult);
-    if (gameMode === "stage" && !PLATFORM.features.solo) appendMasteryResult(matchRuntime.resultDetails, recentMasteryItems, openAllMastery);
-    if (gameMode === "stage" && !PLATFORM.features.solo) appendQuestResult(matchRuntime.resultDetails, questResultBaseline, questStorage, () => openQuestBook(app, questStorage));
+    if (gameMode === "stage" && !PLATFORM.features.solo) {
+      const progress = document.createElement("div");
+      progress.className = "stage-progress";
+      (upgradeCards.length ? matchRuntime.cardChoices : matchRuntime.resultDetails).append(progress);
+      appendMasteryResult(progress, recentMasteryItems, openAllMastery);
+      appendQuestResult(progress, questResultBaseline, questStorage, () => openQuestBook(app, questStorage));
+    }
     if (gameMode === "online") {
       appendQuestResult(matchRuntime.resultDetails, questResultBaseline, questStorage, () => openQuestBook(app, questStorage));
       onlineResignButton.hidden = true;
@@ -2675,6 +2773,17 @@ async function bootstrap(): Promise<void> {
         const selectedBinding = inputRuntime.policy.isInputBlocked() || turnRuntime.phase !== "ready"
           ? undefined : physicsRuntime.pieces.get(aimRuntime.selectedPieceId ?? "");
         if (selectedBinding) clearStageTip();
+        if (firstPull) {
+          const aim = aimRuntime.activeAim;
+          const piece = selectedBinding?.instance;
+          const straight = !aim?.normalizedPower || aim.direction.z > .9998;
+          // Only the starting lanes were measured. A mark is a suggestion, never an input snap.
+          const show = piece?.side === "white" && !prompt.hidden && turnRuntime.turnNumber === 0 &&
+            inputRuntime.mode === "classic" && !inputRuntime.soloRetryPowerReminder && straight;
+          const file = piece?.startingSquare.file;
+          showFirstPull(!show ? "" : PLATFORM.id !== "crazygames" || file === "c" ? "22" :
+            file === "d" ? "38" : "angle");
+        }
         pieceIdentity.update(selectedBinding?.instance.type ?? null, gameModeRuntime!.mode,
           aimParametersRuntime.strikePointOverride !== null,
           selectedBinding ? turnRuntime.kingSpecialUsed[selectedBinding.instance.side] : false,
@@ -2737,10 +2846,14 @@ async function bootstrap(): Promise<void> {
       {
         isActive: () => !isMenuBlocking(menuRuntime) && !gameModeRuntime?.switching && !localBalancePreview,
         onRingOut: (side) => {
+          if (side === "black" && gameModeRuntime?.mode === "stage" && soloPendingHumanShot &&
+            masteryRun?.eligible && !masteryRun.automaticLaunchActive) playtest?.out();
           const mine = gameModeRuntime?.mode === "online" ? onlineRuntime?.mySide :
             gameModeRuntime?.mode === "hotseat" ? turnRuntime.currentSide : "white";
-          playRingOutSound(side === mine);
-          playerBanners.pieceRemoved(side);
+          // The turn already records each live removal before this callback and resets on launch.
+          const lost = turnRuntime.settlementRemovedPieces.filter(piece => piece.side === side).length;
+          playRingOutSound(side === mine, lost);
+          playerBanners.pieceRemoved(side, lost);
         },
       },
       () => (menuRuntime.visible || menuRuntime.confirming) && !localBalancePreview && onlineRuntime === null && onlineSelfTestRuntime === null,
@@ -3024,6 +3137,21 @@ async function bootstrap(): Promise<void> {
       await resumeSoloRun();
       return;
     }
+    if (webRecovery && mode === "stage" && soloRun) {
+      if (soloRun.stage !== selectedStage) {
+        const points = soloRunPayout(soloRun);
+        if (!window.confirm(I18nManager.t(points ? "ingame.abandon_stage_points_desc" : "ingame.abandon_desc", { points }))) {
+          throw new DOMException("Cancelled", "AbortError");
+        }
+      } else if (soloRun.phase === "awaiting-card") {
+        restoreSoloBoundary();
+        presentSoloRun();
+        return;
+      } else if (soloRun.phase === "preparing-stage") {
+        await prepareSoloRunBoard();
+        return;
+      }
+    }
     const previousHotseatMapId = selectedHotseatMapId;
     if (mode === "hotseat") selectedHotseatMapId = nextHotseatMapId;
     try {
@@ -3302,6 +3430,7 @@ async function bootstrap(): Promise<void> {
     clearShotResult();
     clearStageTip();
     marketingRuntime.abortMatch("menu_exit");
+    if (gameModeRuntime?.mode === "stage") playtest?.finish("exit");
     weeklyHud.element.hidden = true;
     if (gameModeRuntime === null) {
       throw new Error("대전 모드 상태가 준비되지 않았습니다.");
@@ -3364,6 +3493,8 @@ async function bootstrap(): Promise<void> {
       return;
     }
     const abandonedStage = gameModeRuntime.stageNumber;
+    if (!closeWebRun()) throw new Error(soloRunText("saveFailed"));
+    playtest?.finish("exit");
     if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, null);
     marketingRuntime.endMatch("black", "white", true);
     discardStageRunPoints(stageRunPoints);
@@ -3381,6 +3512,8 @@ async function bootstrap(): Promise<void> {
       restartStageRun,
       "forfeit",
     );
+    if (masteryRun?.eligible) recordStage(recap, progressStorage.owner, abandonedStage);
+    appendRecap(matchRuntime.resultDetails, abandonedStage, runCardState, recap);
     if (!PLATFORM.features.solo) appendMasteryResult(matchRuntime.resultDetails, recentMasteryItems, () => {
       openMasteryBook(app, progressStorage, () => { void returnToMainMenu(menuRuntime); });
     });

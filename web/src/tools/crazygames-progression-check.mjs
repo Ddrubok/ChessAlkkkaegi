@@ -44,4 +44,9 @@ assert.equal(presentCard(giant, 'en').icon, '♟');
 assert.equal(presentCard(giant, 'en', {pawnsLost:1}).tradeoff, '1 pawn removed next stage');
 const measured=presentCard(weeklyCard,'en',{appliedValues:[{piece:'Pawn',stat:'speed',before:4,after:5,unit:'m/s'}]});
 assert.ok(measured.appliedValues[0].includes('4m/s → 5m/s'));
+assert.ok(measured.detail.includes('50% → ≈40%'));
+for(const [piece,after] of [['Knight',5],['Pawn',4]]) {
+  const preview=presentCard(weeklyCard,'en',{appliedValues:[{piece,stat:'speed',before:4,after}]});
+  assert.ok(!preview.detail.includes('≈'));
+}
 console.log('CrazyGames card presentation: 5 cards, supplied bonuses/applied values, actual pawn loss, fallback OK');

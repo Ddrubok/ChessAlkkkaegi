@@ -69,6 +69,12 @@ const CRAZYGAMES_OPENING_SQUARES: Readonly<Record<number, Readonly<Record<PieceI
   },
 };
 
+const SOLO_TACTICAL_SQUARES: Readonly<Record<number, Readonly<Record<string, readonly [ChessFile, ChessRank]>>>> = {
+  5: { "white-pawn-c2": ["e", 3] },
+  7: { "white-pawn-d2": ["d", 3], "white-pawn-e2": ["e", 3] },
+  10: { "white-pawn-d2": ["d", 3], "white-pawn-e2": ["e", 3], "white-pawn-f2": ["f", 3] },
+};
+
 export function getCrazyGamesOpeningStageInstances(stageNumber: number): PieceInstance[] | null {
   const squares = CRAZYGAMES_OPENING_SQUARES[stageNumber];
   if (!squares) return null;
@@ -479,25 +485,18 @@ export function selectStageSpawnInstances(
     const files = options.stageNumber === 5 ? "cf" : "bcfg";
     selected = instances.filter(piece => piece.type !== "Pawn" || files.includes(piece.startingSquare.file));
   }
-  if (
-    !isGiantPawnCardActive(
-      options.gameMode,
-      getRunCards(options),
-      options.cardTuning,
-    )
-  ) {
-    return [...selected];
+  // 거대 폰으로 사라지는 말은 전진 배치 전의 원래 파일로 판정한다.
+  if (isGiantPawnCardActive(options.gameMode, getRunCards(options), options.cardTuning)) {
+    selected = selected.filter(piece => !(piece.side === "white" && piece.type === "Pawn" &&
+      ["a", "c", "e", "g"].includes(piece.startingSquare.file)));
   }
-  return selected.filter(
-    (instance) =>
-      !(
-        instance.side === "white" &&
-        instance.type === "Pawn" &&
-        ["a", "c", "e", "g"].includes(
-          instance.startingSquare.file,
-        )
-      ),
-  );
+  const moves = instances === PIECE_INSTANCES && options.gameMode === "stage"
+    ? SOLO_TACTICAL_SQUARES[options.stageNumber] : undefined;
+  if (!moves) return [...selected];
+  return selected.map(piece => {
+    const square = moves[piece.id];
+    return square ? { ...piece, startingSquare: { file: square[0], rank: square[1] } } : piece;
+  });
 }
 
 /**

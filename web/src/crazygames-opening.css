@@ -46,6 +46,14 @@ body[data-solo-opening="true"] #app .mastery-hud-objective {
   text-align: center;
   pointer-events: none;
 }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ui-motion-reduced) [data-shot-result]:not(:empty) {
+    animation: chain-confirm .32s ease-out;
+  }
+  @keyframes chain-confirm {
+    from { color: white; text-shadow: 0 0 9px #ffc460; transform: scale(.94); }
+  }
+}
 body:has(.game-canvas-crazygames) .tutorial-coach-card {
   background: #29251ef5;
   border-color: #987b4c;

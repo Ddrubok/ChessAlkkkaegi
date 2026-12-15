@@ -15,12 +15,17 @@ import {
   AI_BASE_POWER_MAX,
   AI_BASE_POWER_MIN,
   AI_STAGE_DECISION_BANDS,
+  GRAVITY_Y,
+  MAX_LAUNCH_SPEED,
+  PIECE_FRICTION,
 } from "./config";
 import type { GameMode } from "./game-mode";
 import type { PieceSide } from "./layout";
 import type { PhysicsRuntime } from "./physics";
 import type { SceneRuntime } from "./scene";
-import { planKnightShot, type KnightAiBody } from "./knight-ai";
+import { planKnightShot, segmentBoxEntry, type KnightAiBody } from "./knight-ai";
+import { computeBoardHoleRectangles } from "./holes";
+import { computePinballObstacleDefinitions, hasPinballObstacles } from "./obstacles";
 import {
   computeStageAiSpeedMultiplier,
   computeStageBoardHalfExtent,
@@ -40,6 +45,8 @@ export interface AiPiecePosition {
   x: number;
   // 수평 거리 계산에 쓰는 월드 z 좌표다.
   z: number;
+  knight?: boolean;
+  fixed?: boolean;
 }
 
 export interface AiDecision {
@@ -60,6 +67,8 @@ export interface AiDecision {
 }
 
 export interface AiDecisionOverrides {
+  // 마지막 말의 정지 거리 추정에 쓸 현재 판의 세기 100% 속도다.
+  fullPowerSpeed?: number;
   // 스윕에서 구간별 좌우 오차 상한만 바꿀 수 있으며 생략하면 config 표를 쓴다.
   jitterDegrees?: number;
   // 스윕에서 거리 비례 세기 하한만 바꿀 수 있으며 생략하면 config 값을 쓴다.
@@ -145,6 +154,7 @@ interface AiShotCandidate {
   black: AiPiecePosition;
   white: AiPiecePosition;
   distanceSquared: number;
+  risk: number;
   targetEdgeDistance: number;
   chainTargetCount: number;
 }
@@ -257,16 +267,58 @@ function countChainTargets(
   return count;
 }
 
-/**
- * 정렬된 유효 흑·백 쌍에 장외 거리와 연쇄 후보 수를 붙여 판단 공통 입력을 만든다.
- */
+// 지상 경로와 충돌 뒤의 짧은 구간만 살핀다. 나이트의 공중 경로는 실제 높이로 따로 검사한다.
+function evaluateLane(
+  black: AiPiecePosition, white: AiPiecePosition, distance: number,
+  pieces: readonly AiPiecePosition[], cell: number, extent: number,
+  holes: readonly Box3[], pegs: ReturnType<typeof computePinballObstacleDefinitions>,
+) {
+  const dx = (white.x - black.x) / distance;
+  const dz = (white.z - black.z) / distance;
+  const along = (p: { x: number; z: number }) => (p.x - white.x) * dx + (p.z - white.z) * dz;
+  const across = (p: { x: number; z: number }) => Math.abs((p.x - white.x) * dz - (p.z - white.z) * dx);
+  const toEdge = (pos: number, dir: number) => dir === 0 ? Infinity : (Math.sign(dir) * extent - pos) / dir;
+  const targetEdgeDistance = Math.min(toEdge(white.x, dx), toEdge(white.z, dz));
+  let blocked = false;
+  let friendlyBehind = false;
+  let chainTargetCount = 0;
+  for (const piece of pieces) {
+    if (piece === white || piece === black || across(piece) > 0.5 * cell) continue;
+    const offset = along(piece);
+    if (offset <= -distance || offset > 2 * cell) continue;
+    if (piece.side === "black" || piece.fixed) {
+      if (offset < 0 && !black.knight) blocked = true;
+      if (offset >= 0) friendlyBehind = true;
+    } else if (offset > 0) {
+      chainTargetCount++;
+    }
+  }
+  if (!black.knight) {
+    if (holes.length) {
+      const from = new Vector3(black.x, 0, black.z);
+      const to = new Vector3(white.x, 0, white.z);
+      blocked ||= holes.some(hole => segmentBoxEntry(from, to, hole) < Infinity);
+    }
+    blocked ||= pegs.some(({ center, radius }) => along(center) > -distance &&
+      along(center) < 0 && across(center) < radius + 0.25 * cell);
+  }
+  // 막힌 후보도 남겨 둬서 길이 전부 막힌 판에서 턴이 멈추지 않게 한다.
+  const risk = white.fixed ? 3 : blocked ? 2 : friendlyBehind ? 1 : 0;
+  return { risk, targetEdgeDistance, chainTargetCount: friendlyBehind ? 0 : chainTargetCount };
+}
+
 function collectAiShotCandidates(
   blackPieces: readonly AiPiecePosition[],
   whitePieces: readonly AiPiecePosition[],
   cellSize: number,
   boardHalfExtent: number,
+  tacticalStage: number,
 ): AiShotCandidate[] {
   const candidates: AiShotCandidate[] = [];
+  const pieces = [...blackPieces, ...whitePieces];
+  const holes = tacticalStage ? computeBoardHoleRectangles(cellSize, "stage", tacticalStage)
+    .map(hole => new Box3(new Vector3(hole.minX, -1, hole.minZ), new Vector3(hole.maxX, 1, hole.maxZ))) : [];
+  const pegs = hasPinballObstacles("stage", tacticalStage) ? computePinballObstacleDefinitions(cellSize, 0) : [];
   for (const black of blackPieces) {
     for (const white of whitePieces) {
       const deltaX = white.x - black.x;
@@ -276,20 +328,14 @@ function collectAiShotCandidates(
       if (distanceSquared <= ZERO_DISTANCE_EPSILON_SQUARED) {
         continue;
       }
-      candidates.push({
-        black,
-        white,
-        distanceSquared,
-        targetEdgeDistance:
-          boardHalfExtent -
-          Math.max(Math.abs(white.x), Math.abs(white.z)),
-        chainTargetCount: countChainTargets(
-          black,
-          white,
-          whitePieces,
-          cellSize,
-        ),
-      });
+      const lane = tacticalStage
+        ? evaluateLane(black, white, Math.sqrt(distanceSquared), pieces, cellSize, boardHalfExtent, holes, pegs)
+        : {
+            risk: 0,
+            targetEdgeDistance: boardHalfExtent - Math.max(Math.abs(white.x), Math.abs(white.z)),
+            chainTargetCount: countChainTargets(black, white, whitePieces, cellSize),
+          };
+      candidates.push({ black, white, distanceSquared, ...lane });
     }
   }
   return candidates;
@@ -316,6 +362,7 @@ function selectAiShotCandidate(
     return candidates[hash % candidates.length];
   }
   const sorted = [...candidates].sort((left, right) => {
+    if (left.risk !== right.risk) return left.risk - right.risk;
     if (
       (judgement === "chain" || judgement === "optimal") &&
       left.chainTargetCount !== right.chainTargetCount
@@ -378,6 +425,7 @@ export function decideAiShot(
   shotCounter: number,
   stageNumber: number = 1,
   overrides: Readonly<AiDecisionOverrides> = {},
+  gameMode: GameMode = "stage",
 ): AiDecision | null {
   if (!Number.isFinite(cellSize) || cellSize <= 0) {
     throw new Error(`AI cellSize ${cellSize}가 유한한 양수가 아닙니다.`);
@@ -393,6 +441,7 @@ export function decideAiShot(
       left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
     );
   const band = getAiStageDecisionBand(stageNumber);
+  const tacticalStage = gameMode === "stage" && band.judgement !== "random" ? stageNumber : 0;
   // 장외 우선 판단은 실제로 말이 떨어지는 물리 외곽을 써 확대 여백 위 말을 가장자리 말로 오판하지 않는다.
   const boardHalfExtent = computeStageBoardHalfExtent(
     cellSize,
@@ -405,6 +454,7 @@ export function decideAiShot(
       whitePieces,
       cellSize,
       boardHalfExtent,
+      tacticalStage,
     ),
     band.judgement,
     stageNumber,
@@ -420,13 +470,18 @@ export function decideAiShot(
     (selectedWhite.x - selectedBlack.x) / distance;
   const baseDirectionZ =
     (selectedWhite.z - selectedBlack.z) / distance;
+  // 구간 첫 단계의 오차 상한은 유지하고 다음 구간까지 한 단계씩 좁힌다.
+  const nextBand = gameMode === "stage" && stageNumber > band.minimumStage
+    ? AI_STAGE_DECISION_BANDS.find(next => next.minimumStage === band.maximumStage + 1)
+    : undefined;
+  const aimError = nextBand ? MathUtils.lerp(band.maximumAimErrorDegrees, nextBand.maximumAimErrorDegrees,
+    (stageNumber - band.minimumStage) / (nextBand.minimumStage - band.minimumStage)) : band.maximumAimErrorDegrees;
   const variationDegrees = computeVariationDegrees(
     stageNumber,
     shotCounter,
     band.maximumAimErrorDegrees === 0
       ? 0
-      : (overrides.jitterDegrees ??
-        band.maximumAimErrorDegrees),
+      : (overrides.jitterDegrees ?? aimError),
   );
   const direction =
     variationDegrees === 0
@@ -445,12 +500,28 @@ export function decideAiShot(
               baseDirectionZ * cosine,
           };
         })();
-  const power = computeAiPower(
+  let power = computeAiPower(
     distance,
     cellSize,
     overrides.minimumPower,
     overrides.maximumPower,
   );
+  if (tacticalStage && !selectedBlack.knight) {
+    const lastPiece = blackPieces.length === 1;
+    if (lastPiece && band.judgement === "optimal") {
+      // 벽이 없는 결승판에서는 마찰로 가장자리 근처에서 멎을 속도에 충돌 손실 여유만 더한다.
+      const run = distance + Math.max(0, selected.targetEdgeDistance);
+      const fullSpeed = overrides.fullPowerSpeed ??
+        MAX_LAUNCH_SPEED * computeStageAiSpeedMultiplier({ gameMode, stageNumber });
+      const touch = 1.08 * Math.sqrt(-2 * GRAVITY_Y * PIECE_FRICTION * run) / fullSpeed;
+      power = Math.min(power, Math.max(touch, overrides.minimumPower ?? 0));
+    } else {
+      // 벽이 없는 결승판 첫 응수는 밀집된 뒷줄 전체가 한 번에 쓸리지 않게 한다.
+      const opening = band.judgement === "optimal" && shotCounter === 0;
+      const limit = lastPiece ? 0.55 : opening ? 0.6 : selected.chainTargetCount ? 1 : 0.62;
+      power = Math.min(power, Math.max(limit, overrides.minimumPower ?? AI_BASE_POWER_MIN));
+    }
+  }
   return {
     pieceId: selectedBlack.id,
     targetPieceId: selectedWhite.id,
@@ -473,6 +544,8 @@ function collectAiPiecePositions(
     return {
       id: binding.instance.id,
       side: binding.instance.side,
+      knight: binding.instance.type === "Knight",
+      fixed: binding.body.isFixed(),
       x: translation.x,
       z: translation.z,
     };
@@ -494,7 +567,7 @@ function refineKnightDecision(runtime: AiRuntime, decision: AiDecision, speedMul
   const targets = bodies.filter(body => body.side === "white");
   const alternativeTarget = decideAiShot(collectAiPiecePositions(physics).filter(piece => piece.id === source.id
     || (piece.side === "white" && piece.id !== decision.targetPieceId)), runtime.cellSize,
-    runtime.shotCounter, runtime.getStageNumber(), runtime.getDecisionOverrides())?.targetPieceId;
+    runtime.shotCounter, runtime.getStageNumber(), runtime.getDecisionOverrides(), runtime.getGameMode())?.targetPieceId;
   const rank = (id: string) => id === decision.targetPieceId ? 0 : id === alternativeTarget ? 1 : 2;
   targets.sort((a, b) => rank(a.id) - rank(b.id));
   const obstacles: Box3[] = [];
@@ -518,7 +591,7 @@ function refineKnightDecision(runtime: AiRuntime, decision: AiDecision, speedMul
     const otherPieces = collectAiPiecePositions(physics).filter(piece => piece.side !== "black"
       || physics.pieces.get(piece.id)?.instance.type !== "Knight");
     const alternative = decideAiShot(otherPieces, runtime.cellSize, runtime.shotCounter,
-      runtime.getStageNumber(), runtime.getDecisionOverrides());
+      runtime.getStageNumber(), runtime.getDecisionOverrides(), runtime.getGameMode());
     if (alternative) return alternative;
   }
   const target = physics.pieces.get(shot.targetPieceId)?.body.translation();
@@ -543,7 +616,8 @@ function prepareAiTelegraph(
     runtime.cellSize,
     runtime.shotCounter,
     runtime.getStageNumber(),
-    runtime.getDecisionOverrides(),
+    { ...runtime.getDecisionOverrides(), fullPowerSpeed: runtime.turnRuntime.tuningSettings.maxLaunchSpeed * speedMultiplier },
+    runtime.getGameMode(),
   );
   if (decision === null) {
     return null;

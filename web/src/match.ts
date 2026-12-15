@@ -143,8 +143,6 @@ export function createMatchRuntime(
   ) {
     throw new Error("대국 결과 화면의 필수 요소를 만들지 못했습니다.");
   }
-  // Portal stage prompts precede the cards. On other builds the details hold optional quest progress.
-  if (!PLATFORM.features.solo) resultDetails.before(cardChoices);
   const runtime: MatchRuntime = {
     overlay,
     resultKicker,
@@ -307,7 +305,7 @@ export function showMatchResult(
   runtime.presentationVersion = (runtime.presentationVersion ?? 0) + 1;
   delete runtime.overlay.dataset.soloRunState;
   runtime.overlay.classList.remove("weekly-result-open");
-  runtime.overlay.classList.toggle('cg-progression', PLATFORM.features.solo && gameMode === 'stage');
+  runtime.overlay.classList.toggle('cg-progression', gameMode === 'stage' && (PLATFORM.features.solo || upgradeCards.length > 0));
   runtime.winner = winner;
   runtime.restarting = false;
   runtime.onRestart = onRestart;
@@ -340,7 +338,7 @@ export function showMatchResult(
     onCardSelected !== null;
   runtime.cardChoices.replaceChildren();
   runtime.cardChoices.hidden = !showsCards;
-  if (PLATFORM.features.solo && gameMode === 'stage' && showsCards) {
+  if (gameMode === 'stage' && showsCards) {
     runtime.resultKicker.hidden = true;
     const prompt = document.createElement('p');
     prompt.textContent = soloRunText(upgradeCards.every(card => card.category === 'general') ? 'selectOwnUpgrade' : 'selectUpgrade');
@@ -360,8 +358,7 @@ export function showMatchResult(
   runtime.menuButton.textContent = I18nManager.t("ingame.menu_btn");
   if (showsCards) {
     for (const card of upgradeCards) {
-      const crazyCard = PLATFORM.features.solo && gameMode === 'stage';
-      const presented = crazyCard ? presentCard(card, I18nManager.getLanguage(), cardPreviews[card.id]) : null;
+      const presented = gameMode === 'stage' ? presentCard(card, I18nManager.getLanguage(), cardPreviews[card.id]) : null;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "upgrade-card";
@@ -381,6 +378,9 @@ export function showMatchResult(
         top.firstElementChild?.classList.add(`cg-card-icon--${card.id}`);
         addCardLine(top, 'cg-card-copy', cardName);
         button.append(top);
+        const change = presented.noEffect ? soloRunText('sameValue')
+          : card.id === "giantPawn" ? presented.tradeoff : presented.bonusChange;
+        if (change) addCardLine(button, 'cg-card-value', change);
         if (presented.compactEffect) {
           addCardLine(button, 'cg-card-effect cg-card-effect--full', presented.effect);
           addCardLine(button, 'cg-card-effect cg-card-effect--short', presented.compactEffect);
@@ -401,8 +401,8 @@ export function showMatchResult(
         runtime.restarting = true;
         const presentation = runtime.presentationVersion;
         button.classList.add('cg-selected');
-        for (const cardButton of runtime.cardChoices.querySelectorAll(
-          "button",
+        for (const cardButton of runtime.cardChoices.querySelectorAll<HTMLButtonElement>(
+          ".upgrade-card",
         )) {
           cardButton.disabled = true;
         }
@@ -426,8 +426,8 @@ export function showMatchResult(
                 : String(error);
             console.error(fullError);
             runtime.restarting = false;
-            for (const cardButton of runtime.cardChoices.querySelectorAll(
-              "button",
+            for (const cardButton of runtime.cardChoices.querySelectorAll<HTMLButtonElement>(
+              ".upgrade-card",
             )) {
               cardButton.disabled = false;
             }
@@ -449,11 +449,15 @@ export function showMatchResult(
           description.textContent = [
             presented.grade && I18nManager.getLanguage() === 'ko' ? presented.grade : null,
             presented.scope,
-            presented.tradeoff,
-            presented.noEffect ? soloRunText('sameValue') : null,
+            card.id === "giantPawn" ? null : presented.tradeoff,
             presented.detail,
           ].filter(Boolean).join('\n');
           details.append(summary, description);
+          details.addEventListener("toggle", () => {
+            if (details.open && !runtime.restarting) {
+              wrap.scrollIntoView({ block: "nearest" });
+            }
+          });
           wrap.append(details);
         }
         runtime.cardChoices.append(wrap);
@@ -561,7 +565,7 @@ export function showStageRunResult(
   runtime.cardChoices.replaceChildren();
   runtime.cardChoices.hidden = true;
   runtime.restartButton.hidden = onRestart === null;
-  runtime.restartButton.textContent = I18nManager.t("ingame.restart_btn");
+  runtime.restartButton.textContent = soloRunText("newRun");
   runtime.restartButton.disabled = false;
   runtime.menuButton.hidden = false;
   runtime.menuButton.disabled = false;

@@ -128,7 +128,7 @@ function sameRectangles(left, right) {
  */
 function verifyBreakableWall(modules, runtime, stageNumber) {
   const wall = runtime.breakableWalls.get("wall-south-1");
-  const pawn = runtime.pieces.get("white-pawn-h2");
+  const pawn = runtime.pieces.get("white-pawn-c2");
   assertCondition(
     runtime.breakableWalls.size === 32 &&
       wall !== undefined &&
@@ -426,14 +426,22 @@ try {
     `[통과 c] 실제 낙하 제거=${fallSteps} step, 공중 통과=${airborneSteps} step final=(${airbornePosition.x.toFixed(6)},${airbornePosition.y.toFixed(6)},${airbornePosition.z.toFixed(6)})`,
   );
 
-  const runSlideProbe = async (stageNumber) => {
+  const runSlideProbe = async (splitFloor) => {
     const { runtime } = await createStageRuntime(
       modules,
       meta,
-      stageNumber,
+      5,
       undefined,
       [pawnInstance],
     );
+    if (!splitFloor) {
+      modules.physics.rebuildPhysicsBoard(
+        runtime,
+        meta,
+        runtime.boardHalfExtent,
+        { gameMode: "hotseat", stageNumber: 5 },
+      );
+    }
     const binding = runtime.pieces.get(pawnInstance.id);
     placePiece(
       binding,
@@ -448,8 +456,8 @@ try {
       velocity: { ...binding.body.linvel() },
     };
   };
-  const singleSlab = await runSlideProbe(2);
-  const splitFloor = await runSlideProbe(5);
+  const singleSlab = await runSlideProbe(false);
+  const splitFloor = await runSlideProbe(true);
   const seamPositionDelta = Math.max(
     Math.abs(singleSlab.position.x - splitFloor.position.x),
     Math.abs(singleSlab.position.y - splitFloor.position.y),
@@ -475,9 +483,9 @@ try {
   const spawnMeasurements = [];
   for (const stageNumber of [5, 6]) {
     for (const [label, runCards, expectedCount] of [
-      ["normal", undefined, 32],
-      ["giantPawn", giantCards, 28],
-      ["proneStart", proneCards, 32],
+      ["normal", undefined, stageNumber === 5 ? 20 : 24],
+      ["giantPawn", giantCards, stageNumber === 5 ? 19 : 22],
+      ["proneStart", proneCards, stageNumber === 5 ? 20 : 24],
     ]) {
       const { runtime } = await createStageRuntime(
         modules,

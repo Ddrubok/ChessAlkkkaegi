@@ -1,6 +1,6 @@
 import {
   BREAKABLE_WALL_HEIGHT,
-  BREAKABLE_WALL_OVERLAP_CELLS,
+  BREAKABLE_WALL_GAP_CELLS,
   BREAKABLE_WALL_SEGMENTS_PER_SIDE,
   BREAKABLE_WALL_THICKNESS,
   POCKET_WALL_EXIT_WIDTH_KING_DIAMETER_MULTIPLIER,
@@ -142,9 +142,8 @@ export function computeBreakableWallSegments(
   const segmentPitch =
     (boardHalfExtent * 2) /
     BREAKABLE_WALL_SEGMENTS_PER_SIDE;
-  const segmentLength =
-    segmentPitch +
-    cellSize * BREAKABLE_WALL_OVERLAP_CELLS;
+  const segmentLength = 2 * segmentPitch -
+    computeBreakableWallGapWidth(boardHalfExtent, cellSize);
   const tangentHalf = segmentLength / 2;
   const normalHalf = BREAKABLE_WALL_THICKNESS / 2;
   const centerHeight =
@@ -313,9 +312,6 @@ export function computeBreakableWallGapWidth(
   boardHalfExtent: number,
   cellSize: number,
 ): number {
-  return (
-    (boardHalfExtent * 2) /
-      BREAKABLE_WALL_SEGMENTS_PER_SIDE -
-    cellSize * BREAKABLE_WALL_OVERLAP_CELLS
-  );
+  const pitch = (boardHalfExtent * 2) / BREAKABLE_WALL_SEGMENTS_PER_SIDE;
+  return Math.min(pitch, cellSize * BREAKABLE_WALL_GAP_CELLS);
 }

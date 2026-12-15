@@ -36,7 +36,7 @@ import {
 } from "./config";
 import type { PieceBodyBinding } from "./physics";
 import { computeLaunchKinematics, type LaunchKinematicsOptions } from "./launch";
-import { adjustClassicMousePower, powerAtPullDistance } from "./power-controls";
+import { adjustClassicMousePower, aimPowerPercent, powerAtPullDistance } from "./power-controls";
 import type { SceneRuntime } from "./scene";
 import {
   resetAimPowerSounds,
@@ -1331,7 +1331,7 @@ export function applyPowerReadoutVisuals(
   isBishopSpin = false,
   maxPower = 1,
 ): void {
-  const percent = Math.round(normalizedPower * 100);
+  const percent = aimPowerPercent(normalizedPower);
   updateRetryScale(powerReadout, normalizedPower, maxPower);
   powerReadout.style.color = color.getStyle();
   powerReadout.style.textShadow = "";
@@ -1738,7 +1738,7 @@ export function updateLaunchPulses(
       feedbackRuntimes.delete(runtime);
     } else {
       const midpoint = restore.firstAnchor.clone().add(restore.secondAnchor).multiplyScalar(0.5);
-      const pull = restore.pullPoint.clone().lerp(midpoint, progress);
+      const pull = restore.pullPoint.clone().lerp(midpoint, 1 - (1 - progress) ** 3);
       setBowstringPoints(runtime.bowstring, restore.firstAnchor, pull, restore.secondAnchor);
       setBowstringPoints(runtime.faintBowstring, restore.firstAnchor, pull, restore.secondAnchor);
       runtime.bowPullMarker.position.copy(pull);
@@ -1909,6 +1909,12 @@ export function updateAimVisuals(
         const isCharging = activeAim.normalizedPower > 0;
         setBowstringVisible(runtime, isCharging);
         if (isCharging) {
+          // Thicken only the stretched string and grip. The aim path and hit area stay fixed.
+          const tension = (activeAim.normalizedPower / getAimMaxPower(activeAim)) ** 2;
+          runtime.bowstring.material.linewidth = runtime.faintBowstring.material.linewidth =
+            BOWSTRING_LINE_WIDTH + 1.6 * tension;
+          runtime.bowPullMarker.scale.setScalar(1 + .65 * tension);
+          runtime.faintBowPullMarker.scale.copy(runtime.bowPullMarker.scale);
           const sideways = activeAim.direction
             .clone()
             .cross(new Vector3(0, 1, 0));

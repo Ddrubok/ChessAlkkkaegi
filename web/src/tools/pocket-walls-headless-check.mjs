@@ -288,7 +288,7 @@ try {
     reflectionKing !== undefined && northWall !== undefined,
     "중앙 반사 검증 킹 또는 북쪽 포켓 벽이 없습니다.",
   );
-  const incomingSpeed = 1.6;
+  const incomingSpeed = 0.4;
   placePiece(
     reflectionKing,
     {
@@ -344,7 +344,8 @@ try {
     [kingInstance],
   );
   const cornerKing = corner.runtime.pieces.get(kingInstance.id);
-  const diagonalComponent = incomingSpeed / Math.SQRT2;
+  const cornerSpeed = 1.6;
+  const diagonalComponent = cornerSpeed / Math.SQRT2;
   placePiece(
     cornerKing,
     {
@@ -369,7 +370,7 @@ try {
     `킹이 ${cornerSteps} step 뒤에도 모서리 출구로 제거되지 않았습니다.`,
   );
   console.log(
-    `[통과 c] 같은 속도 반사/출구: mid-wall ${reflectionSteps} step, maxZ=${maximumZ.toFixed(6)}, vz=${incomingSpeed.toFixed(6)}→${outgoingSpeed.toFixed(6)}, hit/crack/destroy=0/0/0; corner King removed=${cornerSteps} step`,
+    `[통과 c] 중앙 반사/모서리 출구: mid-wall ${reflectionSteps} step, maxZ=${maximumZ.toFixed(6)}, vz=${incomingSpeed.toFixed(6)}→${outgoingSpeed.toFixed(6)}, hit/crack/destroy=0/0/0; corner speed=${cornerSpeed.toFixed(6)}, King removed=${cornerSteps} step`,
   );
 
   const pawnInstance = layout.PIECE_INSTANCES.find(

@@ -520,7 +520,8 @@ try {
       relayoutPreservedState &&
       Math.abs(relayoutApplied.weight - 0.12) < 1e-12 &&
       Math.abs(relayoutApplied.size - 1.15) < 1e-12 &&
-      relayoutApplied.pieces === 28 &&
+      // 4단계는 12개로 시작하고 거대 폰을 선택하면 백 c·e 폰이 빠진다.
+      relayoutApplied.pieces === 10 &&
       Math.abs(
         relayoutApplied.proneRotationX - Math.SQRT1_2,
       ) < 1e-12,
@@ -721,6 +722,8 @@ try {
     `[통과 a] weightForce=${weightForceGradeEffects.map((effect) => `${Math.round(effect * 100)}%`).join("/")}, size=${sizeGradeEffects.map((effect) => `${Math.round(effect * 100)}%`).join("/")}, replacement=true, legendBlocked=${legendBlocked}; draw=${firstDraw.map((card) => card.id).join(",")}, firstTwo=general/general; third(${distributionDraws})=general:${thirdGeneral}/special:${thirdSpecial}; shortPool=${shortDraw.map((card) => card.id).join(",")}; defaultLegendScale=${defaultLegendScale.toFixed(2)}, tunedCapScale=${cappedScale.toFixed(2)}, cappedPool=${cappedPool.map((card) => card.id).join(",")}`,
   );
 
+  // Isolate the 32-piece physics checks from the campaign rosters covered by stage-tactics-check.
+  const fullBoard = [...layoutModule.PIECE_INSTANCES];
   const maximumSizeUpgrades =
     metaModule.createDefaultPermanentUpgrades();
   maximumSizeUpgrades.playerSizeLevel = 1;
@@ -728,7 +731,7 @@ try {
   for (const stageNumber of [1, 7, 9]) {
     const runtime = await physicsModule.createPhysicsRuntime(
       meta,
-      layoutModule.PIECE_INSTANCES,
+      fullBoard,
       boardHalfExtent,
       {
         gameMode: "stage",
@@ -779,7 +782,7 @@ try {
   };
   const giantRuntime = await physicsModule.createPhysicsRuntime(
     meta,
-    layoutModule.PIECE_INSTANCES,
+    fullBoard,
     boardHalfExtent,
     giantOptions,
   );
@@ -867,7 +870,7 @@ try {
   const sizeCardRuntime =
     await physicsModule.createPhysicsRuntime(
       meta,
-      layoutModule.PIECE_INSTANCES,
+      fullBoard,
       boardHalfExtent,
       sizeCardOptions,
     );
@@ -1063,7 +1066,7 @@ try {
   const stackedGiantRuntime =
     await physicsModule.createPhysicsRuntime(
       meta,
-      layoutModule.PIECE_INSTANCES,
+      fullBoard,
       boardHalfExtent,
       {
         gameMode: "stage",
@@ -1163,7 +1166,7 @@ try {
   cardsModule.applyCardPick(proneState, "proneStart");
   const proneRuntime = await physicsModule.createPhysicsRuntime(
     meta,
-    layoutModule.PIECE_INSTANCES,
+    fullBoard,
     boardHalfExtent,
     {
       gameMode: "stage",
@@ -1229,7 +1232,7 @@ try {
   };
   const forceRuntime = await physicsModule.createPhysicsRuntime(
     meta,
-    layoutModule.PIECE_INSTANCES,
+    fullBoard,
     boardHalfExtent,
     forceOptions,
   );
