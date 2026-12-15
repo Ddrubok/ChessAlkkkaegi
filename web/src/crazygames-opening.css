@@ -10,11 +10,11 @@ body:has(.game-canvas-crazygames) #app .classic-cancel-control {
 body:has(.game-canvas-crazygames) #app .aim-power[data-max-power] {
   bottom: calc(var(--game-dock-bottom) + 96px);
 }
-body[data-solo-opening="true"] #app .input-mode-toggle { display: none; }
+body[data-solo-opening="true"] #app:has(.game-canvas-crazygames) .input-mode-toggle { display: none; }
 body[data-solo-opening="true"] #app {
-  --game-board-top: 86px;
-  --game-hud-height: 72px;
-  --game-dock-bottom: 12px;
+  --game-board-top: calc(86px + env(safe-area-inset-top, 0px));
+  --game-hud-height: calc(72px + env(safe-area-inset-bottom, 0px));
+  --game-dock-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 }
 body[data-solo-opening="true"] #app .turn-hud-container {
   top: 12px;
@@ -69,9 +69,37 @@ body:has(.game-canvas-crazygames) .tutorial-step-title { color: #ffe1a0; display
 .solo-storage-notice ~ .solo-account-notice, body:has(.solo-storage-notice) .solo-account-notice { bottom: 42px; }
 .solo-account-notice button { pointer-events: auto; }
 @media (max-height: 510px) {
-  body[data-solo-opening="true"] #app { --game-board-top: 78px; --game-hud-height: 38px; }
-  body[data-solo-opening="true"] #app .turn-hud-container { width: calc(100% - 150px); top: 8px; gap: 3px; }
+  body[data-solo-opening="true"] #app { --game-board-top: calc(78px + env(safe-area-inset-top, 0px)); --game-hud-height: calc(38px + env(safe-area-inset-bottom, 0px)); }
+  body[data-solo-opening="true"] #app .turn-hud-container { width: calc(100% - 150px); top: calc(8px + env(safe-area-inset-top, 0px)); gap: 10px; }
   body[data-solo-opening="true"] #app .mastery-hud-objective { padding: 4px 8px; }
+}
+
+@media (orientation: portrait) {
+  body[data-solo-opening="true"] #app .turn-hud-container {
+    width: calc(100% - 24px);
+    top: calc(50px + env(safe-area-inset-top, 0px));
+  }
+  body[data-solo-opening="true"] #app {
+    --game-board-top: calc(142px + env(safe-area-inset-top, 0px));
+    --game-hud-height: calc(136px + env(safe-area-inset-bottom, 0px));
+  }
+  body[data-stage-hud="true"] #app:has(> .game-canvas) .aim-power[data-max-power] {
+    bottom: calc(var(--game-dock-bottom) + 84px);
+    max-width: 48vw;
+    white-space: normal;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    left: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 640px) {
+  body[data-stage-hud="true"] #app .classic-cancel-control {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: auto;
+    width: min(22vw, 170px);
+  }
+  body[data-stage-hud="true"] #app:has(.player-banners:not([hidden])) {
+    --game-hud-height: calc(42px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* Keep the stage goal clear of the mode switch and player cards. */

@@ -1515,6 +1515,7 @@ export function updateAimPointer(
   maxDragPixels = MAX_DRAG_PIXELS,
   powerExponent = 1,
   mousePreset?: number,
+  touchLimit?: number,
 ): void {
   const activeAim = runtime.activeAim;
   if (activeAim === null) {
@@ -1524,7 +1525,7 @@ export function updateAimPointer(
   const deltaX = clientX - activeAim.startX;
   const deltaY = clientY - activeAim.startY;
   const dragLength = Math.hypot(deltaX, deltaY);
-  const power = powerAtPullDistance(dragLength, maxDragPixels, maxPower, powerExponent);
+  const power = powerAtPullDistance(dragLength, maxDragPixels, maxPower, powerExponent, touchLimit);
   activeAim.normalizedPower = mousePreset === undefined ? power : adjustClassicMousePower(power, mousePreset, maxDragPixels);
   if (activeAim.tracksPowerSounds) {
     updateAimPowerSounds(activeAim.normalizedPower, maxPower);

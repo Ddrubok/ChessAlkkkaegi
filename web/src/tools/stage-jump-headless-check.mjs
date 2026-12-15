@@ -37,7 +37,7 @@ function readJumpSnapshot(state) {
 }
 
 /**
- * 실제 스테이지 월드를 새로 만들고 정상 리셋과 같은 사전 정착·32말 검증을 통과시킨다.
+ * 실제 스테이지 월드를 새로 만들고 정상 리셋과 같은 사전 정착·기물 수 검증을 통과시킨다.
  */
 async function createSettledJumpBoard(
   modules,
@@ -71,10 +71,11 @@ async function createSettledJumpBoard(
   const sleepingCount = [
     ...physicsRuntime.pieces.values(),
   ].filter((binding) => binding.body.isSleeping()).length;
+  const expected = modules.stage.selectStageSpawnInstances(modules.layout.PIECE_INSTANCES, options).length;
   assertCondition(
-    physicsRuntime.pieces.size === 32 &&
-      renderMeshes.size === 32 &&
-      sleepingCount === 32,
+    physicsRuntime.pieces.size === expected &&
+      renderMeshes.size === expected &&
+      sleepingCount === expected,
     `스테이지 ${stageNumber} 복구용 보드가 정상 정착하지 않았습니다: physics=${physicsRuntime.pieces.size}, render=${renderMeshes.size}, sleeping=${sleepingCount}`,
   );
   return { physicsRuntime, renderMeshes };
@@ -211,21 +212,20 @@ try {
         ];
         const buffs = stage.computeStageBuffs(stageNumber);
         const enemySteps = stage.computeEnemyStageStepValues();
-        const blackRook =
-          runtime.pieces.get("black-rook-a8");
-        const blackPawn =
-          runtime.pieces.get("black-pawn-a7");
+        const blackBackRank = runtime.pieces.get(stageNumber === 3 ? "black-knight-e8" : "black-rook-a8");
+        const blackPawn = runtime.pieces.get(stageNumber === 3 ? "black-pawn-d7" :
+          stageNumber === 5 ? "black-pawn-c7" : "black-pawn-a7");
         assertCondition(
-          blackRook !== undefined && blackPawn !== undefined,
-          `스테이지 ${stageNumber}의 흑 룩 또는 폰이 없습니다.`,
+          blackBackRank !== undefined && blackPawn !== undefined,
+          `스테이지 ${stageNumber}의 흑 뒷줄 기물 또는 폰이 없습니다.`,
         );
         const expectedWeightFraction =
           enemySteps.weightStep * buffs.weightSteps;
         const actualWeightFraction =
-          blackRook.upgradeAdditionalMass /
-          blackRook.originalHullMass;
-        const expectedRookScale = stage.computeStagePieceScale(
-          blackRook.instance,
+          blackBackRank.upgradeAdditionalMass /
+          blackBackRank.originalHullMass;
+        const expectedBackRankScale = stage.computeStagePieceScale(
+          blackBackRank.instance,
           meta,
           options,
         );
@@ -264,18 +264,18 @@ try {
             actualWeightFraction - expectedWeightFraction,
           ) < 1e-9 &&
             Math.abs(
-              blackRook.uniformScale - expectedRookScale,
+              blackBackRank.uniformScale - expectedBackRankScale,
             ) < 1e-12 &&
             Math.abs(
               blackPawn.uniformScale - expectedPawnScale,
             ) < 1e-12 &&
             Math.abs(
-              blackRook.uniformScale - expectedTableScale,
+              blackBackRank.uniformScale - expectedTableScale,
             ) < 1e-12 &&
             Math.abs(
               blackPawn.uniformScale - expectedFlatPawnScale,
             ) < 1e-12,
-          `스테이지 ${stageNumber} 흑 버프가 다릅니다: weight=${actualWeightFraction}/${expectedWeightFraction}, rookScale=${blackRook.uniformScale}/${expectedRookScale}, pawnScale=${blackPawn.uniformScale}/${expectedPawnScale}`,
+          `스테이지 ${stageNumber} 흑 버프가 다릅니다: weight=${actualWeightFraction}/${expectedWeightFraction}, backRankScale=${blackBackRank.uniformScale}/${expectedBackRankScale}, pawnScale=${blackPawn.uniformScale}/${expectedPawnScale}`,
         );
         measurements.push({
           stageNumber,
@@ -288,7 +288,7 @@ try {
           sizeSteps: buffs.sizeSteps,
           pawnTier: buffs.pawnTier,
           weightFraction: actualWeightFraction,
-          rookScale: blackRook.uniformScale,
+          backRankScale: blackBackRank.uniformScale,
           pawnScale: blackPawn.uniformScale,
         });
       },
@@ -317,7 +317,7 @@ try {
     measurements[measurements.length - 1].payout = payout;
   }
   console.log(
-    `[통과 a] 실제 맵·흑 버프 이동: ${measurements.map((entry) => `S${entry.stageNumber}=wall${entry.walls}/${entry.wallVariant},hole${entry.holes},pin${entry.cylinders},steps${entry.weightSteps}/${entry.forceSteps}/${entry.sizeSteps},tier=${entry.pawnTier},weight=${entry.weightFraction.toFixed(3)},table/pawn=${entry.rookScale.toFixed(3)}/${entry.pawnScale.toFixed(3)}`).join(" | ")}`,
+    `[통과 a] 실제 맵·흑 버프 이동: ${measurements.map((entry) => `S${entry.stageNumber}=wall${entry.walls}/${entry.wallVariant},hole${entry.holes},pin${entry.cylinders},steps${entry.weightSteps}/${entry.forceSteps}/${entry.sizeSteps},tier=${entry.pawnTier},weight=${entry.weightFraction.toFixed(3)},table/pawn=${entry.backRankScale.toFixed(3)}/${entry.pawnScale.toFixed(3)}`).join(" | ")}`,
   );
   console.log(
     `[통과 b] 점프 뒤 승리 정산 연속성: ${measurements.map((entry) => `S${entry.stageNumber}:last=${entry.stageNumber},payout=${entry.payout}`).join(" | ")}, cards=${initialPreservedState.runCards}, points=${state.points}`,
@@ -413,9 +413,9 @@ try {
   assertCondition(
     receivedTargetError === failedTargetError &&
       state.stageNumber === 3 &&
-      liveBoard.physicsRuntime.pieces.size === 32 &&
-      liveBoard.renderMeshes.size === 32 &&
-      recoveredSleepingCount === 32 &&
+      liveBoard.physicsRuntime.pieces.size === 8 &&
+      liveBoard.renderMeshes.size === 8 &&
+      recoveredSleepingCount === 8 &&
       JSON.stringify(state.runCards) ===
         initialPreservedState.runCards &&
       state.points === initialPreservedState.points &&

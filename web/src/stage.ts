@@ -39,13 +39,13 @@ import {
 // 확대된 폰 받침끼리 접촉하지 않도록 한 칸 간격에 추가하는 최소 여유다.
 const PAWN_ZIGZAG_MARGIN = 0.02;
 
-// The first four CrazyGames matches teach one new choice at a time. Later stages keep their existing boards.
+// The first four stage battles teach one new choice at a time without a turn clock.
 // Stage 2 places a near target two ranks from the white Pawn and a far target seven ranks from the Rook.
 // Stage 3 gives the Knight an intervening friendly Pawn on the e-file and leaves the b-file open.
 // Stage 4 pairs an open a-file Rook lane with an f-file Knight jump over a friendly Pawn.
 type OpeningSquare = readonly [PieceInstance["type"], ChessFile, ChessRank];
 export function usesSoloOpeningBoard(mode: GameMode, stage: number): boolean {
-  return PLATFORM.features.solo && mode === "stage" && stage <= (PLATFORM.id === "crazygames" ? 4 : 3);
+  return mode === "stage" && stage >= 1 && stage <= 4;
 }
 const CRAZYGAMES_OPENING_SQUARES: Readonly<Record<number, Readonly<Record<PieceInstance["side"], readonly OpeningSquare[]>>>> = {
   1: {
@@ -472,7 +472,13 @@ export function selectStageSpawnInstances(
   const opening = instances === PIECE_INSTANCES && usesSoloOpeningBoard(options.gameMode, options.stageNumber)
     ? getCrazyGamesOpeningStageInstances(options.stageNumber)
     : null;
-  const selected = opening ?? instances;
+  let selected = opening ?? instances;
+  // Introduce the full back rank with open lanes before filling the pawn row.
+  if (instances === PIECE_INSTANCES && options.gameMode === "stage" &&
+      (options.stageNumber === 5 || options.stageNumber === 6)) {
+    const files = options.stageNumber === 5 ? "cf" : "bcfg";
+    selected = instances.filter(piece => piece.type !== "Pawn" || files.includes(piece.startingSquare.file));
+  }
   if (
     !isGiantPawnCardActive(
       options.gameMode,

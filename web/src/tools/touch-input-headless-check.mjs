@@ -183,10 +183,8 @@ try {
     mouseMaxDrag,
   );
   assertCondition(
-    config.TOUCH_MAX_DRAG_VIEWPORT_RATIO === 0.28 &&
-      config.TOUCH_MAX_DRAG_MIN_PIXELS === 80 &&
-      nearlyEqual(smallTouchMaxDrag, 112) &&
-      largeTouchMaxDrag === 180 &&
+    smallTouchMaxDrag === 72 &&
+      largeTouchMaxDrag === 72 &&
       mouseMaxDrag === 180 &&
       upwardPower === 0 &&
       !input.shouldLaunchRedDotPull(upwardPower) &&

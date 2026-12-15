@@ -9,11 +9,12 @@ const giantPawn = {
   giantPawn: true, proneStart: false, picksSoFar: 1,
 };
 
-for (const portal of [false, true]) {
+for (const platform of ["web", "itch", "crazygames"]) {
+  const portal = platform === "crazygames";
   const vite = await createServer({
     root, configFile: false, logLevel: "error", appType: "custom",
     server: { middlewareMode: true },
-    define: { __CRAZYGAMES_BUILD__: JSON.stringify(portal), __POKI_BUILD__: "false" },
+    define: { __CRAZYGAMES_BUILD__: JSON.stringify(portal), __ITCH_BUILD__: JSON.stringify(platform === "itch"), __POKI_BUILD__: "false" },
   });
   try {
     const { PIECE_INSTANCES } = await vite.ssrLoadModule("/src/layout.ts");
@@ -37,9 +38,9 @@ for (const portal of [false, true]) {
         ]);
       }
       const selected = selectStageSpawnInstances(PIECE_INSTANCES, options);
-      assert.equal(selected.length, portal ? count * 2 : 32);
+      assert.equal(selected.length, count * 2);
+      assert.deepEqual(selected, opening);
       if (portal) {
-        assert.deepEqual(selected, opening);
         assert.equal(new Set(selected.map((piece) => piece.id)).size, selected.length);
         assert.equal(new Set(selected.map((piece) => `${piece.startingSquare.file}${piece.startingSquare.rank}`)).size, selected.length);
         for (const side of ["white", "black"]) {
@@ -84,9 +85,17 @@ for (const portal of [false, true]) {
       }
     }
     assert.equal(getCrazyGamesOpeningStageInstances(5), null);
-    assert.equal(selectStageSpawnInstances(PIECE_INSTANCES, { gameMode: "stage", stageNumber: 5 }).length, 32);
+    for (const [stageNumber, count] of [[5, 10], [6, 12], [7, 16]]) {
+      const options = { gameMode: "stage", stageNumber };
+      for (const runCards of [undefined, giantPawn]) {
+        const pieces = selectStageSpawnInstances(PIECE_INSTANCES, { ...options, runCards });
+        assert.equal(pieces.filter(p => p.side === "black").length, count);
+        assert.equal(pieces.filter(p => p.side === "white").length, runCards ? 8 + (count - 8) / 2 : count);
+      }
+      assert.deepEqual(selectStageSpawnInstances(PIECE_INSTANCES, { gameMode: "weekly", stageNumber }), PIECE_INSTANCES);
+    }
   } finally {
     await vite.close();
   }
 }
-console.log("CrazyGames opening stage selection: PASS");
+console.log("Shared opening stage selection: PASS");

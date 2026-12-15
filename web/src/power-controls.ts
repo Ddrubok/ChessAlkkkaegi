@@ -45,8 +45,12 @@ export function computeViewportPowerDistance(preferred: number, canvasWidth: num
   return Math.min(preferred, Math.max(0, Math.min(canvasWidth, canvasHeight)) * budget / Math.pow(1.5, 1 / MOUSE_POWER_EXPONENT));
 }
 
-// Exponent 1 preserves the legacy touch and standalone helper behavior.
-export function powerAtPullDistance(distance: number, referenceDistance: number, maxPower: number, exponent = 1): number {
+export function powerAtPullDistance(distance: number, referenceDistance: number, maxPower: number, exponent = 1, touchLimit = Infinity): number {
+  // Preserve the practiced 0–50% range. Compress only the remaining travel at a screen edge.
+  const half = referenceDistance / 2;
+  if (distance > half && touchLimit > half && touchLimit < referenceDistance * maxPower) {
+    return Math.min(maxPower, 0.5 + (distance - half) / (touchLimit - half) * (maxPower - 0.5));
+  }
   const ratio = Math.max(0, distance) / referenceDistance;
   const power = Math.pow(ratio, exponent);
   return power >= maxPower - Number.EPSILON ? maxPower : Math.min(power, maxPower);

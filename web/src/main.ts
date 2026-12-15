@@ -5,7 +5,7 @@ import { createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordS
 import { soloRunText } from "./solo-run-copy";
 import { showSoloRunState, confirmSoloRunEnd } from "./solo-run-ui";
 import { claimSoloRunTab } from "./solo-run-lock";
-import { portalStoragePersistent, reportPortalStorageUnavailable, useTemporaryPortalStorage } from "./portal-browser-guards";
+import { portalStoragePersistent, reportPortalStorageUnavailable, retryPortalWrites, useTemporaryPortalStorage } from "./portal-browser-guards";
 import "./crazygames-opening.css";
 import "./solo-run.css";
 import { marketingRuntime } from "./marketing-runtime";
@@ -436,14 +436,16 @@ async function bootstrap(): Promise<void> {
   let launchQuickIntro = false;
   if (PLATFORM.features.solo) {
     const showStorageNotice = (): void => {
-      if (progressReadPractice || (!soloSessionOnly && portalStoragePersistent) || document.querySelector(".solo-storage-notice")) return;
+      if (progressReadPractice || (!soloSessionOnly && portalStoragePersistent) || document.querySelector("[data-portal-storage-notice]")) return;
       const notice = document.createElement("p");
       notice.className = "solo-storage-notice";
+      notice.dataset.portalStorageNotice = "";
       notice.setAttribute("role", "status");
       notice.textContent = soloSessionOnly ? soloRunText("sessionFallback") : soloCopy().noSave;
       document.body.append(notice);
     };
     window.addEventListener("portal-storage-unavailable", showStorageNotice);
+    window.addEventListener("portal-storage-available", () => { if (!soloSessionOnly) document.querySelector("[data-portal-storage-notice]")?.remove(); });
     showStorageNotice();
   }
   if (progressReadPractice) {
@@ -647,7 +649,7 @@ async function bootstrap(): Promise<void> {
     if (soloSaved && next.revision === 0) { soloReadNotice?.remove(); soloReadNotice = null; }
     if (!soloSaved || soloSessionOnly) {
       if (!soloSaved) reportPortalStorageUnavailable();
-      const notice = document.querySelector<HTMLElement>(".solo-storage-notice");
+      const notice = document.querySelector<HTMLElement>("[data-portal-storage-notice]");
       if (notice) notice.textContent = soloRunText(soloSessionOnly ? "sessionFallback" : "sessionOnly");
     }
   };
@@ -1491,9 +1493,7 @@ async function bootstrap(): Promise<void> {
       gameMode: gameModeRuntime?.mode ?? "hotseat",
       stageNumber: gameModeRuntime?.stageNumber ?? 1,
     };
-    if (PLATFORM.features.solo) {
-      document.body.dataset.soloOpening = String(usesSoloOpeningBoard(baseOptions.gameMode, baseOptions.stageNumber));
-    }
+    document.body.dataset.soloOpening = String(usesSoloOpeningBoard(baseOptions.gameMode, baseOptions.stageNumber));
     document.body.dataset.stageHud = String(baseOptions.gameMode === "stage");
     if (PLATFORM.id === "crazygames") {
       document.body.dataset.cgGuestStage = String(baseOptions.gameMode === "stage" && isPortalGuest());
@@ -2269,7 +2269,9 @@ async function bootstrap(): Promise<void> {
     if (!soloRun || soloActionPending || soloRun.owner !== progressStorage.owner) return;
     soloActionPending = true;
     try {
-      if (soloRun.phase !== "ending") commitSoloRun(endSoloRun(soloRun));
+      if (!portalStoragePersistent && !soloSessionOnly) retryPortalWrites();
+      const retrying = soloRun.phase === "ending";
+      if (!retrying) commitSoloRun(endSoloRun(soloRun));
       const run = soloRun;
       if (soloSessionOnly) {
         commitSoloRun(finishSoloRun(run));
@@ -2278,6 +2280,7 @@ async function bootstrap(): Promise<void> {
         return;
       }
       // A failed migration/end write must not create a fresh credit on each reload.
+      if (retrying && !soloSaved && portalStoragePersistent) soloSaved = saveSoloRun(run);
       if (!soloSaved) { presentSoloRun(); return; }
       const result = await progressStorage.settleSoloRun({ settlementId: run.settlementId, runId: run.runId,
         rulesVersion: run.rulesVersion, startStage: run.startStage, lastClearedStage: run.points.lastClearedStage });
@@ -2298,6 +2301,7 @@ async function bootstrap(): Promise<void> {
   const resumeSoloRun = async (): Promise<void> => {
     if (!soloRun || soloRun.owner !== progressStorage.owner) return;
     const run = soloRun;
+    if (!portalStoragePersistent && !soloSessionOnly) retryPortalWrites();
     const receipt = soloSessionOnly ? { status: "unpaid" as const }
       : await progressStorage.lookupSoloRunSettlement(run.settlementId);
     if (!soloRun || run.runId !== soloRun.runId || run.owner !== progressStorage.owner) return;

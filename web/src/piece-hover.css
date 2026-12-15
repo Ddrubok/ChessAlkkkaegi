@@ -14,10 +14,25 @@
 }
 .piece-hover-name[hidden] { display: none; }
 
-@media (max-width: 599px) and (orientation: portrait) {
-  .turn-hud-container > .mastery-hud-objective { anchor-name: --stage-objective; }
-  #app:has(.piece-hover-name:not([hidden])) .piece-identity {
-    top: calc(var(--game-board-top, 54px) + 4rem);
-    top: calc(anchor(--stage-objective bottom, calc(var(--game-board-top, 54px) + 4rem)) + 6px);
+body[data-stage-hud="true"] .piece-identity:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+.turn-hud-container > .mastery-hud-objective { anchor-name: --stage-objective; }
+body[data-stage-hud="true"] #app .piece-identity {
+  top: calc(var(--game-board-top) + 4rem);
+  top: calc(anchor(--stage-objective bottom, calc(var(--game-board-top) + 4rem)) + 6px);
+}
+@media (orientation: landscape) {
+  body[data-stage-hud="true"] #app .piece-identity {
+    max-width: min(250px, 23vw);
+    max-height: 36vh;
+    overflow: auto;
+  }
+}
+@media (orientation: portrait) {
+  body[data-stage-hud="true"] #app .piece-identity {
+    top: auto;
+    bottom: calc(var(--game-dock-bottom) + 84px);
+    max-width: calc(52% - 36px);
+    max-height: 26vh;
+    overflow: auto;
   }
 }

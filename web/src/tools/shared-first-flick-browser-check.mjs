@@ -15,7 +15,7 @@ const snap = async (page,name) => {
   if (process.env.QA_DIR) await page.screenshot({path:resolve(process.env.QA_DIR,name+'.png')});
 };
 try {
-  for (const [width, height, touch] of [[390,844,true], [844,390,true], [1280,720,false]]) {
+  for (const [width, height, touch] of [[390,844,true], [740,360,true], [844,390,true], [1280,720,false]]) {
     const page = await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,locale:'ko-KR',
       serviceWorkers:'block',reducedMotion:touch?'reduce':'no-preference'});
     const errors=[];
@@ -79,12 +79,13 @@ try {
       await snap(page,key+'-stage');
       const objective=await hud.innerText();
       assert.match(objective,/1/);
-      assert.match(objective,/[:：]\s*(3|16)\b/);
+      assert.match(objective,/[:：]\s*3\b/);
       const bounds=await hud.boundingBox();
       for(const control of await page.locator('.player-banner:visible,.input-mode-toggle:visible,.return-menu-button:visible').all()){
         const rect=await control.boundingBox();
         if(rect) assert.ok(!overlap(bounds,rect),'stage HUD overlaps '+await control.getAttribute('class'));
       }
+      assert.doesNotMatch(await page.locator('.turn-hud-badge').innerText(), /\d+s\b/);
       await page.reload();
       await page.locator('#menu-recommendation-btn').waitFor();
       await page.locator('#menu-tutorial-btn').click();

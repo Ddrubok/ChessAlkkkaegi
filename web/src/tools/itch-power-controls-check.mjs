@@ -1,4 +1,4 @@
-﻿import './headless-browser-env.mjs';
+import './headless-browser-env.mjs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -334,8 +334,21 @@ try {
   assert.equal(input.computeRedDotPullPower(100, 100 + 180, 180, 1.5, 2), 1);
   assert.equal(input.computeRedDotPullPower(100, 100 + 180 * Math.sqrt(1.5), 180, 1.5, 2), 1.5);
   assert.equal(input.computeRedDotPullPower(100, 100 + 180 * .3, 180, 1.5, 1), .3);
-  assert.equal(input.computeEffectiveMaxDragPixels({ pointerType: 'touch' }, 400, 400), 38.4);
-  assert.ok(input.computeEffectiveMaxDragPixels({ pointerType: 'mouse' }, 400, 400) > 38.4);
+  assert.equal(input.computeEffectiveMaxDragPixels({ pointerType: 'touch' }, 400, 400), 72);
+  assert.equal(input.computeEffectiveMaxDragPixels({ pointerType: 'mouse' }, 400, 400), powerControls.computeViewportPowerDistance(180, 400, 400));
+  document.body.dataset ??= {};
+  for (const openingFlick of [true, false]) {
+    document.body.dataset.openingFlick = String(openingFlick);
+    const distance = input.computeEffectiveMaxDragPixels({ pointerType: 'touch' }, 195, 740);
+    assert.equal(distance, 72, `${openingFlick ? 'opening' : 'later stage'} touch scale`);
+    assert.ok(Math.abs(input.computeRedDotPullPower(100, 112.24, distance) - .17) < 1e-12);
+    assert.ok(input.isArmedPowerDrag({ pointerType: 'touch', maximumDistance: 12.24 }));
+    assert.ok(Math.abs(input.computeRedDotPullPower(100, 128.8, distance) - .4) < 1e-12);
+    assert.ok(input.isArmedPowerDrag({ pointerType: 'touch', maximumDistance: 28.8 }));
+    assert.ok(Math.abs(input.computeRedDotPullPower(100, 128.8, distance, 1.5, 1, 55) - .4) < 1e-12);
+    assert.equal(input.computeRedDotPullPower(100, 155, distance, 1.5, 1, 55), 1.5);
+  }
+  delete document.body.dataset.openingFlick;
 
   const canvasDistance = input.computeEffectiveMaxDragPixels({ pointerType: 'mouse' }, 400, 400);
   for (const [movePercent, releasePercent] of [[0.8, 0.3], [0.4, 1], [0.6, 0]]) {

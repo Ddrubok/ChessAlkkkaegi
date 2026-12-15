@@ -53,8 +53,6 @@ import {
   CAM_PITCH_MIN,
   KNIGHT_LAUNCH_ANGLE,
   MAX_DRAG_PIXELS,
-  TOUCH_MAX_DRAG_MIN_PIXELS,
-  TOUCH_MAX_DRAG_VIEWPORT_RATIO,
   TOUCH_PIECE_HIT_RADIUS_PIXELS,
   TOUCH_RED_DOT_HIT_RADIUS_MULTIPLIER,
 } from "./config";
@@ -270,6 +268,7 @@ export interface InputRuntime {
 
 // 탭과 카메라 공전 드래그를 같은 캔버스 포인터에서 구별하는 최대 이동 거리다.
 const TAP_MAX_DISTANCE_PIXELS = 6;
+const TOUCH_POWER_DISTANCE_PIXELS = 72;
 
 // 작은 빨간 점을 손가락으로도 안정적으로 누르게 하는 최소 화면 히트 반경이다.
 const RED_DOT_HIT_RADIUS_PIXELS = 24;
@@ -546,17 +545,9 @@ export function computeEffectiveMaxDragPixels(
   viewportHeight: number,
   viewportWidth?: number,
 ): number {
-  const preferred = !isTouchPointerEvent(event) ? getMousePowerDistance()
-    : !Number.isFinite(viewportHeight) || viewportHeight <= 0 ? MAX_DRAG_PIXELS
-    : Math.min(Math.max(
-      viewportHeight * TOUCH_MAX_DRAG_VIEWPORT_RATIO,
-      TOUCH_MAX_DRAG_MIN_PIXELS,
-    ), MAX_DRAG_PIXELS);
-  if (viewportWidth === undefined) return preferred;
-  // The guided 17% touch pull must clear the 8px drag threshold, even in a small embed.
-  if (isTouchPointerEvent(event) && globalThis.document?.body?.dataset?.openingFlick === "true") return 72;
-  return isTouchPointerEvent(event)
-    ? Math.min(preferred, Math.max(0, Math.min(viewportWidth, viewportHeight)) * 0.096)
+  if (isTouchPointerEvent(event)) return TOUCH_POWER_DISTANCE_PIXELS;
+  const preferred = getMousePowerDistance();
+  return viewportWidth === undefined ? preferred
     : computeViewportPowerDistance(preferred, viewportWidth, viewportHeight);
 }
 
@@ -564,7 +555,7 @@ export function isArmedPowerDrag(gesture: PointerGesture): boolean {
   return gesture.maximumDistance > (isTouchPointerEvent({ pointerType: gesture.pointerType ?? "mouse" }) ? 8 : 4);
 }
 
-function updateReachability(runtime: InputRuntime, event: PointerEvent): void {
+function updateReachability(runtime: InputRuntime, event: PointerEvent): number | undefined {
   const gesture = runtime.gesture;
   const message = runtime.reachabilityFeedback;
   if (!gesture || !message || (gesture.source !== "classic-canvas" && gesture.source !== "red-dot")) return;
@@ -582,9 +573,13 @@ function updateReachability(runtime: InputRuntime, event: PointerEvent): void {
     ? Math.max(0, bottom - gesture.startY)
     : rayDistanceToRectEdge(gesture.startX, gesture.startY,
         event.clientX - gesture.startX, event.clientY - gesture.startY, rect);
-  message.hidden = available + 0.01 >= pullDistanceForPower(maxPower, gesture.maxDragPixels, gesture.powerExponent ?? 1) ||
+  // Keep the last two pixels inside the release area. If even a practice shot
+  // cannot fit, retain the warning instead of making a tap a full-power shot.
+  const limit = gesture.pointerType === "touch" && available >= 44 ? available - 2 : undefined;
+  message.hidden = limit !== undefined || available + 0.01 >= pullDistanceForPower(maxPower, gesture.maxDragPixels, gesture.powerExponent ?? 1) ||
     (gesture.source === "classic-canvas" && event.clientX === gesture.startX && event.clientY === gesture.startY);
   message.textContent = gesture.source === "red-dot" ? powerControlsCopy().redDotUnavailable : powerControlsCopy().unavailable;
+  return limit;
 }
 
 /**
@@ -596,9 +591,10 @@ export function computeRedDotPullPower(
   maxDragPixels = MAX_DRAG_PIXELS,
   maxPower = 1.0,
   powerExponent = 1,
+  limit?: number,
 ): number {
   const downwardPixels = Math.max(currentY - startY, 0);
-  return powerAtPullDistance(downwardPixels, maxDragPixels, maxPower, powerExponent);
+  return powerAtPullDistance(downwardPixels, maxDragPixels, maxPower, powerExponent, limit);
 }
 
 /**
@@ -1944,8 +1940,8 @@ function handleCanvasPointerMove(
       gesture.maxDragPixels,
       gesture.powerExponent ?? 1,
       gesture.pointerType === "mouse" ? gesture.mousePowerDistance : undefined,
+      updateReachability(runtime, event),
     );
-    updateReachability(runtime, event);
   } else if (gesture.source === "red-dot") {
     event.preventDefault();
     const overCancel = isPointerOverElement(
@@ -1978,10 +1974,10 @@ function handleCanvasPointerMove(
         gesture.maxDragPixels,
         maxPower,
         gesture.powerExponent ?? 1,
+        updateReachability(runtime, event),
       ),
       maxPower,
     );
-    updateReachability(runtime, event);
     const solution = runtime.preparedStrikeSolution;
     if (solution !== null) {
       updateDirectedAim(
@@ -2095,6 +2091,7 @@ function handleCanvasPointerUp(
       runtime.aimRuntime, event.clientX, event.clientY,
       gesture.maxDragPixels, gesture.powerExponent ?? 1,
       gesture.pointerType === "mouse" ? gesture.mousePowerDistance : undefined,
+      updateReachability(runtime, event),
     );
     if (isArmedPowerDrag(gesture)) commitActiveLaunch(runtime);
     else cancelInteraction(runtime, false);

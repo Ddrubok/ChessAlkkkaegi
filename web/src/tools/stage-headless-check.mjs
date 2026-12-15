@@ -242,7 +242,8 @@ try {
 
   const boardMeasurements = [
     ["stage1", "stage", 1],
-    ["stage2", "stage", 2],
+    ["stage4", "stage", 4],
+    ["stage5", "stage", 5],
     ["stage10", "stage", 10],
     ["hotseat", "hotseat", 10],
     ["online", "online", 10],
@@ -258,7 +259,8 @@ try {
   );
   assertCondition(
     measurementMap.get("stage1") === boardHalfExtent &&
-      measurementMap.get("stage2") ===
+      measurementMap.get("stage4") === boardHalfExtent &&
+      measurementMap.get("stage5") ===
         boardHalfExtent * configModule.STAGE_BOARD_SCALE &&
       measurementMap.get("stage10") ===
         boardHalfExtent * configModule.STAGE_BOARD_SCALE &&
@@ -266,9 +268,9 @@ try {
       measurementMap.get("online") === boardHalfExtent,
     `모드·스테이지 판 반폭이 확정 배율과 다릅니다: ${JSON.stringify(boardMeasurements)}`,
   );
-  const stage2Layout = boardModule.computeBoardSurfaceLayout(
+  const expandedLayout = boardModule.computeBoardSurfaceLayout(
     meta.cellSize,
-    measurementMap.get("stage2"),
+    measurementMap.get("stage5"),
   );
   const baseCheckerHalfExtent =
     boardHalfExtent -
@@ -276,44 +278,44 @@ try {
   const marginSurfaceKind = boardModule.classifyBoardSurface(
     baseCheckerHalfExtent + meta.cellSize * 0.5,
     meta.cellSize * 0.25,
-    stage2Layout,
+    expandedLayout,
   );
   const newRimSurfaceKind = boardModule.classifyBoardSurface(
-    stage2Layout.outerHalfExtent - stage2Layout.rimWidth * 0.5,
+    expandedLayout.outerHalfExtent - expandedLayout.rimWidth * 0.5,
     0,
-    stage2Layout,
+    expandedLayout,
   );
-  const stage2Geometry = boardModule.createBoardGeometry(
-    stage2Layout.outerHalfExtent,
+  const expandedGeometry = boardModule.createBoardGeometry(
+    expandedLayout.outerHalfExtent,
     meta.boardThickness,
   );
-  stage2Geometry.computeBoundingBox();
-  const stage2GeometryBounds = stage2Geometry.boundingBox;
+  expandedGeometry.computeBoundingBox();
+  const expandedGeometryBounds = expandedGeometry.boundingBox;
   assertCondition(
-    stage2GeometryBounds !== null &&
+    expandedGeometryBounds !== null &&
       Math.abs(
-        stage2GeometryBounds.min.x +
-          stage2Layout.outerHalfExtent,
+        expandedGeometryBounds.min.x +
+          expandedLayout.outerHalfExtent,
       ) < 1e-6 &&
       Math.abs(
-        stage2GeometryBounds.max.x -
-          stage2Layout.outerHalfExtent,
+        expandedGeometryBounds.max.x -
+          expandedLayout.outerHalfExtent,
       ) < 1e-6 &&
       Math.abs(
-        stage2GeometryBounds.min.z +
-          stage2Layout.outerHalfExtent,
+        expandedGeometryBounds.min.z +
+          expandedLayout.outerHalfExtent,
       ) < 1e-6 &&
       Math.abs(
-        stage2GeometryBounds.max.z -
-          stage2Layout.outerHalfExtent,
+        expandedGeometryBounds.max.z -
+          expandedLayout.outerHalfExtent,
       ) < 1e-6 &&
       marginSurfaceKind !== "wood" &&
       newRimSurfaceKind === "wood",
-    `확대 보드 렌더 표면 구성 실패: bounds=${JSON.stringify(stage2GeometryBounds)}, margin=${marginSurfaceKind}, rim=${newRimSurfaceKind}`,
+    `확대 보드 렌더 표면 구성 실패: bounds=${JSON.stringify(expandedGeometryBounds)}, margin=${marginSurfaceKind}, rim=${newRimSurfaceKind}`,
   );
-  stage2Geometry.dispose();
+  expandedGeometry.dispose();
   console.log(
-    `[통과 board] half=${boardMeasurements.map(({ label, halfExtent }) => `${label}:${halfExtent.toFixed(6)}`).join(",")}, margin=${marginSurfaceKind}, newRim=${newRimSurfaceKind}, checkerHalf=${stage2Layout.checkerHalfExtent.toFixed(6)}`,
+    `[통과 board] half=${boardMeasurements.map(({ label, halfExtent }) => `${label}:${halfExtent.toFixed(6)}`).join(",")}, margin=${marginSurfaceKind}, newRim=${newRimSurfaceKind}, checkerHalf=${expandedLayout.checkerHalfExtent.toFixed(6)}`,
   );
 
   let verifiedSpawnCount = 0;
@@ -370,13 +372,13 @@ try {
   const scaledCenterA = stageModule.computeStageSpawnCenter(
     whitePawnA,
     meta,
-    { gameMode: "stage", stageNumber: 2 },
+    { gameMode: "stage", stageNumber: 5 },
     true,
   );
   const scaledCenterB = stageModule.computeStageSpawnCenter(
     whitePawnB,
     meta,
-    { gameMode: "stage", stageNumber: 2 },
+    { gameMode: "stage", stageNumber: 5 },
     true,
   );
   const scaledSpacing = Math.hypot(
@@ -407,12 +409,12 @@ try {
     aiEdgeProbeBoard,
     1,
     0,
-    4,
+    5,
   );
   const oldAiEdgeDistance =
     configModule.deriveBoardHalfExtent(1) - 4;
   const enlargedAiEdgeDistance =
-    stageModule.computeStageBoardHalfExtent(1, "stage", 4) - 4;
+    stageModule.computeStageBoardHalfExtent(1, "stage", 5) - 4;
   assertCondition(
     aiEdgeDecision?.pieceId === "black-z-edge" &&
       aiEdgeDecision.targetPieceId === "white-z-edge-outer" &&
@@ -519,7 +521,7 @@ try {
   physicsModule.rebuildPhysicsBoard(
     rebuildProbeRuntime,
     meta,
-    stageBoardHalfExtent("stage", 2),
+    stageBoardHalfExtent("stage", 5),
   );
   const rebuildPoseAfter = {
     translation: { ...rebuildProbeBinding.body.translation() },
@@ -531,12 +533,12 @@ try {
     JSON.stringify(rebuildPoseAfter) ===
       JSON.stringify(rebuildPoseBefore) &&
       rebuildProbeRuntime.boardHalfExtent ===
-        stage2Layout.outerHalfExtent &&
+        expandedLayout.outerHalfExtent &&
       Math.abs(
-        rebuiltHalfExtents.x - stage2Layout.outerHalfExtent,
+        rebuiltHalfExtents.x - expandedLayout.outerHalfExtent,
       ) < 1e-6 &&
       Math.abs(
-        rebuiltHalfExtents.z - stage2Layout.outerHalfExtent,
+        rebuiltHalfExtents.z - expandedLayout.outerHalfExtent,
       ) < 1e-6,
     `고정 바닥 재구축이 말 자세 또는 물리 반폭을 바꿨습니다: before=${JSON.stringify(rebuildPoseBefore)}, after=${JSON.stringify(rebuildPoseAfter)}, collider=${JSON.stringify(rebuiltHalfExtents)}`,
   );
@@ -545,8 +547,8 @@ try {
     const runtime = await physicsModule.createPhysicsRuntime(
       meta,
       [whitePawnA],
-      stage2Layout.outerHalfExtent,
-      { gameMode: "stage", stageNumber: 2 },
+      expandedLayout.outerHalfExtent,
+      { gameMode: "stage", stageNumber: 5 },
     );
     const binding = runtime.pieces.get(whitePawnA.id);
     const start = binding.body.translation();
@@ -579,7 +581,7 @@ try {
     boardHalfExtent + meta.cellSize * 0.1,
   );
   const newEdgeProbe = await runEdgeProbe(
-    stage2Layout.outerHalfExtent +
+    expandedLayout.outerHalfExtent +
       pawnHorizontalRadius +
       meta.cellSize * 0.02,
   );
@@ -590,7 +592,7 @@ try {
     `확대 여백 장외 프로브 실패: old=${JSON.stringify(oldEdgeProbe)}, new=${JSON.stringify(newEdgeProbe)}`,
   );
   console.log(
-    `[통과 edge] oldEdge+0.1cell y=${oldEdgeProbe.y.toFixed(6)} sleeping=${oldEdgeProbe.sleeping}, newEdge+radius y=${newEdgeProbe.y.toFixed(6)} fallStep=${newEdgeProbe.steps}, renderHalf=physicsHalf=${stage2Layout.outerHalfExtent.toFixed(6)}`,
+    `[통과 edge] oldEdge+0.1cell y=${oldEdgeProbe.y.toFixed(6)} sleeping=${oldEdgeProbe.sleeping}, newEdge+radius y=${newEdgeProbe.y.toFixed(6)} fallStep=${newEdgeProbe.steps}, renderHalf=physicsHalf=${expandedLayout.outerHalfExtent.toFixed(6)}`,
   );
 
   const baselineRuntime = await physicsModule.createPhysicsRuntime(

@@ -1,5 +1,12 @@
 export let portalStoragePersistent = true;
+function reportPortalStorageAvailable(): void {
+  if (!portalStoragePersistent) {
+    portalStoragePersistent = true;
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("portal-storage-available"));
+  }
+}
 export function reportPortalStorageUnavailable(): void {
+  if (!portalStoragePersistent) return;
   portalStoragePersistent = false;
   if (typeof window !== "undefined") window.dispatchEvent(new Event("portal-storage-unavailable"));
 }
@@ -22,33 +29,66 @@ export function useTemporaryPortalStorage(): void {
   reportPortalStorageUnavailable();
 }
 
-export function resilientPortalStorage(storage: Storage, persistent: boolean): Storage {
+export function retryPortalWrites(): void {
+  const store: Storage & { retryWrites?: () => void } = window.localStorage;
+  store.retryWrites?.();
+}
+
+export function resilientPortalStorage(storage: Storage, persistent: boolean): Storage & { retryWrites: () => void } {
   const memory = memoryStorage();
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
     if (key !== null) memory.setItem(key, storage.getItem(key) ?? "");
   }
-  let failed = false;
+  // Keep failed writes readable in this tab. Never replay over a newer value from another tab.
+  const pending = new Map<string, string | null>();
   const attempt = <T>(native: () => T, fallback: () => T): T => {
-    if (!failed) {
-      try { return native(); }
-      catch { failed = true; if (persistent) reportPortalStorageUnavailable(); }
-    }
-    return fallback();
+    try { return native(); }
+    catch { if (persistent) reportPortalStorageUnavailable(); return fallback(); }
+  };
+  const write = (key: string, value: string | null): void => {
+    const previous = memory.getItem(key);
+    if (value === null) memory.removeItem(key); else memory.setItem(key, value);
+    if (pending.has(key)) return;
+    attempt(() => {
+      if (value === null) storage.removeItem(key); else storage.setItem(key, value);
+    }, () => { pending.set(key, previous); });
   };
   return {
-    get length() { return attempt(() => storage.length, () => memory.length); },
-    key(index) { return attempt(() => storage.key(index), () => memory.key(index)); },
+    get length() { return pending.size ? memory.length : attempt(() => storage.length, () => memory.length); },
+    key(index) { return pending.size ? memory.key(index) : attempt(() => storage.key(index), () => memory.key(index)); },
     getItem(key) {
+      if (pending.has(key)) return memory.getItem(key);
       return attempt(() => {
         const value = storage.getItem(key);
         if (value === null) memory.removeItem(key); else memory.setItem(key, value);
         return value;
       }, () => memory.getItem(key));
     },
-    setItem(key, value) { memory.setItem(key, value); attempt(() => storage.setItem(key, value), () => {}); },
-    removeItem(key) { memory.removeItem(key); attempt(() => storage.removeItem(key), () => {}); },
-    clear() { memory.clear(); attempt(() => storage.clear(), () => {}); },
+    setItem(key, value) { write(String(key), String(value)); },
+    removeItem(key) { write(String(key), null); },
+    clear() {
+      attempt(() => { storage.clear(); pending.clear(); memory.clear(); }, () => {
+        for (let i = 0; i < memory.length; i++) {
+          const key = memory.key(i)!;
+          if (!pending.has(key)) pending.set(key, memory.getItem(key));
+        }
+        memory.clear();
+      });
+    },
+    retryWrites() {
+      if (!pending.size) return;
+      for (const [key, previous] of pending) {
+        const value = memory.getItem(key);
+        attempt(() => {
+          const actual = storage.getItem(key);
+          if (actual !== previous && actual !== value) return;
+          if (value === null) storage.removeItem(key); else storage.setItem(key, value);
+          pending.delete(key);
+        }, () => {});
+      }
+      if (persistent && !pending.size) reportPortalStorageAvailable();
+    },
   };
 }
 

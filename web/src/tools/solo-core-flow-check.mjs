@@ -30,6 +30,7 @@ try {
     soloRun: model.createSoloRun(null,1,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
     soloActionPending:false, soloLookupPending:false, soloSaved:true, soloSessionOnly:false,
     soloLastShot:undefined, soloLastHumanShot:undefined,
+    portalStoragePersistent:true, retryPortalWrites(){},
     progressStorage:{owner:null, lookupSoloRunSettlement:async()=>({status:'unpaid'}),
       settleSoloRun:async()=>{settlements++;return {status:'paid',payout:1};}},
     tuningRuntime:{settings:{cardEffectScale:1}}, gameModeRuntime:{stageNumber:1,mode:'hotseat'},
@@ -79,6 +80,14 @@ try {
   await api.resume();assert.equal(context.soloLookupPending,true);assert.equal(context.matchRuntime.overlay.hidden,false);
   assert.equal(context.matchRuntime.winnerHeading.textContent,'settlementPending');
   context.progressStorage.lookupSoloRunSettlement=async()=>({status:'unpaid'});
+  context.soloRun=model.endSoloRun(context.soloRun);
+  context.soloSaved=false;
+  context.portalStoragePersistent=false;
+  await api.settle();
+  assert.equal(settlements,0,'an unconfirmed checkpoint cannot earn points');
+  const settlementId=context.soloRun.settlementId;
+  context.retryPortalWrites=()=>{context.portalStoragePersistent=true;};
+  context.saveSoloRun=run=>run.phase==='ending' && run.settlementId===settlementId;
   await api.settle();assert.equal(context.soloRun.phase,'ended');assert.equal(settlements,1);
   context.progressStorage.lookupSoloRunSettlement=async()=>({status:'paid',payout:1});
   await api.resume();assert.equal(context.soloRun.phase,'ended');assert.equal(settlements,1);

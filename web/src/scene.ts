@@ -29,6 +29,7 @@ import {
 } from "./board";
 import { CAMERA_PITCH_DEG, type PieceType } from "./config";
 import { PLATFORM } from "./platform";
+import { isCoarsePointerEnvironment } from "./input-capability";
 import { computeViewportPullReserve } from "./power-controls";
 import {
   computeBoardHoleRectangles,
@@ -230,7 +231,9 @@ function computeMinimumCameraDistance(
 ): number {
   const pitch = MathUtils.degToRad(CAMERA_PITCH_DEG);
   const verticalHalfFov = MathUtils.degToRad(camera.fov / 2);
-  const reserve = computeViewportPullReserve(canvasWidth, canvasHeight);
+  const portraitStage = isCoarsePointerEnvironment() && canvasWidth < canvasHeight &&
+    document.body.dataset.stageHud === "true";
+  const reserve = portraitStage ? canvasWidth * 0.08 : computeViewportPullReserve(canvasWidth, canvasHeight);
   // Fit the board into the inner viewport, leaving the same pull room on every edge.
   const horizontalTangent = Math.tan(verticalHalfFov) * camera.aspect * (1 - 2 * reserve / canvasWidth);
   const verticalTangent = Math.tan(verticalHalfFov) * (1 - 2 * reserve / canvasHeight);

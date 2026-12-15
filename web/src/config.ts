@@ -111,12 +111,6 @@ export const PINBALL_OBSTACLE_HEIGHT = 0.24;
 // 데스크톱 마우스와 클래식 조작이 그대로 사용하는 최대 세기 드래그 거리다.
 export const MAX_DRAG_PIXELS = 180;
 
-// 실기기 가로 화면에서 손가락이 화면을 벗어나기 전에 최대 세기에 닿도록 높이의 28%를 쓴다.
-export const TOUCH_MAX_DRAG_VIEWPORT_RATIO = 0.28;
-
-// 매우 낮은 viewport에서도 터치 최대 세기 거리가 지나치게 민감해지지 않게 하는 하한이다.
-export const TOUCH_MAX_DRAG_MIN_PIXELS = 80;
-
 // 모바일 권장 터치 표적 44px(약 7~10mm)를 말 선택 중심점의 화면 반경으로 보장한다.
 export const TOUCH_PIECE_HIT_RADIUS_PIXELS = 44;
 

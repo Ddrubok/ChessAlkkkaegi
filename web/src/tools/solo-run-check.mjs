@@ -147,6 +147,53 @@ try {
   assert.equal(readSoloRun("account-b", legacyStore).issue, "invalid", "a run in another owner's key is rejected");
   assert.equal(saveSoloRun(finished, store), false, "an ended run cannot overwrite a newer active run");
   assert.throws(() => retrySoloRun(finished));
+  const guards = await vite.ssrLoadModule("/src/portal-browser-guards.ts");
+  const nativeValues = new Map();
+  let failEnding = true;
+  const native = {
+    get length() { return nativeValues.size; },
+    key: index => [...nativeValues.keys()][index] ?? null,
+    getItem: key => nativeValues.get(key) ?? null,
+    setItem(key, value) {
+      if (failEnding && key.includes("solo_run_v3") && JSON.parse(value).phase === "ending") throw Error("transient quota");
+      nativeValues.set(key, value);
+    },
+  };
+  const wrapped = guards.resilientPortalStorage(native, true);
+  globalThis.window = { localStorage: wrapped, dispatchEvent: () => {} };
+  try {
+    assert.equal(saveSoloRun(initial, wrapped), true);
+    const ending = endSoloRun(initial);
+    assert.equal(saveSoloRun(ending, wrapped), false, "failed ending write remains unconfirmed");
+    assert.equal(guards.portalStoragePersistent, false);
+    assert.equal(readSoloRun(null, wrapped).run.phase, "ending");
+    guards.retryPortalWrites();
+    assert.equal(guards.portalStoragePersistent, false);
+    failEnding = false;
+    guards.retryPortalWrites();
+    assert.equal(saveSoloRun(ending, wrapped), true, "same-page retry persists ending");
+    assert.equal(saveSoloRun(ending, wrapped), true, "second retry remains idempotent");
+    assert.equal(readSoloRun(null, wrapped).run.phase, "ending");
+    assert.equal(guards.portalStoragePersistent, true);
+    failEnding = true;
+    const newRun = createSoloRun(null, 1, "52345678-1234-4123-8123-123456789abc");
+    assert.equal(saveSoloRun(newRun, wrapped), false, "another run cannot replace pending ending");
+    const failedNative = { ...native, setItem: () => { throw Error("quota"); } };
+    const blocked = guards.resilientPortalStorage(failedNative, true);
+    window.localStorage = blocked;
+    assert.equal(saveSoloRun(finishSoloRun(ending), blocked), false);
+    guards.retryPortalWrites();
+    assert.equal(saveSoloRun(finishSoloRun(ending), blocked), false, "persistent failure stays unconfirmed");
+    assert.equal(guards.portalStoragePersistent, false);
+    assert.equal(JSON.parse(nativeValues.get(`${prefix}_solo_run_v3:guest`)).phase, "ending");
+    // Another tab can replace the run while this tab cannot write.
+    const key = `${prefix}_solo_run_v3:guest`;
+    nativeValues.set(key, JSON.stringify(newRun));
+    failedNative.setItem = native.setItem;
+    guards.retryPortalWrites();
+    assert.equal(guards.portalStoragePersistent, false);
+    assert.equal(JSON.parse(nativeValues.get(key)).runId, newRun.runId);
+  } finally { delete globalThis.window; }
   if (platform === "crazygames") {
     const { platform: _priorPlatform, ...previous } = account;
     legacy.set(`${prefix}_solo_run_v3:account-a`, JSON.stringify(previous));
