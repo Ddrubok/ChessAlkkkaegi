@@ -71,20 +71,6 @@
 }
 
 /* 위치 지정 */
-.player-banner[data-owner="opponent"] {
-  top: 54px;
-  left: 14px;
-}
-.player-banner[data-owner="self"] {
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  right: 14px;
-}
-
-/* 기물 엠블럼 (접근성 및 스크린리더용) */
-.player-banner-emblem {
-  display: none;
-}
-
 /* 친구 추가 버튼 (우측 상단/우측단 오버랩 방지) */
 .player-banner-add {
   position: absolute;
@@ -94,8 +80,8 @@
   z-index: 10;
   pointer-events: auto;
   flex-shrink: 0;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--banner-accent);
   border-radius: 6px;
@@ -151,78 +137,78 @@
   display: none !important;
 }
 
-/* 모바일 및 화면 크기별 브레이크포인트 */
-@media (max-width: 600px) {
-  .player-banner {
-    width: min(270px, calc(100vw - 20px));
-  }
-  .player-banner[data-owner="opponent"] {
-    top: 50px;
-    left: 10px;
-  }
-  .player-banner[data-owner="self"] {
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    right: 10px;
-  }
-  .player-banner-name {
-    font-size: 14px;
-  }
-  .player-banner-detail {
-    font-size: 11.5px;
-  }
-  .player-banner-add {
-    width: 32px;
-    height: 32px;
-    font-size: 18px;
-    right: 6px;
-  }
-  .player-banner[data-owner="opponent"]:has(.player-banner-add:not([hidden])) .player-banner-text {
-    right: 42px;
-  }
+/* The artwork always has the same aspect ratio as the loadout preview. */
+.player-banners:not([hidden]) {
+  inset: var(--game-board-top) var(--match-right) var(--game-hud-height) var(--match-left);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
-
-@media (max-width: 1050px) {
-  .player-banners:not([hidden]) ~ .turn-hud-container > .mastery-hud-objective {
-    position: absolute;
-    top: 145px;
-    width: max-content;
-  }
+.match-seat {
+  width: var(--seat-width);
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #354860;
+  background: linear-gradient(150deg,#243448,#132133);
+  border-radius: 14px;
+  box-sizing: border-box;
+  color: #dce8f7;
+  container-type: inline-size;
 }
-
-/* 저높이 가로 화면 대응 */
-@media (orientation: landscape) and (max-height: 500px) {
-  .player-banner {
-    width: 210px;
-    aspect-ratio: 3 / 1;
-  }
-  .player-banner-name {
-    font-size: 13px;
-  }
-  .player-banner-detail {
-    font-size: 11px;
-  }
-  .player-banner-add {
-    width: 30px;
-    height: 30px;
-    font-size: 16px;
-    right: 4px;
-  }
-  .player-banner[data-owner="opponent"]:has(.player-banner-add:not([hidden])) .player-banner-text {
-    right: 38px;
-  }
+.match-seat[data-active="true"] {
+  border-color: #f5be60;
+  box-shadow: 0 0 0 1px #ffd58a40, 0 7px 18px #050d2130;
 }
-
-@media (max-width: 380px) and (orientation: portrait) {
-  .player-banner[data-owner="opponent"] {
-    top: 92px;
-  }
+.match-seat .player-banner {
+  position: relative;
+  inset: auto;
+  width: 100%;
 }
-
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 740px) {
-  .player-banner {
-    width: 180px;
+.match-seat .pb-layer-background::after { opacity: .22; }
+.match-seat .player-banner .player-banner-text {
+  left: 21%; right: 12%; gap: 1.3cqw; align-items: center; text-align: center;
+}
+.match-seat .player-banner[data-badge-visible="true"] .player-banner-text { left: 32%; }
+.match-seat .player-banner:has(.player-banner-add:not([hidden])) .player-banner-text { right: 46px; left: 16%; }
+.match-seat .player-banner-add { right: 0; }
+.match-seat .player-banner-name {
+  font-size: clamp(12px, calc(8.8cqw * var(--ui-scale, 1)), min(11cqw, 24px));
+  max-width: 100%; line-height: 1.1;
+}
+.match-seat .player-banner-detail, .match-seat .pb-title-plate {
+  font-size: clamp(11px, calc(6.6cqw * var(--ui-scale, 1)), min(8.5cqw, 19px));
+  line-height: 1.15; max-width: 100%; font-weight: 700; opacity: 1;
+}
+.match-seat .pb-title-plate:not([hidden]), .cosmetic-shop .pb-title-plate:not([hidden]) { display: block !important; }
+.match-seat .player-banner-detail[hidden], .match-seat .pb-title-plate[hidden] { display: none; }
+.seat-score {
+  display: flex; align-items: center; gap: .31em;
+  padding: .58em .48em .33em; line-height: 1.15;
+  font-weight: 700; font-size: clamp(12px, calc(7.7cqw * var(--ui-scale, 1)), min(9cqw, 19px));
+}
+.seat-score::before {
+  content: ""; width: .93em; height: .93em; flex-shrink: 0; border-radius: 50%;
+  border: 1px solid #fff9; background: radial-gradient(circle at 30% 25%, #fff, #ffe5b9 45%, #9f6931);
+}
+.match-seat[data-side="black"] .seat-score::before {
+  background: radial-gradient(circle at 30% 25%, #627088, #1f2b40 50%, #070c15);
+}
+.seat-score b { font-size: 1.34em; }
+.seat-turn { margin-left: auto; text-align: right; font-size: .93em; color: #bbcee8; overflow-wrap: anywhere; }
+.match-seat[data-active="true"] .seat-turn { color: #ffd788; }
+.match-seat[data-active="true"] .seat-turn::before { content: "◆"; font-size: .72em; margin-right: .48em; }
+@media (max-aspect-ratio: 13/10), (max-width: 600px) {
+  .player-banners:not([hidden]) {
+    top: calc(var(--match-top) + var(--match-head) + 9px); bottom: auto;
+    align-items: flex-start; justify-content: center;
   }
-  .player-banner[data-owner="self"] {
-    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
-  }
+  .seat-score { padding: .49em .29em .24em; }
+}
+@media (max-width: 365px), (max-height: 420px) {
+  .seat-score { padding-inline: .2em; gap: .21em; }
+}
+html[data-high-contrast=true] .match-seat { background: #000; color: white; }
+html[data-high-contrast=true] .match-seat .player-banner-text {
+  --banner-ink: #fff; --banner-accent: #ffdd78; background: #000e; border-radius: 4px;
 }

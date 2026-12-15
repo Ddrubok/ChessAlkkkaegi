@@ -189,9 +189,9 @@ try {
  for(const lang of SUPPORTED_LANGUAGES){I18nManager.setLanguage(lang.code);const title=v.getCosmeticTitleLabel('title:challenger');assert.ok(title.length);if(lang.code!=='ko')assert.ok(!/[?-?]/.test(title));}
  const state={visible:true,mode:'online',stage:1,currentSide:'white',mySide:'white',profile:{id:'me',nickname:'Self',classicMmr:1500},opponent:{id:'peer',nickname:'Peer',mmr:1500},rankedMode:'classic',loggedIn:false,opponentCosmetics:loadout};
  const parent=document.createElement('div');const controller=createPlayerBanners(parent,{getState:()=>state,requestFriend:async()=>({success:true})});controller.update();
- const opponent=controller.element.children[1];assert.equal(opponent.dataset.theme,'forest');assert.equal(opponent.dataset.hasFrame,'true');
+ const opponent=controller.element.children[1].querySelector('.player-banner');assert.equal(opponent.dataset.theme,'forest');assert.equal(opponent.dataset.hasFrame,'true');
  state.opponentCosmetics={...loadout,titleFrame:'titleFrame:gold'};controller.update();assert.equal(opponent.querySelector('.pb-title-plate').dataset.frame,'gold');
- state.mode='stage';controller.update();assert.equal(opponent.dataset.theme,'classic');assert.equal(opponent.dataset.hasFrame,'false');
+ state.mode='stage';controller.update();assert.equal(opponent.dataset.theme,'banner_cosmic_knight');assert.equal(opponent.dataset.hasFrame,'false');
  controller.destroy();assert.equal(parent.children.length,0);
  console.log('PASS cosmetics renderer: independent frames, hidden dependent slots, 9 languages, opponent updates and teardown');
 } finally {await vite.close();}

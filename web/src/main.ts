@@ -1,4 +1,5 @@
 import { PLATFORM } from "./platform";
+import { installUiNavigation } from "./ui-navigation";
 import { readSoloState, writeSoloCheckpoint, soloCopy } from "./crazygames-solo";
 import { createSoloRun, readSoloRun, saveSoloRun, replaceInvalidSoloRun, recordSoloRunResult, chooseSoloRunCard,
   retrySoloRun, readySoloRun, acknowledgeSoloCardHint, acknowledgeSoloRetryPowerReminder, endSoloRun, finishSoloRun, soloRunPayout, type SoloHumanShot, type SoloRun } from "./solo-run";
@@ -173,6 +174,7 @@ import {
   createSceneRuntime,
   promotePieceMesh,
   rebuildSceneBoard,
+  fitCameraToBoard,
   resetScenePieces,
   synchronizePieceMeshes,
 } from "./scene";
@@ -247,6 +249,8 @@ import {
 } from "./mastery";
 import { appendMasteryResult, openMasteryBook, trackedMasteryText } from "./mastery-ui";
 
+import "./match-layout.css";
+
 const appElement = document.querySelector<HTMLElement>("#app");
 
 if (appElement === null) {
@@ -281,6 +285,7 @@ function assertBoardAgreement(
  * 최종 에셋을 읽고 씬과 물리를 구성한 뒤 고정 스텝 루프를 시작한다.
  */
 async function bootstrap(): Promise<void> {
+  installUiNavigation();
   const hadPlayerProfileBeforeBoot = localStorage.getItem("ca_logged_in_user") === "true";
   const localBalancePreview = import.meta.env.DEV &&
     ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) &&
@@ -663,6 +668,14 @@ async function bootstrap(): Promise<void> {
     null;
   let gameModeRuntime: GameModeRuntime | null = null;
   menuRuntime.isStageMatch = () => gameModeRuntime?.mode === "stage";
+  menuRuntime.isLocalMatch = () => gameModeRuntime?.mode === "stage" || gameModeRuntime?.mode === "hotseat";
+  menuRuntime.getLocalMatchSummary = () => {
+    const counts = countRemainingPieces(turnRuntime);
+    const title = gameModeRuntime?.mode === "stage"
+      ? I18nManager.t("lobby.stage_label", { stage: gameModeRuntime.stageNumber })
+      : I18nManager.t("lobby.mode_2p_short");
+    return `${title} · ${I18nManager.t("ingame.turn_white")} ${counts.white} / ${I18nManager.t("ingame.turn_black")} ${counts.black}`;
+  };
   menuRuntime.getPendingStagePoints = () => PLATFORM.features.solo && soloRun && soloRun.phase !== "ended" ? soloRunPayout(soloRun) : gameModeRuntime?.mode === "stage"
     ? computeStageRunPayout(stageRunPoints.lastClearedStage) - computeStageRunPayout((stageRunPoints.startedAtStage ?? 1) - 1)
     : 0;
@@ -965,7 +978,8 @@ async function bootstrap(): Promise<void> {
 
   const playerBanners = createPlayerBanners(app, {
     getState: () => ({
-      visible: !localBalancePreview && !isMenuBlocking(menuRuntime) && gameModeRuntime !== null && !gameModeRuntime.switching && turnRuntime.phase !== "match-over" && !usesSoloOpeningBoard(gameModeRuntime.mode, gameModeRuntime.stageNumber),
+      visible: !localBalancePreview && !isMenuBlocking(menuRuntime) && gameModeRuntime !== null && !gameModeRuntime.switching && turnRuntime.phase !== "match-over",
+      settling: turnRuntime.phase === "settling",
       mode: gameModeRuntime?.mode ?? "hotseat", stage: gameModeRuntime?.stageNumber ?? 1,
       currentSide: turnRuntime.currentSide, mySide: onlineRuntime?.mySide ?? null,
       remaining: countRemainingPieces(turnRuntime),
@@ -996,12 +1010,13 @@ async function bootstrap(): Promise<void> {
     hasTurnTimeLimit: () => !gameModeRuntime || !usesSoloOpeningBoard(gameModeRuntime.mode, gameModeRuntime.stageNumber),
     getTrackedObjective: () => {
       if (gameModeRuntime?.mode !== "stage") return trackedMasteryText(progressStorage);
-      const copy = soloCopy();
-      const stage = I18nManager.t("ingame.stage_progress", { stage: gameModeRuntime.stageNumber, total: STAGE_RUN_LENGTH });
       const tracked = PLATFORM.features.solo ? null : trackedMasteryText(progressStorage);
-      return `${stage} · ${copy.remaining}: ${countRemainingPieces(turnRuntime).black} · ${tracked ?? copy.goal}`;
+      return tracked ?? uiText("stageGoal");
     },
   });
+  const stageProgress = document.createElement("strong");
+  stageProgress.className = "match-progress";
+  turnHud.element.prepend(stageProgress);
   const weeklyHud = createWeeklyChallengeHud(app);
   const shotResult = document.createElement("span");
   shotResult.dataset.shotResult = "";
@@ -1253,6 +1268,7 @@ async function bootstrap(): Promise<void> {
         if (accepted.accepted) {
           clearStageTip();
           if (gameMode === "tutorial") tutorialManager.recordPracticeShot(request.normalizedPower);
+          if (gameMode === "stage") prompt.hidden = true;
           if (gameMode === "stage" && binding?.instance.side === "white") {
             if (shotResult.textContent) clearShotResult();
             soloPendingHumanShot = { id: binding.instance.id, piece: binding.instance.type, power: request.normalizedPower };
@@ -1291,6 +1307,27 @@ async function bootstrap(): Promise<void> {
         setTurnCameraMode(turnRuntime, mode),
     },
   );
+  // Keep the original pointer handlers and aim preview. The meter itself has no input events.
+  const dock = document.createElement("div");
+  dock.className = "match-dock";
+  const readout = document.createElement("div");
+  readout.className = "match-strength";
+  const label = document.createElement("span");
+  label.className = "match-strength-label";
+  const prompt = document.createElement("span");
+  prompt.className = "match-gesture";
+  const refreshDockCopy = () => {
+    label.textContent = uiText("power");
+    prompt.textContent = uiText("stagePull");
+    if (stageProgress.dataset.stage) stageProgress.textContent = I18nManager.t("lobby.stage_label", { stage: stageProgress.dataset.stage });
+    if (menuRuntime.returnButton.classList.contains("match-pause")) menuRuntime.returnButton.setAttribute("aria-label", uiText("pauseGame"));
+  };
+  refreshDockCopy();
+  I18nManager.subscribe(refreshDockCopy);
+  readout.append(label, aimRuntime.powerReadout);
+  dock.append(prompt, inputRuntime.modeToggle, readout, inputRuntime.actionBar);
+  if (inputRuntime.cancelControl) dock.append(inputRuntime.cancelControl);
+  app.append(dock);
   const clearFinishedMatchWork = (): void => {
     // Only discarded matches reach an ad boundary; do not freeze or shift the game clock.
     cancelInputInteraction(inputRuntime, true);
@@ -1495,6 +1532,15 @@ async function bootstrap(): Promise<void> {
     };
     document.body.dataset.soloOpening = String(usesSoloOpeningBoard(baseOptions.gameMode, baseOptions.stageNumber));
     document.body.dataset.stageHud = String(baseOptions.gameMode === "stage");
+    document.body.dataset.matchLayout = String(["stage", "hotseat", "online"].includes(baseOptions.gameMode) && !localBalancePreview);
+    const canPause = PLATFORM.id === "web" && ["stage", "hotseat"].includes(baseOptions.gameMode);
+    menuRuntime.returnButton.classList.toggle("match-pause", canPause);
+    if (canPause) menuRuntime.returnButton.setAttribute("aria-label", uiText("pauseGame"));
+    else menuRuntime.returnButton.removeAttribute("aria-label");
+    stageProgress.textContent = baseOptions.gameMode === "stage" ? I18nManager.t("lobby.stage_label", { stage: baseOptions.stageNumber }) : "";
+    stageProgress.dataset.total = "/ " + STAGE_RUN_LENGTH;
+    prompt.hidden = baseOptions.gameMode !== "stage" || baseOptions.stageNumber !== 1;
+    stageProgress.dataset.stage = baseOptions.gameMode === "stage" ? String(baseOptions.stageNumber) : "";
     if (PLATFORM.id === "crazygames") {
       document.body.dataset.cgGuestStage = String(baseOptions.gameMode === "stage" && isPortalGuest());
     }
@@ -1634,6 +1680,11 @@ async function bootstrap(): Promise<void> {
     questResultBaseline = captureQuestResultBaseline(questStorage);
     masteryNextBoardDebug = false;
     recentMasteryItems = [];
+    // The DOM just switched from the tutorial/menu. Apply its new viewport even when
+    // rebuildSceneBoard reused the same geometry, before restoring the player camera.
+    const boardRect = sceneRuntime.renderer.domElement.getBoundingClientRect();
+    sceneRuntime.camera.aspect = boardRect.width / Math.max(boardRect.height, 1);
+    fitCameraToBoard(sceneRuntime);
     resetInputAfterMatch(inputRuntime, physicsRuntime.pieces.keys());
     setSoloRetryPowerReminder(inputRuntime, stageOptions.gameMode === "stage" && soloRun?.phase === "stage-ready" &&
       soloRun.stage === stageOptions.stageNumber ? soloRun.pendingRetryShot ?? null : null);

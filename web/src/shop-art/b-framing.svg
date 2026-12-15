@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300"><rect x="6" y="6" width="888" height="288" rx="13" fill="none" stroke="#2c6578" stroke-width="11"/>
+    <rect x="6" y="6" width="888" height="288" rx="13" fill="none" stroke="#d8faff" stroke-width="5"/>
+    <rect x="13" y="13" width="874" height="274" rx="8" fill="none" stroke="#2c6578" stroke-width="2"/>
+    <g fill="#d8faff" stroke="#2c6578" stroke-linejoin="round" stroke-width="2.4"><g transform="translate(0,0) scale(1,1)"><path d="M8 65L53 10H112L99 23H58L8 84Z"/>
+            <path d="M28 56L56 28H74L28 77Z"/><path d="M22 22l8 8-8 8-8-8Z"/></g><g transform="translate(900,0) scale(-1,1)"><path d="M8 65L53 10H112L99 23H58L8 84Z"/>
+            <path d="M28 56L56 28H74L28 77Z"/><path d="M22 22l8 8-8 8-8-8Z"/></g><g transform="translate(0,300) scale(1,-1)"><path d="M8 65L53 10H112L99 23H58L8 84Z"/>
+            <path d="M28 56L56 28H74L28 77Z"/><path d="M22 22l8 8-8 8-8-8Z"/></g><g transform="translate(900,300) scale(-1,-1)"><path d="M8 65L53 10H112L99 23H58L8 84Z"/>
+            <path d="M28 56L56 28H74L28 77Z"/><path d="M22 22l8 8-8 8-8-8Z"/></g><path d="M432 8L450 1L468 8L450 18ZM432 292L450 299L468 292L450 282Z"/></g></svg>

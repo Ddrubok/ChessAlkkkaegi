@@ -78,14 +78,19 @@ try {
       await hud.waitFor();await page.waitForTimeout(450);
       await snap(page,key+'-stage');
       const objective=await hud.innerText();
-      assert.match(objective,/1/);
-      assert.match(objective,/[:：]\s*3\b/);
+      assert.ok(objective.length > 0);
+      assert.match(await page.locator('.match-progress').innerText(),/1/);
+      const scores = page.locator('.player-banners .seat-score b:visible');
+      assert.deepEqual(await scores.allTextContents(), ['3', '3']);
+      assert.equal(await page.locator('.player-banner .pb-layer-background:visible').count(),2);
+      assert.equal(await page.locator('.match-strength input, .match-strength [role=slider]').count(),0);
+      assert.equal(await page.locator('.match-strength').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
       const bounds=await hud.boundingBox();
       for(const control of await page.locator('.player-banner:visible,.input-mode-toggle:visible,.return-menu-button:visible').all()){
         const rect=await control.boundingBox();
         if(rect) assert.ok(!overlap(bounds,rect),'stage HUD overlaps '+await control.getAttribute('class'));
       }
-      assert.doesNotMatch(await page.locator('.turn-hud-badge').innerText(), /\d+s\b/);
+      assert.equal(await page.locator('.turn-hud-timer-wrap').isVisible(), false, 'untimed stage must hide the timer');
       await page.reload();
       await page.locator('#menu-recommendation-btn').waitFor();
       await page.locator('#menu-tutorial-btn').click();

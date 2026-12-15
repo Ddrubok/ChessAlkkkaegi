@@ -64,7 +64,7 @@ export function renderHeaderActions(nameOrOptions?: HeaderActionIcon | { showLog
     tutorial: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11a2 2 0 0 1 2 2v15a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v17a2 2 0 0 1 2-2h2.5a2.5 2.5 0 0 1 2.5 2.5Z"/>',
     trophy: '<path d="M8 5h8v4a4 4 0 0 1-8 0V5Z"/><path d="M8 7H5v1a3 3 0 0 0 3 3M16 7h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M9 17h6"/>',
     users: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19c.4-3.1 2.2-4.7 5.5-4.7s5.1 1.6 5.5 4.7M14 14.8c2.9-.4 5.1 1 5.6 4.2"/>',
-    gear: '<circle cx="12" cy="12" r="3.2"/><path d="m19 13 .1.1-1.2 2.1-.2-.1a2 2 0 0 0-2.1 0l-.2.1-1.2-2.1.1-.1a2.1 2.1 0 0 0 0-2.1l-.1-.1 1.2-2.1.2.1a2 2 0 0 0 2.1 0l.2-.1 1.2 2.1-.1.1A2.1 2.1 0 0 0 19 13ZM5 13l-.1.1 1.2 2.1.2-.1a2 2 0 0 1 2.1 0l.2.1 1.2-2.1-.1-.1a2.1 2.1 0 0 1 0-2.1l.1-.1-1.2-2.1-.2.1a2 2 0 0 1-2.1 0l-.2-.1-1.2 2.1.1.1A2.1 2.1 0 0 1 5 13Z"/>',
+    gear: '<circle cx="12" cy="12" r="3.1"/><path d="m10 2-.6 2.3-2 .9-2.1-1.1L2.8 7l1.3 2.1-.6 1.9-1.5.5v2.7l2 .7.9 1.7-.8 2 2.7 2.3 2-1.1 1.7.6.7 1.6h2.9l.6-2 1.7-.8 2.1.9 2.4-2.8-1.2-2 .6-1.7 1.7-.7V10l-2-.6-.9-1.9.9-2.1-2.7-2.2-2 1.1-1.6-.6L13 2Z"/>',
     globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.2 2.4 3.2 5.2 3.2 8.5S14.2 18.1 12 20.5c-2.2-2.4-3.2-5.2-3.2-8.5S9.8 5.9 12 3.5Z"/>',
     flag: '<path d="M5 20V4m0 1c4-2 6 2 10 0v8c-4 2-6-2-10 0"/>',
     bulb: '<path d="M9 18h6M10 21h4"/><path d="M8.5 14.5A5 5 0 1 1 15.5 14c-.9.7-1.5 1.6-1.5 2.8h-4c0-1.2-.6-2.1-1.5-2.8Z"/>',
@@ -164,7 +164,10 @@ export function renderProfileChip(user: UserProfile): string {
 }
 
 export function renderRecommendationCard(recommendation: ReturnType<typeof getRecommendation>, heroAsset: string): string {
-  return `<section class="lobby-hero" data-kind="${escapeHtml(recommendation.mode)}"><img class="lobby-hero-media" src="${escapeHtml(heroAsset)}" alt=""><div class="lobby-hero-scrim"></div><div class="lobby-hero-content"><div>${recommendation.eyebrow ? `<span class="lobby-hero-eyebrow">${escapeHtml(recommendation.eyebrow)}</span>` : ""}<h2 class="lobby-hero-title">${escapeHtml(recommendation.title)}</h2><p class="lobby-hero-sub">${escapeHtml(recommendation.body)}</p></div><button type="button" id="menu-recommendation-btn" class="lobby-cta">${escapeHtml(recommendation.cta)}</button></div></section>`;
+  const image = PLATFORM.id === "web"
+    ? `${import.meta.env.BASE_URL}assets/lobby/hero.webp`
+    : heroAsset;
+  return `<section class="lobby-hero" data-kind="${escapeHtml(recommendation.mode)}"><img class="lobby-hero-media" src="${escapeHtml(image)}" alt=""><div class="lobby-hero-scrim"></div><div class="lobby-hero-content"><div>${recommendation.eyebrow ? `<span class="lobby-hero-eyebrow">${escapeHtml(recommendation.eyebrow)}</span>` : ""}<h2 class="lobby-hero-title">${escapeHtml(recommendation.title)}</h2><p class="lobby-hero-sub">${escapeHtml(recommendation.body)}</p></div><button type="button" id="menu-recommendation-btn" class="lobby-cta"><span>${escapeHtml(recommendation.cta)}</span><span class="lobby-cta-arrow" aria-hidden="true">→</span></button></div></section>`;
 }
 
 export function renderModeCards(runtime: MainMenuRuntime, maxClearedStage: number): string {
@@ -189,7 +192,7 @@ export function renderModeCards(runtime: MainMenuRuntime, maxClearedStage: numbe
     if (card.mode === "online") return PLATFORM.features.online && !runtime.temporaryPractice;
     return !PLATFORM.features.solo || card.mode === "stage";
   });
-  return `<div class="lobby-modes" role="group" aria-label="${escapeHtml(I18nManager.t("lobby.title"))}">${visibleCards.map((card) => `<button type="button"${card.mode === "puzzle" ? ' id="menu-puzzle-btn"' : ""} data-game-mode="${card.mode}" class="lobby-mode" ${card.mode === "puzzle" && !runtime.onOpenPuzzles ? "disabled" : ""}><span class="lobby-mode-icon">${renderHeaderActions(card.icon)}</span><span class="lobby-mode-title">${escapeHtml(card.mode === "online" && PLATFORM.id === "crazygames" ? I18nManager.t("online.find_classic") : card.mode === "online" && !member ? uiPolishCopy().friendlyTitle : I18nManager.t(card.label))}</span><small class="lobby-mode-status" data-mode-status="${card.mode}">${escapeHtml(statusByMode[card.mode])}</small></button>`).join("")}</div>`;
+  return `<div class="lobby-modes" role="group" aria-label="${escapeHtml(I18nManager.t("lobby.title"))}">${visibleCards.map((card) => `<button type="button"${card.mode === "puzzle" ? ' id="menu-puzzle-btn"' : ""} data-game-mode="${card.mode}" class="lobby-mode" ${card.mode === "puzzle" && !runtime.onOpenPuzzles ? "disabled" : ""}><span class="lobby-mode-icon">${renderHeaderActions(card.icon)}</span><span class="lobby-mode-copy"><span class="lobby-mode-title">${escapeHtml(card.mode === "online" && PLATFORM.id === "crazygames" ? I18nManager.t("online.find_classic") : card.mode === "online" && !member ? uiPolishCopy().friendlyTitle : I18nManager.t(card.label))}</span><small class="lobby-mode-status" data-mode-status="${card.mode}">${escapeHtml(statusByMode[card.mode])}</small></span><span class="lobby-mode-arrow" aria-hidden="true">${renderHeaderActions("chevron")}</span></button>`).join("")}</div>`;
 }
 
 export function renderCommunityLink(): string {

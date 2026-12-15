@@ -4,7 +4,6 @@ import {
   ACESFilmicToneMapping,
   BoxGeometry,
   CanvasTexture,
-  Color,
   CylinderGeometry,
   DirectionalLight,
   HemisphereLight,
@@ -231,11 +230,18 @@ function computeMinimumCameraDistance(
 ): number {
   const pitch = MathUtils.degToRad(CAMERA_PITCH_DEG);
   const verticalHalfFov = MathUtils.degToRad(camera.fov / 2);
+  // Side cards live outside the central board. Keep the pull reserve for later boards
+  // with pieces near the edge. The opening pawns start two rows in.
+  const match = document.body.dataset.matchLayout === "true";
+  const opening = match && document.body.dataset.soloOpening === "true";
   const portraitStage = isCoarsePointerEnvironment() && canvasWidth < canvasHeight &&
     document.body.dataset.stageHud === "true";
-  const reserve = portraitStage ? canvasWidth * 0.08 : computeViewportPullReserve(canvasWidth, canvasHeight);
+  const reserve = opening ? Math.min(canvasWidth, canvasHeight) * 0.035
+    : portraitStage ? canvasWidth * 0.08 : computeViewportPullReserve(canvasWidth, canvasHeight);
+  const sideCards = match && window.innerWidth > 600 && window.innerWidth / window.innerHeight > 1.3;
+  const marginX = sideCards ? Math.max(reserve, Math.min(canvasWidth * 0.25, 300 + canvasWidth * 0.04)) : reserve;
   // Fit the board into the inner viewport, leaving the same pull room on every edge.
-  const horizontalTangent = Math.tan(verticalHalfFov) * camera.aspect * (1 - 2 * reserve / canvasWidth);
+  const horizontalTangent = Math.tan(verticalHalfFov) * camera.aspect * (1 - 2 * marginX / canvasWidth);
   const verticalTangent = Math.tan(verticalHalfFov) * (1 - 2 * reserve / canvasHeight);
   const right = new Vector3(
     -horizontalDirection.z,
@@ -796,7 +802,7 @@ export function createSceneRuntime(
   stageOptions: StageSpawnOptions = DEFAULT_STAGE_SPAWN_OPTIONS,
 ): SceneRuntime {
   const scene = new Scene();
-  scene.background = new Color(PLATFORM.features.solo ? 0x24221e : 0x171410);
+  // Let the surrounding UI continue behind the board.
 
   const camera = new PerspectiveCamera(
     42,
@@ -812,7 +818,7 @@ export function createSceneRuntime(
 
   let renderer: WebGLRenderer;
   try {
-    renderer = new WebGLRenderer({ antialias: true });
+    renderer = new WebGLRenderer({ antialias: true, alpha: true });
   } catch (error) {
     throw new StartupFailure("graphics", error);
   }

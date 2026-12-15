@@ -999,10 +999,19 @@ function setAimGuideColor(
   runtime: AimRuntime,
   color: Color,
 ): void {
-  runtime.groundRibbon.material.color.copy(color);
-  runtime.faintGroundRibbon.material.color.copy(color);
-  runtime.elevationRibbon.material.color.copy(color);
-  runtime.faintElevationRibbon.material.color.copy(color);
+  if (typeof document !== "undefined" && document.documentElement?.dataset?.highContrast === "true") {
+    // Against either square, a dark guide with bright chevrons retains the same geometry.
+    runtime.groundRibbon.material.color.setHex(0x051225);
+    runtime.faintGroundRibbon.material.color.setHex(0x051225);
+    runtime.elevationRibbon.material.color.setHex(0x071a32);
+    runtime.faintElevationRibbon.material.color.setHex(0x071a32);
+    color = new Color(0xffdf67);
+  } else {
+    runtime.groundRibbon.material.color.copy(color);
+    runtime.faintGroundRibbon.material.color.copy(color);
+    runtime.elevationRibbon.material.color.copy(color);
+    runtime.faintElevationRibbon.material.color.copy(color);
+  }
   runtime.groundChevrons.forEach((chevron, index) => {
     chevron.material.color.copy(color);
     runtime.faintGroundChevrons[index].material.color.copy(color);
@@ -1307,11 +1316,11 @@ export function computeAimColor(
 }
 
 export function updateRetryScale(element: HTMLElement, power: number, cap: number): void {
+  element.style.setProperty?.("--current-shot-position", `${100 * Math.min(power / cap, 1)}%`);
   if (!element.dataset.previousRatio) return;
   const previous = Number(element.dataset.previousRatio);
   element.style.setProperty("--last-shot-position", `${100 * Math.min(previous / cap, 1)}%`);
   element.style.setProperty("--last-shot-ink", previous > cap ? "transparent" : "#ffdc86");
-  element.style.setProperty("--current-shot-position", `${100 * Math.min(power / cap, 1)}%`);
 }
 
 /** 조준 세기 백분율과 시각 효과를 UI에 반영한다. */
@@ -1395,6 +1404,7 @@ export function beginAim(
   setBowstringVisible(runtime, false);
   runtime.powerReadout.hidden = !showsPowerReadout;
   runtime.powerReadout.textContent = "0%";
+  updateRetryScale(runtime.powerReadout, 0, getAimMaxPower(runtime.activeAim));
   runtime.powerReadout.dataset.maxPower = `${Math.round(getAimMaxPower(runtime.activeAim) * 100)}%`;
   runtime.powerReadout.dataset.baseReached = "false";
   runtime.powerReadout.style.textShadow = "";

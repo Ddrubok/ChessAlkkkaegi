@@ -274,7 +274,8 @@ export function updateStrikePreview(
   runtime.feedback.textContent = [
     `${powerText} · ${uiText("pitch")} ${solution.cameraPitchDegrees.toFixed(1)}°`,
     `${uiText("elevation")} ${solution.elevationDegrees.toFixed(1)}°`,
-    powerControlsCopy().hint,
+    typeof document !== "undefined" && document.body?.dataset?.matchLayout === "true" &&
+      window.innerHeight <= 540 && window.innerWidth > 600 ? "" : powerControlsCopy().hint,
   ].join("\n");
   const maxPower = getAimMaxPower({
     isRook: binding.instance.type === "Rook" || binding.instance.type === "Queen",

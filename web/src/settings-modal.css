@@ -1,0 +1,55 @@
+:root { --ui-scale: 1; }
+
+.settings-modal-overlay { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) !important; }
+.settings-modal-card {
+  max-width: min(480px, 100%) !important;
+  max-height: min(88dvh, 820px) !important;
+  padding: clamp(14px, 4vw, 24px) !important;
+  background: #1b2e47 !important;
+  border-color: #526987 !important;
+}
+.settings-modal-card [role="tablist"] { flex-wrap: wrap; }
+.settings-modal-card [role="tablist"] > button { flex: 1 1 28% !important; min-width: 0; }
+.settings-modal-card button:focus-visible,
+.settings-modal-card input:focus-visible { outline: 3px solid #62dcff; outline-offset: 2px; }
+.settings-modal-card button { min-height: 42px; }
+.settings-modal-card #settings-modal-title { font-size: calc(18px * var(--ui-scale)) !important; }
+.settings-modal-card [role="tablist"] > button { font-size: calc(13px * var(--ui-scale)) !important; }
+.settings-modal-card #settings-tab-content button:not(.display-scale-options button):not(.display-settings-row button):not(.display-settings-done),
+.settings-modal-card #settings-tab-content input { font-size: calc(13px * var(--ui-scale)) !important; }
+.settings-modal-card #settings-tab-content p,
+.settings-modal-card #settings-tab-content label,
+.settings-modal-card #settings-tab-content span { overflow-wrap: anywhere; }
+.settings-modal-card #settings-modal-close { min-width: 42px; }
+.display-settings { display: flex; flex-direction: column; gap: 12px; color: #f8fafc; }
+.display-settings-label { margin: 4px 0 0; color: #cbd5e1; font-size: calc(14px * var(--ui-scale)); }
+.display-scale-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.display-scale-options button,
+.display-settings-row button {
+  color: #f8fafc; background: #1b2e47; border: 1px solid #415875;
+  border-radius: 11px; padding: 8px 4px; font-weight: 800;
+  font-size: calc(13px * var(--ui-scale)); cursor: pointer;
+}
+.display-scale-options button[aria-pressed="true"],
+.display-settings-row button[aria-pressed="true"] { color: #ffe09b; border-color: #ffd17b; background: #313b46; }
+.display-settings-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-top: 1px solid #49617e; padding-top: 12px;
+  font-size: calc(14px * var(--ui-scale)); font-weight: 700;
+}
+.display-settings-row button { flex: 0 0 auto; min-width: 58px; }
+.display-settings-done {
+  margin-top: 4px; color: #1b2638; background: linear-gradient(#ffdc91, #f6c56d);
+  border: 1px solid #ffe4a4; border-radius: 11px; padding: 10px;
+  font-size: calc(14px * var(--ui-scale)); font-weight: 800; cursor: pointer;
+}
+html[data-high-contrast="true"] .settings-modal-card button:focus-visible,
+html[data-high-contrast="true"] .settings-modal-card input:focus-visible { outline-color: #fff; outline-width: 4px; }
+html[data-high-contrast="true"] [role="dialog"] :is(button, a, input, select):focus-visible,
+html[data-high-contrast="true"] dialog[open] :is(button, a, input, select):focus-visible {
+  outline: 4px solid #fff; outline-offset: 2px;
+}
+@media (max-width: 360px) {
+  .settings-modal-card [role="tablist"] > button { flex-basis: 42% !important; }
+  .display-scale-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -192,7 +192,7 @@ export function createTurnHud(
     if (objectiveHost && objectiveHost.hidden !== (objective === null)) objectiveHost.hidden = objective === null;
     if (objectiveText.textContent !== (objective ?? "")) objectiveText.textContent = objective ?? "";
 
-    const mainDisplay = isPuzzle ? "none" : "inline-flex";
+    const mainDisplay = isPuzzle || (gameMode === "stage" && (!timed || turnRuntime.phase === "settling")) ? "none" : "inline-flex";
     if (mainBadge.style.display !== mainDisplay) mainBadge.style.display = mainDisplay;
     const mySide = options.getMySide();
     const currentSide = turnRuntime.currentSide;

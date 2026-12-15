@@ -53,6 +53,8 @@ import { soloCopy } from "./crazygames-solo";
 import { feedbackCopy } from "./feedback-copy";
 import type { SoloRun } from "./solo-run";
 import { soloRunText } from "./solo-run-copy";
+import { openCosmeticShop } from "./shop";
+import { uiText } from "./ui-text";
 
 function openLogoutConfirm(runtime: MainMenuRuntime): void {
   if (runtime.overlay.querySelector(".lobby-logout-confirm")) return;
@@ -154,6 +156,7 @@ export interface MainMenuRuntime {
   overlay: HTMLElement;
   returnButton: HTMLButtonElement;
   confirmOverlay: HTMLElement;
+  pauseOverlay?: HTMLElement;
   metaRuntime: MetaRuntime;
   piecePreviewServices: PiecePreviewServices | null;
   closePveLobby?: () => void;
@@ -178,6 +181,9 @@ export interface MainMenuRuntime {
   verifiedPortalProfile?: UserProfile | null;
   temporaryPractice?: boolean;
   isStageMatch?: () => boolean;
+  /** Main runtime supplies the active mode so the pause sheet stays local to offline play. */
+  isLocalMatch?: () => boolean;
+  getLocalMatchSummary?: () => string;
   getPendingStagePoints?: () => number;
   onStartFriendlyMatch?: (friend: any, roomId: string, isHost: boolean) => Promise<void> | void;
 }
@@ -383,6 +389,7 @@ export function showMainMenu(runtime: MainMenuRuntime): void {
   runtime.ready = true;
   runtime.visible = true;
   runtime.confirming = false;
+  if (runtime.pauseOverlay) runtime.pauseOverlay.hidden = true;
   runtime.overlay.hidden = false;
   runtime.confirmOverlay.hidden = true;
   runtime.returnButton.hidden = true;
@@ -727,8 +734,12 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
   const accountBody = PLATFORM.id === "itch" ? itchAccountBody : isPortal ? "" : `<div class="lobby-profile is-expanded" data-expanded="true">${renderProfilePanel(user, runtime.metaRuntime.state.points, true)}</div><button type="button" data-open-mastery>${escapeHtml(masteryCopy().book)}</button>${PLATFORM.features.online ? `<button type="button" id="menu-ranking-btn">${escapeHtml(I18nManager.t("common.ranking_btn"))}</button><button type="button" id="menu-friends-btn">${escapeHtml(I18nManager.t("common.friends_btn"))}</button>` : ""}${PLATFORM.features.accounts ? `<button type="button" id="btn-logout">${escapeHtml(I18nManager.t("common.logout"))}</button>` : ""}`;
   const tutorialBody = `${runtime.onOpenFirstFlick ? `<button type="button" class="lobby-tutorial-choice" data-first-flick>${escapeHtml(soloCopy().quick)}</button>` : ""}<button type="button" class="lobby-tutorial-choice" data-game-mode="tutorial" data-tutorial-type="basic">${escapeHtml(I18nManager.t("lobby.tutorial_basic"))}</button><button type="button" class="lobby-tutorial-choice" data-game-mode="tutorial" data-tutorial-type="advanced">${escapeHtml(I18nManager.t("lobby.tutorial_advanced"))}</button>${runtime.onOpenPowerPractice ? `<button type="button" class="lobby-tutorial-choice" data-power-practice>${escapeHtml(feedbackCopy().practice)}</button>` : ""}`;
   const tutorialTrigger = `<button type="button" id="menu-tutorial-btn"${isPortal ? ' class="lobby-fit-tutorial"' : ""} aria-haspopup="dialog" aria-controls="lobby-tutorial-dialog">${isPortal ? renderHeaderActions("tutorial", 22) : ""}${tutorialLabel}${isPortal ? renderHeaderActions("chevron", 22) : ""}</button>`;
-  const nav = isPortal ? "" : `<nav class="lobby-fit-nav" aria-label="${escapeHtml(I18nManager.t("lobby.other_modes"))}"><button type="button" data-open-quests${questStorage.view().ready ? "" : " disabled"}>${escapeHtml(layoutCopy.quests)}</button><button type="button" data-open-weekly-challenge>${escapeHtml(weeklyChallengeCopy().title)}</button>${tutorialTrigger}<button type="button" id="menu-more-btn" aria-haspopup="dialog" aria-controls="lobby-more-dialog">${moreLabel}</button></nav>`;
-  panel.innerHTML = `<header class="lobby-header"><h1 id="main-menu-title">${escapeHtml(I18nManager.t("lobby.title"))}</h1><div class="lobby-fit-header-actions">${isPortal ? `<button type="button" id="menu-privacy-btn" aria-haspopup="dialog" aria-controls="lobby-privacy-dialog">${privacyLabel}</button>${PLATFORM.id === "itch" ? `<button type="button" id="menu-account-btn" aria-haspopup="dialog" aria-controls="lobby-account-dialog" aria-label="${accountTitle}">${renderHeaderActions("profile", 20)}${escapeHtml(layoutCopy.account)}</button>` : ""}` : `<button type="button" id="menu-account-btn" aria-haspopup="dialog" aria-controls="lobby-account-dialog" aria-label="${accountTitle}">${renderHeaderActions("profile", 20)}${escapeHtml(layoutCopy.account)}</button>`}<button type="button" id="menu-sound-btn">${settings}</button></div></header><div data-progress-controls ${progressStorage.saveFailed || progressStorage.masteryPending || progressStorage.bannersPending ? "" : "hidden"}><p data-progress-status role="status">${escapeHtml(progressStorage.status)}</p><button type="button" id="progress-save">${escapeHtml(I18nManager.t("lobby.progress_retry_save"))}</button></div><div class="lobby-fit-body">${renderRecommendationCard(recommendation, heroAsset)}<div class="lobby-fit-mode-area">${renderModeCards(runtime, maxClearedStage)}${isPortal ? tutorialTrigger : ""}</div></div>${nav}<p class="main-menu-status" data-menu-status aria-live="polite"></p>${isPortal ? sheet("privacy", privacyLabel, renderFooterLinks()) + (PLATFORM.id === "itch" ? sheet("account", accountTitle, accountBody) : "") : sheet("account", accountTitle, accountBody)}${sheet("tutorial", tutorialTitle, tutorialBody)}${isPortal ? "" : sheet("more", moreLabel, renderFooterLinks())}`;
+  const nav = isPortal ? "" : `<nav class="lobby-fit-nav" aria-label="${escapeHtml(I18nManager.t("lobby.other_modes"))}"><button type="button" data-open-quests${questStorage.view().ready ? "" : " disabled"}><span aria-hidden="true">☷</span>${escapeHtml(layoutCopy.quests)}</button><button type="button" data-open-weekly-challenge>${renderHeaderActions("trophy", 18)}${escapeHtml(weeklyChallengeCopy().title)}</button>${tutorialTrigger}<button type="button" id="menu-more-btn" aria-haspopup="dialog" aria-controls="lobby-more-dialog">${moreLabel}</button></nav>`;
+  const accountButton = `<button type="button" id="menu-account-btn" aria-haspopup="dialog" aria-controls="lobby-account-dialog" aria-label="${accountTitle}"><img src="${escapeHtml(safeRuntimeAssetUrl("lobbyAvatar"))}" alt=""><span class="lobby-header-identity"><strong>${escapeHtml(user.nickname)}</strong><small>${escapeHtml(layoutCopy.account)}</small></span></button>`;
+  const headerActions = isPortal
+    ? `<button type="button" id="menu-privacy-btn" aria-haspopup="dialog" aria-controls="lobby-privacy-dialog">${privacyLabel}</button>${PLATFORM.id === "itch" ? accountButton : ""}`
+    : `${accountButton}${PLATFORM.id === "web" ? `<button type="button" id="menu-shop-btn">${escapeHtml(layoutCopy.shop)}</button>` : ""}`;
+  panel.innerHTML = `<header class="lobby-header"><h1 id="main-menu-title"><span class="lobby-brand-icon" aria-hidden="true">♞</span>${escapeHtml(I18nManager.t("lobby.title"))}</h1><div class="lobby-fit-header-actions">${headerActions}<button type="button" id="menu-sound-btn" aria-label="${settings}" title="${settings}">${renderHeaderActions("gear", 20)}</button></div></header><div data-progress-controls ${progressStorage.saveFailed || progressStorage.masteryPending || progressStorage.bannersPending ? "" : "hidden"}><p data-progress-status role="status">${escapeHtml(progressStorage.status)}</p><button type="button" id="progress-save">${escapeHtml(I18nManager.t("lobby.progress_retry_save"))}</button></div><div class="lobby-fit-body">${renderRecommendationCard(recommendation, heroAsset)}<div class="lobby-fit-mode-area">${renderModeCards(runtime, maxClearedStage)}${isPortal ? tutorialTrigger : ""}</div></div>${nav}<p class="main-menu-status" data-menu-status aria-live="polite"></p>${isPortal ? sheet("privacy", privacyLabel, renderFooterLinks()) + (PLATFORM.id === "itch" ? sheet("account", accountTitle, accountBody) : "") : sheet("account", accountTitle, accountBody)}${sheet("tutorial", tutorialTitle, tutorialBody)}${isPortal ? "" : sheet("more", moreLabel, renderFooterLinks())}`;
   const openSheet = (name: string): void => {
     const dialog = panel.querySelector<HTMLDialogElement>(`.lobby-fit-dialog[data-lobby-sheet="${name}"]`);
     if (dialog && !dialog.open) {
@@ -769,6 +780,9 @@ export function renderMainMenu(runtime: MainMenuRuntime): void {
     });
   }
   panel.querySelector("#menu-account-btn")?.addEventListener("click", () => openSheet("account"));
+  panel.querySelector("#menu-shop-btn")?.addEventListener("click", () => {
+    if (PLATFORM.id === "web" && !runtime.busy) openCosmeticShop(runtime.overlay, user.nickname);
+  });
   const itchStatus = panel.querySelector<HTMLElement>('[data-itch-oauth-status]');
   const itchCancel = panel.querySelector<HTMLButtonElement>('#itch-auth-cancel');
   const itchButton = panel.querySelector<HTMLButtonElement>('#itch-auth-sign-in, #itch-auth-link');
@@ -965,6 +979,27 @@ export function createMainMenu(
   returnButton.textContent = I18nManager.t("ingame.menu_btn");
   returnButton.hidden = true;
 
+  const pauseOverlay = document.createElement("section");
+  pauseOverlay.className = "local-pause-overlay";
+  pauseOverlay.hidden = true;
+  pauseOverlay.setAttribute("role", "dialog");
+  pauseOverlay.setAttribute("aria-modal", "true");
+  pauseOverlay.setAttribute("aria-labelledby", "local-pause-title");
+  pauseOverlay.innerHTML = `<div class="local-pause-panel"><header><h2 id="local-pause-title"></h2><button type="button" data-pause-close aria-label="${escapeHtml(I18nManager.t("common.close"))}">×</button></header><p data-pause-context></p><button type="button" data-pause-resume class="local-pause-primary"></button><button type="button" data-pause-settings></button><a href="./guide.html" target="_blank" rel="noopener noreferrer" data-pause-guide></a><button type="button" data-pause-return></button></div>`;
+  const pauseResume = pauseOverlay.querySelector<HTMLButtonElement>("[data-pause-resume]")!;
+  const pauseClose = pauseOverlay.querySelector<HTMLButtonElement>("[data-pause-close]")!;
+  let pauseResumeVersion: number | null = null;
+  let pauseOpenedAt: number | null = null;
+  let confirmFromPause = false;
+  const updatePauseCopy = () => {
+    pauseOverlay.querySelector<HTMLElement>("#local-pause-title")!.textContent = uiText("pauseGame");
+    pauseOverlay.querySelector<HTMLElement>("[data-pause-context]")!.textContent = runtime.getLocalMatchSummary?.() ?? I18nManager.t(runtime.isStageMatch?.() ? "lobby.mode_stage_short" : "lobby.mode_2p_short");
+    pauseResume.textContent = I18nManager.t("ingame.continue_btn");
+    pauseOverlay.querySelector<HTMLElement>("[data-pause-settings]")!.textContent = I18nManager.t("common.settings");
+    pauseOverlay.querySelector<HTMLElement>("[data-pause-guide]")!.textContent = I18nManager.t("lobby.footer_tutorial");
+    pauseOverlay.querySelector<HTMLElement>("[data-pause-return]")!.textContent = I18nManager.t("ingame.menu_btn");
+  };
+
   const confirmOverlay = document.createElement("section");
   confirmOverlay.className =
     "match-result-overlay menu-confirm-overlay";
@@ -1038,6 +1073,7 @@ export function createMainMenu(
     overlay,
     returnButton,
     confirmOverlay,
+    pauseOverlay,
     metaRuntime,
     piecePreviewServices: null,
     ready: false,
@@ -1067,6 +1103,7 @@ export function createMainMenu(
     : runtime.isStageMatch?.() ? "ingame.stage_end_btn" : "ingame.menu_btn";
   renderMainMenu(runtime);
   I18nManager.subscribe(() => {
+    if (!pauseOverlay.hidden) updatePauseCopy();
     returnButton.textContent = I18nManager.t("ingame.menu_btn");
     const confirmH1 = confirmOverlay.querySelector("#menu-confirm-title");
     if (confirmH1) confirmH1.textContent = retryStage() ? soloRunText("matchMenu") : I18nManager.t(runtime.canForfeitRound?.() ? "ingame.friendly_confirm_title" : "ingame.abandon_title");
@@ -1109,10 +1146,38 @@ export function createMainMenu(
     }
   });
 
-  returnButton.addEventListener("click", () => {
-    if (runtime.busy || runtime.visible || runtime.confirming) {
+  const resumeLocalPause = () => {
+    if (pauseOverlay.hidden) return;
+    if (pauseOpenedAt !== null) runtime.onResumeSoloConfirm?.(performance.now() - pauseOpenedAt);
+    pauseOpenedAt = null;
+    pauseOverlay.hidden = true;
+    runtime.confirming = false;
+    if (pauseResumeVersion !== null) gameplay.enter("pause-resume", pauseResumeVersion);
+    pauseResumeVersion = null;
+    confirmResumeVersion = null;
+    returnButton.focus();
+  };
+  pauseResume.addEventListener("click", resumeLocalPause);
+  pauseClose.addEventListener("click", resumeLocalPause);
+  pauseOverlay.querySelector("[data-pause-settings]")?.addEventListener("click", () => openSettingsModal(pauseOverlay, () => runtime.userProfile));
+  pauseOverlay.addEventListener("keydown", event => {
+    if ((event.target as HTMLElement).closest(".settings-modal-overlay")) return;
+    if (event.key === "Escape") { event.preventDefault(); resumeLocalPause(); }
+    if (event.key === "Tab") {
+      const actions = [...pauseOverlay.querySelectorAll<HTMLElement>('button, a[href]')].filter(element => element.getClientRects().length > 0);
+      const index = actions.indexOf(document.activeElement as HTMLElement);
+      if (actions.length && (index < 0 || (event.shiftKey ? index === 0 : index === actions.length - 1))) {
+        event.preventDefault(); actions[index < 0 ? 0 : event.shiftKey ? actions.length - 1 : 0].focus();
+      }
+    }
+    event.stopPropagation();
+  });
+  const openAbandonConfirm = (fromPause = false) => {
+    if (runtime.busy || runtime.visible || (runtime.confirming && !fromPause)) {
       return;
     }
+    confirmFromPause = fromPause;
+    if (fromPause) pauseOverlay.hidden = true;
     const heading =
       confirmOverlay.querySelector<HTMLHeadingElement>(
         "#menu-confirm-title",
@@ -1142,13 +1207,35 @@ export function createMainMenu(
     soloEndNote.hidden = !retryStage();
     soloEndNote.textContent = soloRunText("endDescription", { points: runtime.getPendingStagePoints?.() ?? 0 });
     runtime.confirming = true;
-    confirmOpenedAt = performance.now();
-    confirmResumeVersion = gameplay.leave("confirm-open");
+    if (!fromPause) confirmOpenedAt = performance.now();
+    confirmResumeVersion = fromPause ? null : gameplay.leave("confirm-open");
     runtime.confirmOverlay.hidden = false;
     cancelButton.focus();
+  };
+  returnButton.addEventListener("click", () => {
+    if (PLATFORM.id === "web" && (runtime.isLocalMatch?.() ?? runtime.isStageMatch?.() === true)) {
+      if (runtime.busy || runtime.visible || runtime.confirming) return;
+      updatePauseCopy();
+      runtime.confirming = true;
+      pauseOpenedAt = performance.now();
+      pauseResumeVersion = gameplay.leave("local-pause-open");
+      pauseOverlay.hidden = false;
+      pauseResume.focus();
+      return;
+    }
+    openAbandonConfirm();
   });
+  pauseOverlay.querySelector("[data-pause-return]")?.addEventListener("click", () => openAbandonConfirm(true));
   cancelButton.addEventListener("click", () => {
     if (!runtime.confirming || cancelButton.disabled) return;
+    if (confirmFromPause) {
+      confirmFromPause = false;
+      runtime.confirmOverlay.hidden = true;
+      pauseOverlay.hidden = false;
+      confirmResumeVersion = null;
+      pauseResume.focus();
+      return;
+    }
     if (confirmOpenedAt !== null) runtime.onResumeSoloConfirm?.(performance.now() - confirmOpenedAt);
     confirmOpenedAt = null;
     runtime.confirming = false;
@@ -1190,6 +1277,9 @@ export function createMainMenu(
     cancelButton.disabled = true;
     void runtime.onConfirmAbandon().then(
       () => {
+        pauseOpenedAt = null;
+        pauseResumeVersion = null;
+        confirmFromPause = false;
         runtime.confirming = false;
         confirmOpenedAt = null;
         runtime.confirmOverlay.hidden = true;
@@ -1230,7 +1320,7 @@ export function createMainMenu(
     event.stopPropagation();
   });
 
-  container.append(returnButton, overlay, confirmOverlay);
+  container.append(returnButton, overlay, pauseOverlay, confirmOverlay);
   renderMainMenu(runtime);
   return runtime;
 }

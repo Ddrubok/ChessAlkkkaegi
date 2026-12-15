@@ -20,6 +20,8 @@ import {
 import type { UserProfile } from './supabase-auth';
 import type { PieceSide } from './layout';
 import type { GameMode } from './game-mode';
+import { uiText } from './ui-text';
+import { equippedInMatch, loadMatchShop, paintShop } from './shop-state';
 import './player-banner.css';
 
 export type { CosmeticLoadout, CosmeticCardView };
@@ -49,6 +51,7 @@ export interface PlayerBannerState {
   opponentBannerTheme?: BannerAppearance;
   opponentCosmetics?: CosmeticLoadout;
   remaining?: Record<PieceSide, number>;
+  settling?: boolean;
 }
 
 export function getPlayerBannerModels(state: PlayerBannerState) {
@@ -89,9 +92,16 @@ export function createPlayerBanners(parent: HTMLElement, options: {
     card.className = 'player-banner';
     card.dataset.owner = mine ? 'self' : 'opponent';
 
-    const emblem = document.createElement('span');
-    emblem.className = 'player-banner-emblem';
-    emblem.setAttribute('aria-hidden', 'true');
+    const seat = document.createElement('div');
+    seat.className = 'match-seat';
+    seat.dataset.owner = card.dataset.owner;
+    const score = document.createElement('div');
+    score.className = 'seat-score';
+    const side = document.createElement('span');
+    const count = document.createElement('b');
+    const turn = document.createElement('span');
+    turn.className = 'seat-turn';
+    score.append(side, count, turn);
 
     const text = document.createElement('div');
     text.className = 'player-banner-text';
@@ -103,17 +113,11 @@ export function createPlayerBanners(parent: HTMLElement, options: {
     detail.className = 'player-banner-detail';
 
     text.append(name, detail);
-    card.append(emblem, text);
-    element.append(card);
-
-    // 6슬롯 코스메틱 DOM 엘리먼트 바인딩
+    card.append(text);
+    seat.append(card, score);
+    element.append(seat);
     const cosmeticView = createCosmeticCardElements(card);
-
-    const compact = document.createElement('span');
-    compact.className = 'player-banner-compact';
-    card.append(compact);
-
-    return { card, emblem, name, detail, cosmeticView, compact };
+    return { seat, card, name, detail, cosmeticView, side, count, turn };
   };
 
   const self = makeCard(true);
@@ -136,6 +140,8 @@ export function createPlayerBanners(parent: HTMLElement, options: {
   const messages = new Map<string, { key: string; name: string }>();
   let last = '';
   let destroyed = false;
+  let lookup = '';
+  let rivalEquipment: string[] = [];
   const lossUntil = { white: 0, black: 0 };
 
   const update = () => {
@@ -147,7 +153,26 @@ export function createPlayerBanners(parent: HTMLElement, options: {
     for (const [view, model] of [[self, models.self], [opponent, models.opponent]] as const) {
       view.card.classList.toggle('piece-loss', !element.hidden && performance.now() < lossUntil[model.side as PieceSide]);
     }
-    if (element.hidden) return;
+    if (element.hidden) {
+      lookup = '';
+      return;
+    }
+
+    const rival = state.mode === 'online' ? state.opponent?.id : undefined;
+    const account = state.loggedIn ? state.profile?.id : undefined;
+    const matchKey = account ? account + '/' + (rival ?? '') : '';
+    if (matchKey !== lookup) {
+      lookup = matchKey;
+      rivalEquipment = [];
+      // Do not delay play if an older server has no shop or the connection drops.
+      if (account) {
+        void loadMatchShop().then(update).catch(() => {});
+        if (rival) void loadMatchShop(rival).then(items => {
+          if (lookup === matchKey) { rivalEquipment = items; update(); }
+        }).catch(() => {});
+      }
+    }
+    const myEquipment = account ? equippedInMatch() : [];
 
     const key = `${state.profile?.id}:${state.opponent?.id}`;
 
@@ -156,7 +181,7 @@ export function createPlayerBanners(parent: HTMLElement, options: {
 
     let opponentCosmetics: CosmeticLoadout;
     if (state.mode === 'stage') {
-      opponentCosmetics = { ...BOT_COSMETICS };
+      opponentCosmetics = { ...BOT_COSMETICS, banner: 'banner_cosmic_knight' };
     } else if (state.mode === 'hotseat') {
       opponentCosmetics = { ...GUEST_COSMETICS };
     } else if (state.opponentCosmetics) {
@@ -180,6 +205,7 @@ export function createPlayerBanners(parent: HTMLElement, options: {
       getBannerTheme(),
       selfCosmetics,
       opponentCosmetics,
+      myEquipment, rivalEquipment,
       pending.has(key),
       completed.has(key),
       messages.get(key),
@@ -189,30 +215,31 @@ export function createPlayerBanners(parent: HTMLElement, options: {
     last = signature;
 
     for (const [view, model] of [[self, models.self], [opponent, models.opponent]] as const) {
-      const side = I18nManager.t(model.side === 'white' ? 'ingame.turn_white' : 'ingame.turn_black');
-      const count = state.remaining?.[model.side as PieceSide];
-      const label = [count === undefined ? '' : `${model.side === 'white' ? '♙' : '♟'} ${count}`, model.name, side, ...(model.bot ? [model.detail] : [])].filter(Boolean).join(' · ');
-      view.compact.textContent = label;
-      view.compact.title = label;
+      const mine = view === self;
+      const side = model.side as PieceSide;
+      const active = side === state.currentSide;
+      const color = I18nManager.t(side === 'white' ? 'ingame.turn_white' : 'ingame.turn_black');
+      const local = state.mode === 'hotseat';
+      const role = local ? (mine ? 'P1' : 'P2') : uiText(mine ? 'seatSelf' : 'seatOther');
+      const turn = !active ? uiText('seatWaiting') : state.settling ? uiText('settling')
+        : local ? uiText('seatActive') : I18nManager.t(mine ? 'ingame.my_turn' : 'ingame.opponent_turn');
+      const loadout = mine ? selfCosmetics : opponentCosmetics;
+      const equipment = mine ? myEquipment : rivalEquipment;
+      const count = state.remaining?.[side];
+      view.name.textContent = view.name.title = model.name;
+      view.seat.dataset.side = side;
+      view.card.dataset.active = view.seat.dataset.active = String(active);
+      view.side.textContent = role;
+      view.count.textContent = count === undefined ? '' : String(count);
+      view.turn.textContent = turn;
+      updateCosmeticCard(view.cosmeticView, loadout.banner === 'plain' ? { ...loadout, banner: 'classic' } : loadout);
+      paintShop(view.card, equipment);
+      // A title replaces the secondary line. Do not print "Guest" twice.
+      view.detail.hidden = !view.cosmeticView.titlePlate.hidden;
+      view.detail.textContent = model.detail === model.name ? color : model.detail;
+      view.card.setAttribute('aria-label', [model.name, model.detail, color, count, turn,
+        view.cosmeticView.titlePlate.textContent].filter(Boolean).join(' · '));
     }
-
-    // 내 배너 렌더링
-    self.name.textContent = models.self.name;
-    self.name.title = models.self.name;
-    self.detail.textContent = [models.self.detail, state.remaining ? `${models.self.side === 'white' ? '♙' : '♟'} ${state.remaining[models.self.side as PieceSide]}` : ''].filter(Boolean).join(' · ');
-    self.emblem.textContent = models.self.bot ? '♚' : models.self.side === 'white' ? '♙' : '♟';
-    self.card.dataset.active = String(models.self.side === state.currentSide);
-    updateCosmeticCard(self.cosmeticView, selfCosmetics);
-    self.card.setAttribute('aria-label', `${models.self.name} · ${self.detail.textContent}`);
-
-    // 상대 배너 렌더링
-    opponent.name.textContent = models.opponent.name;
-    opponent.name.title = models.opponent.name;
-    opponent.detail.textContent = [models.opponent.detail, state.remaining ? `${models.opponent.side === 'white' ? '♙' : '♟'} ${state.remaining[models.opponent.side as PieceSide]}` : ''].filter(Boolean).join(' · ');
-    opponent.emblem.textContent = models.opponent.bot ? '♚' : models.opponent.side === 'white' ? '♙' : '♟';
-    opponent.card.dataset.active = String(models.opponent.side === state.currentSide);
-    updateCosmeticCard(opponent.cosmeticView, opponentCosmetics);
-    opponent.card.setAttribute('aria-label', `${models.opponent.name} · ${opponent.detail.textContent}`);
 
     // 친구 추가 버튼 및 상태
     add.hidden = !models.canAddFriend;

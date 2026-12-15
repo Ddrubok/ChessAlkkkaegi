@@ -1,6 +1,13 @@
 ﻿import { I18nManager, type LanguageCode } from "./i18n";
 const languages: LanguageCode[] = ["ko", "en", "ja", "zh-CN", "de", "fr", "es", "ru", "pt-BR"];
 export const UI_COPY = {
+ pauseGame: ["일시정지","Pause","一時停止","暂停","Pause","Pause","Pausa","Пауза","Pausa"],
+ seatSelf: ["나","You","自分","我","Du","Moi","Tú","Вы","Você"],
+ seatOther: ["상대","Rival","相手","对手","Gegner","Adversaire","Rival","Соперник","Rival"],
+ seatWaiting: ["대기 중","Waiting","待機中","等待","Wartet","En attente","Espera","Ждёт","Espera"],
+ seatActive: ["진행 중","Playing","手番","行动中","Am Zug","Joue","Juega","Ход","Jogando"],
+ stageGoal: ["상대 말을 모두 밀어내세요","Knock all opposing pieces off the board","相手の駒をすべて押し出そう","将对方的棋子全部击出棋盘","Stoße alle gegnerischen Figuren vom Brett","Éjectez toutes les pièces adverses","Expulsa todas las piezas rivales","Выбейте все фигуры соперника","Derrube todas as peças rivais"],
+ stagePull: ["흰 폰을 뒤로 당겼다가 놓으세요.","Pull a white pawn back and release.","白いポーンを引いて放そう。","向后拉动白兵并松开。","Ziehe einen weißen Bauern zurück und lass los.","Tirez un pion blanc et relâchez.","Tira de un peón blanco y suéltalo.","Оттяните белую пешку и отпустите.","Puxe um peão branco e solte."],
  settling: ["기물이 멈추는 중", "Pieces in motion", "駒が移動中", "棋子移动中", "Figuren in Bewegung", "Pièces en mouvement", "Piezas en movimiento", "Фигуры движутся", "Peças em movimento"],
  spin: ["스핀 굴절","Spin ricochet","スピン反射","旋转反弹","Drall-Abprall","Ricochet avec effet","Rebote con giro","Рикошет с вращением","Ricochete com efeito"],
  overdrive: ["오버드라이브","Overdrive","オーバードライブ","超强发射","Überantrieb","Surpuissance","Potencia extra","Усиленный удар","Potência extra"],

@@ -18,7 +18,54 @@ import { mountCosmeticsSettingsPanel } from "./cosmetics-settings";
 import type { CosmeticLoadout } from "./cosmetics";
 import { getCosmeticsCopy } from "./cosmetics-copy";
 import "./cosmetics-settings.css";
+import "./settings-modal.css";
 import { computeViewportPowerDistance, getMousePowerDistance, powerControlsCopy, resetMousePowerDistance, setMousePowerDistance, type MousePowerDistance } from "./power-controls";
+
+const DISPLAY_STORAGE_KEY = "chessAlkkagi.displaySettings.v1";
+const TEXT_SCALES = [1, 1.25, 1.5, 2] as const;
+type TextScale = typeof TEXT_SCALES[number];
+type DisplaySettings = { textScale: TextScale; highContrast: boolean };
+const defaultDisplaySettings: DisplaySettings = { textScale: 1, highContrast: false };
+let displaySettings: DisplaySettings = readDisplaySettings();
+
+function readDisplaySettings(): DisplaySettings {
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(DISPLAY_STORAGE_KEY) || "null");
+    return {
+      textScale: TEXT_SCALES.includes(saved?.textScale) ? saved.textScale : 1,
+      highContrast: saved?.highContrast === true,
+    };
+  } catch { return { ...defaultDisplaySettings }; }
+}
+
+function applyDisplaySettings(): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.style.setProperty("--ui-scale", String(displaySettings.textScale));
+  document.documentElement.dataset.highContrast = String(displaySettings.highContrast);
+  document.documentElement.dataset.largeText = String(displaySettings.textScale >= 1.5);
+}
+
+function saveDisplaySettings(next: DisplaySettings): void {
+  displaySettings = next;
+  applyDisplaySettings();
+  try { globalThis.localStorage?.setItem(DISPLAY_STORAGE_KEY, JSON.stringify(next)); } catch { /* session only */ }
+}
+
+applyDisplaySettings();
+
+const DISPLAY_COPY = {
+  ko: ["화면", "화면 설정", "글자 크기", "조준선 대비 높이기", "움직임 줄이기", "켜짐", "꺼짐", "완료"],
+  en: ["Display", "Display settings", "Text size", "Increase aim contrast", "Reduce motion", "On", "Off", "Done"],
+  ja: ["画面", "画面設定", "文字サイズ", "照準線のコントラストを上げる", "動きを減らす", "オン", "オフ", "完了"],
+  "zh-CN": ["显示", "显示设置", "文字大小", "提高瞄准线对比度", "减少动态效果", "开启", "关闭", "完成"],
+  de: ["Anzeige", "Anzeigeeinstellungen", "Textgröße", "Zielkontrast erhöhen", "Bewegung reduzieren", "Ein", "Aus", "Fertig"],
+  fr: ["Affichage", "Paramètres d’affichage", "Taille du texte", "Améliorer le contraste de visée", "Réduire les animations", "Activé", "Désactivé", "Terminé"],
+  es: ["Pantalla", "Ajustes de pantalla", "Tamaño del texto", "Aumentar contraste de mira", "Reducir movimiento", "Sí", "No", "Listo"],
+  ru: ["Экран", "Настройки экрана", "Размер текста", "Повысить контраст прицела", "Уменьшить движение", "Вкл.", "Выкл.", "Готово"],
+  "pt-BR": ["Tela", "Configurações de tela", "Tamanho do texto", "Aumentar contraste da mira", "Reduzir movimento", "Ligado", "Desligado", "Concluir"],
+} satisfies Record<LanguageCode, readonly string[]>;
+
+function displayCopy(): readonly string[] { return DISPLAY_COPY[I18nManager.currentLang] ?? DISPLAY_COPY.en; }
 
 export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: () => UserProfile | null): void {
   const container = parentContainer ?? document.body;
@@ -71,7 +118,7 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
     word-break: keep-all;
   `;
 
-  let activeTab: "sound" | "banner" | "language" | "controls" = "sound";
+  let activeTab: "sound" | "banner" | "language" | "controls" | "display" = "display";
   let closed = false;
   const motion = createPanelMotion();
   let cosmeticPanel: ReturnType<typeof mountCosmeticsSettingsPanel> | null = null;
@@ -119,7 +166,7 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
 
   const trapFocus = (event: KeyboardEvent) => {
     if (closed) return;
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]')).some((dialog) => dialog !== modal && dialog.isConnected && dialog.getClientRects().length > 0 && Number.parseInt(getComputedStyle(dialog).zIndex, 10) > Number.parseInt(getComputedStyle(modal).zIndex, 10))) {
       event.preventDefault();
       event.stopPropagation();
       closeModal();
@@ -167,6 +214,7 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
     const cosmeticsCopy = getCosmeticsCopy(currentLang);
     const effects = motionCopy();
     const powerCopy = powerControlsCopy();
+    const screenCopy = displayCopy();
 
     card.innerHTML = `
       <!-- 헤더 -->
@@ -189,6 +237,9 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
         <button id="tab-btn-controls" role="tab" aria-selected="${activeTab === 'controls'}" aria-controls="settings-tab-content" style="flex:1; border:none; border-radius:6px; padding:10px 6px; font-size:13px; font-weight:700; cursor:pointer; background:${activeTab === "controls" ? "#2563eb" : "transparent"}; color:${activeTab === "controls" ? "white" : "#94a3b8"}; white-space:nowrap;">
           ${escapeHtml(powerCopy.tab)}
         </button>
+        <button id="tab-btn-display" role="tab" aria-selected="${activeTab === 'display'}" aria-controls="settings-tab-content" style="flex:1; border:none; border-radius:6px; padding:10px 6px; font-size:13px; font-weight:700; cursor:pointer; background:${activeTab === "display" ? "#2563eb" : "transparent"}; color:${activeTab === "display" ? "white" : "#94a3b8"}; white-space:nowrap;">
+          ${escapeHtml(screenCopy[0])}
+        </button>
       </div>
 
       <!-- 탭 본문 -->
@@ -203,7 +254,7 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
     card.querySelector("#settings-modal-close")?.addEventListener("click", () => closeModal());
 
     // 탭 전환 이벤트
-    const tabNames = ["sound", "banner", "language", "controls"] as const;
+    const tabNames = ["sound", "banner", "language", "controls", "display"] as const;
     tabNames.forEach((name, index) => {
       const tab = card.querySelector<HTMLButtonElement>(`#tab-btn-${name}`);
       if (!tab) return;
@@ -237,11 +288,40 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
       activeTab = "controls";
       render();
     });
+    card.querySelector("#tab-btn-display")?.addEventListener("click", () => {
+      activeTab = "display";
+      render();
+    });
 
     const content = card.querySelector("#settings-tab-content") as HTMLElement;
     if (!content) return;
 
-    if (activeTab === "sound") {
+    if (activeTab === "display") {
+      content.innerHTML = `<section class="display-settings" aria-label="${escapeHtml(screenCopy[1])}">
+        <p class="display-settings-label" id="settings-text-size-label">${escapeHtml(screenCopy[2])}</p>
+        <div class="display-scale-options" role="group" aria-labelledby="settings-text-size-label">
+          ${TEXT_SCALES.map(scale => `<button type="button" data-text-scale="${scale}" aria-pressed="${displaySettings.textScale === scale}">${Math.round(scale * 100)}%</button>`).join("")}
+        </div>
+        <div class="display-settings-row"><span id="settings-contrast-label">${escapeHtml(screenCopy[3])}</span><button type="button" id="settings-contrast-toggle" aria-labelledby="settings-contrast-label" aria-pressed="${displaySettings.highContrast}">${escapeHtml(screenCopy[displaySettings.highContrast ? 5 : 6])}</button></div>
+        <div class="display-settings-row"><span id="settings-reduce-motion-label">${escapeHtml(screenCopy[4])}</span><button type="button" id="settings-reduce-motion-toggle" aria-labelledby="settings-reduce-motion-label" aria-pressed="${getMotionPreference()}">${escapeHtml(screenCopy[getMotionPreference() ? 5 : 6])}</button></div>
+        <button type="button" class="display-settings-done" id="settings-display-done">${escapeHtml(screenCopy[7])}</button>
+      </section>`;
+      content.querySelectorAll<HTMLButtonElement>("[data-text-scale]").forEach(button => button.addEventListener("click", () => {
+        const scale = Number(button.dataset.textScale) as TextScale;
+        if (!TEXT_SCALES.includes(scale)) return;
+        saveDisplaySettings({ ...displaySettings, textScale: scale });
+        render();
+      }));
+      content.querySelector("#settings-contrast-toggle")?.addEventListener("click", () => {
+        saveDisplaySettings({ ...displaySettings, highContrast: !displaySettings.highContrast });
+        render();
+      });
+      content.querySelector("#settings-reduce-motion-toggle")?.addEventListener("click", () => {
+        setMotionReduced(!getMotionPreference());
+        render();
+      });
+      content.querySelector("#settings-display-done")?.addEventListener("click", () => closeModal());
+    } else if (activeTab === "sound") {
       // -------------------------------------------------------------
       // 1. 사운드 설정 탭
       // -------------------------------------------------------------
@@ -425,5 +505,6 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
   background.forEach(({ element }) => {
     element.inert = true;
   });
-  card.querySelector<HTMLButtonElement>("#settings-modal-close")?.focus();
+  (card.querySelector<HTMLButtonElement>("[data-text-scale][aria-pressed='true']")
+    ?? card.querySelector<HTMLButtonElement>("#settings-modal-close"))?.focus();
 }

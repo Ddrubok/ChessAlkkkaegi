@@ -152,20 +152,6 @@
   text-decoration: underline;
 }
 
-#app .player-banner {
-  width: 192px;
-  left: auto;
-  right: max(12px, env(safe-area-inset-right, 0px));
-  top: auto;
-}
-#app .player-banner[data-owner="self"] {
-  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-}
-#app .player-banner[data-owner="opponent"] {
-  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-}
-.player-banner-compact { display: none; }
-
 #app .strike-point-panel {
   left: max(8px, env(safe-area-inset-left, 0px));
   /* The panel occupies the board's upper left; the power and action docks own its lower edge. */
@@ -200,17 +186,6 @@
   #app .strike-action-bar button { min-height: 44px; }
   #app .strike-action-bar { min-height: 56px; }
   #app .aim-parameters, #app .king-swap-banner { bottom: calc(240px + env(safe-area-inset-bottom, 0px)); }
-  #app .player-banner[data-owner="self"] {
-    width: calc(100% - max(8px, env(safe-area-inset-left, 0px)) - 104px - max(12px, env(safe-area-inset-right, 0px)));
-    max-width: 270px;
-  }
-  #app .player-banner[data-owner="opponent"] {
-    top: calc(50px + env(safe-area-inset-top, 0px));
-    bottom: auto;
-    left: 10px;
-    right: auto;
-    width: min(270px, calc(100% - 20px));
-  }
   #app .strike-point-panel { width: min(140px, 38vw); }
   #app:has(.player-banners:not([hidden])) .aim-power {
     bottom: calc(var(--game-dock-bottom) + 80px);
@@ -219,7 +194,7 @@
 
 @media (orientation: portrait) and (max-width: 520px) {
   #app { --game-board-top: calc(188px + env(safe-area-inset-top, 0px)); }
-  #app .player-banner[data-owner="opponent"] { top: calc(92px + env(safe-area-inset-top, 0px)); }
+
 }
 
 @media (orientation: portrait) and (max-height: 680px) {
@@ -228,7 +203,7 @@
     --game-board-top: calc(160px + env(safe-area-inset-top, 0px));
     --game-dock-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
   }
-  #app .player-banner { max-width: 192px; }
+
   #app .aim-elevation-dial { width: 48px; height: 48px; }
   #app .aim-parameters, #app .king-swap-banner { bottom: calc(224px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -252,34 +227,6 @@
     --game-dock-right: max(12px, env(safe-area-inset-right, 0px));
     --game-dock-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
-  #app .player-banner[data-owner] {
-    top: calc(50px + env(safe-area-inset-top, 0px));
-    bottom: auto;
-    width: calc((100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 32px) / 2);
-    height: 44px;
-    aspect-ratio: auto;
-    padding: 0 10px;
-    background: #273344;
-    color: #f1f5f9;
-    border-radius: 4px;
-    text-shadow: none;
-  }
-  #app .player-banner[data-owner="self"] {
-    left: max(12px, env(safe-area-inset-left, 0px));
-    right: auto;
-  }
-  #app .player-banner > [class^="pb-layer-"],
-  #app .player-banner .player-banner-text { display: none; }
-  #app .player-banner-compact {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 14px;
-    line-height: 1.3;
-  }
-  #app .player-banner:has(.player-banner-add:not([hidden])) { padding-right: 54px; }
   #app .player-banner-add {
     width: 44px;
     height: 44px;
@@ -303,21 +250,7 @@
   #app:has(.player-banners:not([hidden])) .aim-power {
     bottom: calc(var(--game-dock-bottom) + 62px);
   }
-  /* The objective follows the same breakpoint as the compact score row. */
-  @media (orientation: landscape) {
-    body[data-stage-hud="true"] #app:has(.player-banners:not([hidden])) .turn-hud-container > .mastery-hud-objective:not([hidden]) {
-      position: absolute;
-      top: 86px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: max-content;
-      max-width: calc(100vw - 24px);
-      min-height: 28px;
-      padding: 4px 12px;
-      justify-content: center;
-      text-align: center;
-    }
-  }
+
 }
 
 @media (orientation: portrait) and (max-height: 580px) {
@@ -325,10 +258,6 @@
     --game-board-top: calc(100px + env(safe-area-inset-top, 0px));
     --game-hud-height: calc(112px + env(safe-area-inset-bottom, 0px));
     --game-dock-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-  #app .player-banner[data-owner="opponent"] {
-    left: auto;
-    right: max(12px, env(safe-area-inset-right, 0px));
   }
   #app .aim-parameters, #app .king-swap-banner {
     bottom: calc(var(--game-dock-bottom) + 62px);
