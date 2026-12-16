@@ -156,7 +156,9 @@ export async function startLobbyMode(
   } catch (error: unknown) {
     const status = runtime.overlay.querySelector<HTMLElement>("[data-menu-status]");
     runtime.busy = false;
-    renderMainMenu(runtime);
+    // The first-flick tutorial has already closed its UI before starting a stage.
+    if (mode === "stage" && !runtime.visible) await returnToMainMenu(runtime);
+    else renderMainMenu(runtime);
     if (error instanceof Error && error.name === "AbortError") return;
     console.error(error);
     const nextStatus = runtime.overlay.querySelector<HTMLElement>("[data-menu-status]");
