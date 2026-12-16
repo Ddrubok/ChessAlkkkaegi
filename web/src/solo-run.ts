@@ -38,6 +38,7 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 const platform = PLATFORM.id === "itch" ? "itch" : PLATFORM.id === "web" ? "web" : "crazygames";
 const prefix = platform === "itch" ? "ca_itch" : platform === "web" ? "ca_web" : "ca_cg";
 const key = (owner: string | null) => `${prefix}_solo_run_v3:${owner ?? "guest"}`;
+export { key as soloRunKey };
 const legacyKey = (owner: string | null) => `${prefix}_opening_v2:${owner ?? "guest"}`;
 const idPattern = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const cardIds: readonly CardId[] = ["size", "weight", "force", "giantPawn", "proneStart"];
@@ -172,7 +173,7 @@ export function readSoloRun(owner: string | null, storage?: Store): { run: SoloR
 }
 
 /** The regular campaign keeps its original payout rules. Retire its checkpoint before paying. */
-export function clearWebCheckpoint(run: SoloRun, storage?: Storage): boolean {
+export function clearWebCheckpoint(run: SoloRun, storage?: Pick<Storage, "getItem" | "removeItem">): boolean {
   if (platform !== "web" || run.platform !== "web") return false;
   try {
     const store = storage ?? localStorage;

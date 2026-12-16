@@ -122,6 +122,25 @@ export async function startLobbyMode(
   if (runtime.busy || !runtime.ready || !progressStorage.ready) return;
   if (PLATFORM.features.solo && mode !== "tutorial" && mode !== "stage" && mode !== "online") return;
   if (!PLATFORM.features.online && mode === "online") return;
+  if (mode === "stage" && runtime.stageStartIssue) {
+    if (!runtime.visible) await returnToMainMenu(runtime);
+    // A fresh boot also reloads the progress the previous writer may have changed.
+    const dialog = document.createElement("dialog");
+    dialog.className = "match-result-panel";
+    dialog.setAttribute("aria-labelledby", "stage-tab-message");
+    dialog.innerHTML = `<p id="stage-tab-message">${escapeHtml(soloRunText(runtime.stageStartIssue))}</p>
+      <form method="dialog" class="match-result-actions">
+        <button value="close" autofocus>${escapeHtml(I18nManager.t("common.close"))}</button>
+        <button value="retry">${escapeHtml(I18nManager.t("tier.retry"))}</button>
+      </form>`;
+    dialog.onclose = () => {
+      dialog.remove();
+      if (dialog.returnValue === "retry") window.location.reload();
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    return;
+  }
   if (mode === "puzzle") {
     runtime.onOpenPuzzles?.();
     return;
@@ -150,6 +169,7 @@ export async function startLobbyMode(
 }
 
 export interface MainMenuRuntime {
+  stageStartIssue?: "tabOccupied" | "saveFailed";
   getSoloRun?: () => SoloRun | null;
   onStartNewSoloRun?: (stage: number) => Promise<void>;
   onEndSoloRun?: () => Promise<void>;

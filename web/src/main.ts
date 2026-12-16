@@ -7,6 +7,8 @@ import { soloRunText } from "./solo-run-copy";
 import { appendRecap, readRecap, recordStage } from "./run-recap";
 import { showSoloRunState, confirmSoloRunEnd } from "./solo-run-ui";
 import { claimSoloRunTab } from "./solo-run-lock";
+import { androidRunStore } from "./android-run-store";
+import { Capacitor } from "@capacitor/core";
 import { portalStoragePersistent, reportPortalStorageUnavailable, retryPortalWrites, useTemporaryPortalStorage } from "./portal-browser-guards";
 import "./crazygames-opening.css";
 import "./solo-run.css";
@@ -360,7 +362,9 @@ async function bootstrap(): Promise<void> {
   const progressOwner = sessionUser && !sessionUser.is_anonymous ? sessionUser.id : null;
   const soloTabClaim = PLATFORM.features.solo ? await claimSoloRunTab(progressOwner) : "acquired";
   // Acquire the checkpoint before the loading panel can expose a partially built lobby.
-  const webRecovery = PLATFORM.id === "web" && !localBalancePreview && await claimSoloRunTab(progressOwner) === "acquired";
+  const webTabClaim = PLATFORM.id === "web" && !localBalancePreview ? await claimSoloRunTab(progressOwner) : null;
+  const android = webTabClaim !== null && Capacitor.getPlatform() === "android";
+  const webRecovery = webTabClaim === "acquired" || (android && webTabClaim === "session-only");
   let soloSessionOnly = soloTabClaim === "session-only";
   let progressReadPractice = false;
   if (soloTabClaim === "occupied") {
@@ -637,8 +641,12 @@ async function bootstrap(): Promise<void> {
   let weeklyRunOwner: string | null = null;
   let weeklySavePending = false, weeklySaveError = false;
   const stageRunPoints = createStageRunPointState();
-  const soloLoaded = PLATFORM.features.solo || webRecovery ? readSoloRun(progressStorage.owner) : null;
+  const deviceRun = android && webRecovery ? androidRunStore(progressStorage.owner) : null;
+  const soloLoaded = deviceRun ? await deviceRun.read().catch(() => ({ run: null, issue: "storage" as const, migrated: false }))
+    : PLATFORM.features.solo || webRecovery ? readSoloRun(progressStorage.owner) : null;
   let soloRun: SoloRun | null = soloLoaded?.run ?? null;
+  // Guest unlocks may lag the committed run when WebView exits abruptly.
+  if (deviceRun && soloRun?.owner === null) saveMaxClearedStage(metaRuntime.storage, soloRun.points.lastClearedStage);
   let recap = readRecap(soloRun?.runId ?? "", progressStorage.owner);
   let soloSaved = soloLoaded?.issue !== "storage";
   let webCheckpointStored = webRecovery && !!soloRun;
@@ -656,23 +664,22 @@ async function bootstrap(): Promise<void> {
   }
   const currentSoloRun = (): SoloRun | null => soloRun;
   menuRuntime.getSoloRun = currentSoloRun;
+  if (webTabClaim === "occupied") menuRuntime.stageStartIssue = "tabOccupied";
+  else if (deviceRun && soloLoaded?.issue === "storage") menuRuntime.stageStartIssue = "saveFailed";
   menuRuntime.onStartNewSoloRun = stage => startModeAction!("stage", stage, "basic", undefined, true);
-  const commitSoloRun = (next: SoloRun): void => {
-    if (next.owner !== progressStorage.owner) throw new Error(soloRunText("conflict"));
-    if (recap.id !== next.runId) recap = readRecap(next.runId, next.owner);
-    soloRun = next;
-    soloSaved = saveSoloRun(next) && portalStoragePersistent;
-    if (!soloSaved && next.revision === 0 && soloLoaded?.issue === "invalid") soloSaved = replaceInvalidSoloRun(next) && portalStoragePersistent;
+  const reportRunSave = (next: SoloRun, saved: boolean): void => {
+    if (soloRun !== next) return;
+    soloSaved = saved;
     if (soloSaved && next.revision === 0) { soloReadNotice?.remove(); soloReadNotice = null; }
     if (webRecovery) {
       webCheckpointStored ||= soloSaved;
-      if (!soloSaved && !soloReadNotice) {
-        soloReadNotice = document.createElement("p");
+      if (!soloSaved) {
+        soloReadNotice ??= document.createElement("p");
         soloReadNotice.className = "solo-storage-notice";
         soloReadNotice.setAttribute("role", "status");
-        soloReadNotice.textContent = soloRunText("sessionOnly");
+        soloReadNotice.textContent = soloRunText(deviceRun || next.phase === "preparing-stage" ? "saveFailed" : "sessionOnly");
         document.body.append(soloReadNotice);
-      } else if (soloSaved) { soloReadNotice?.remove(); soloReadNotice = null; }
+      } else { soloReadNotice?.remove(); soloReadNotice = null; }
       return;
     }
     if (!soloSaved || soloSessionOnly) {
@@ -681,9 +688,19 @@ async function bootstrap(): Promise<void> {
       if (notice) notice.textContent = soloRunText(soloSessionOnly ? "sessionFallback" : "sessionOnly");
     }
   };
-  const closeWebRun = (): boolean => {
+  const commitSoloRun = (next: SoloRun): void | Promise<void> => {
+    if (next.owner !== progressStorage.owner) throw new Error(soloRunText("conflict"));
+    if (recap.id !== next.runId) recap = readRecap(next.runId, next.owner);
+    soloRun = next;
+    const replaceInvalid = next.revision === 0 && soloLoaded?.issue === "invalid";
+    if (deviceRun) return deviceRun.save(next, replaceInvalid).then(saved => reportRunSave(next, saved));
+    reportRunSave(next, (saveSoloRun(next) || (replaceInvalid && replaceInvalidSoloRun(next))) && portalStoragePersistent);
+  };
+  const closeWebRun = async (): Promise<boolean> => {
     if (!webRecovery || !soloRun) return true;
-    if (webCheckpointStored && !clearWebCheckpoint(soloRun)) return false;
+    const run = soloRun;
+    const cleared = deviceRun ? await deviceRun.clear(run) : !webCheckpointStored || clearWebCheckpoint(run);
+    if (!cleared || soloRun !== run) return false;
     webCheckpointStored = false;
     soloRun = null;
     soloReadNotice?.remove();
@@ -2059,8 +2076,13 @@ async function bootstrap(): Promise<void> {
       await resetBoard({ gameMode: mode, stageNumber });
       if (mode === "stage" && !PLATFORM.features.solo) {
         if (webRecovery && (!soloRun || soloRun.stage !== stageNumber)) {
-          if (!closeWebRun()) throw new Error(soloRunText("saveFailed"));
-          commitSoloRun(createSoloRun(progressStorage.owner, stageNumber));
+          if (!await closeWebRun()) throw new Error(soloRunText("saveFailed"));
+          await commitSoloRun(createSoloRun(progressStorage.owner, stageNumber));
+          if (deviceRun && !soloSaved) {
+            // A retry must write a fresh checkpoint, not resume the unsaved one.
+            soloRun = null;
+            throw new Error(soloRunText("saveFailed"));
+          }
         }
         recap = readRecap(soloRun?.runId ?? createQuestId(), progressStorage.owner);
       }
@@ -2329,6 +2351,17 @@ async function bootstrap(): Promise<void> {
     }, menu, null, previews);
     showNextFormation(matchRuntime, cards, options, assets.meta);
   };
+  const advanceWithCard = async (run: SoloRun, cardId: CardId): Promise<void> => {
+    if (soloRun !== run || run.phase !== "awaiting-card") return;
+    const selected = chooseSoloRunCard(run, cardId, tuningRuntime.settings.cardEffectScale);
+    await commitSoloRun(selected);
+    if (soloRun !== selected) return;
+    if (run.platform === "web" && !soloSaved) {
+      soloRun = run;
+      throw new Error(soloRunText("saveFailed"));
+    }
+    await prepareSoloRunBoard();
+  };
   const presentSoloRun = (): void => {
     if (!soloRun) return;
     clearStageTip();
@@ -2338,11 +2371,7 @@ async function bootstrap(): Promise<void> {
     if (soloRun.phase === "awaiting-card") {
       const run = soloRun;
       const cards = run.offer!.choices.map(id => getSoloRunOfferCard(run, id, tuningRuntime.settings.cardEffectScale)!);
-      showStageOffer(run.stage, run.cards, cards, async cardId => {
-        if (!soloRun || soloRun.runId !== run.runId || soloRun.revision !== run.revision || soloRun.phase !== "awaiting-card") return;
-        commitSoloRun(chooseSoloRunCard(soloRun, cardId, tuningRuntime.settings.cardEffectScale));
-        await prepareSoloRunBoard();
-      }, () => returnToMainMenu(menuRuntime));
+      showStageOffer(run.stage, run.cards, cards, cardId => advanceWithCard(run, cardId), () => returnToMainMenu(menuRuntime));
       matchRuntime.overlay.dataset.soloRunState = run.phase;
       matchRuntime.menuButton.hidden = false;
       matchRuntime.menuButton.textContent = soloRunText("menu");
@@ -2386,7 +2415,8 @@ async function bootstrap(): Promise<void> {
       ensureGameLoopStarted();
       hideMatchResult(matchRuntime);
       if (retry) playtest?.retry();
-      gameplay.enter("solo-stage-retry"); marketingRuntime.startLocalMatch("stage");
+      gameplay.enter(run.platform === "web" && run.phase === "preparing-stage" ? "stage-card-next" : "solo-stage-retry");
+      marketingRuntime.startLocalMatch("stage");
     } catch (error) {
       presentSoloRun();
       matchRuntime.actionStatus.hidden = false;
@@ -2467,7 +2497,7 @@ async function bootstrap(): Promise<void> {
     playtest?.retry();
     hideMainMenuAfterModeStart(menuRuntime);
   };
-  setMatchOverHandler(turnRuntime, (winner) => {
+  setMatchOverHandler(turnRuntime, async (winner) => {
     const gameMode = gameModeRuntime?.mode ?? "hotseat";
     clearStageTip();
     // A settled stage can be reported again by a delayed callback; credit it once.
@@ -2610,6 +2640,13 @@ async function bootstrap(): Promise<void> {
       if (!soloLastShot?.byAI && shotResult.textContent) matchRuntime.winnerHeading.after(shotResult);
       return;
     }
+    const showSaveRetry = (retry: () => Promise<void>, label: string): void => {
+      showMatchResult(matchRuntime, winner, "stage", completedStage, retry);
+      matchRuntime.menuButton.hidden = true;
+      matchRuntime.restartButton.textContent = label;
+      matchRuntime.actionStatus.hidden = false;
+      matchRuntime.actionStatus.textContent = soloRunText("saveFailed");
+    };
     if (gameMode === "stage") {
       if (winner === "white") {
         recordStageRunClear(stageRunPoints, completedStage);
@@ -2619,14 +2656,11 @@ async function bootstrap(): Promise<void> {
         winner === "white" &&
         completedStage === STAGE_RUN_LENGTH;
       if (winner !== "white" || completedRun) {
-        const settle = (): void => {
-          if (webRecovery && !closeWebRun()) {
+        const settle = async (): Promise<void> => {
+          if (webRecovery) matchRuntime.winner = winner;
+          if (webRecovery && !await closeWebRun()) {
             // Another attempt must not credit points while the old board is still resumable.
-            showMatchResult(matchRuntime, winner, "stage", completedStage, async () => settle());
-            matchRuntime.menuButton.hidden = true;
-            matchRuntime.restartButton.textContent = soloRunText("settlementRetry");
-            matchRuntime.actionStatus.hidden = false;
-            matchRuntime.actionStatus.textContent = soloRunText("saveFailed");
+            showSaveRetry(settle, soloRunText("settlementRetry"));
             return;
           }
           if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, null);
@@ -2653,7 +2687,7 @@ async function bootstrap(): Promise<void> {
             appendQuestResult(matchRuntime.resultDetails, questResultBaseline, questStorage, () => openQuestBook(app, questStorage));
           }
         };
-        settle();
+        void settle();
         return;
       }
     }
@@ -2690,6 +2724,9 @@ async function bootstrap(): Promise<void> {
       winner === "white" &&
       shouldOfferStageClearCards(completedStage)
         ? async (cardId: CardId): Promise<void> => {
+            if (webRecovery && soloRun?.phase === "awaiting-card") {
+              return advanceWithCard(soloRun, cardId);
+            }
             if (PLATFORM.id === "poki") await gameplay.beforeNewMatch();
             const previousStage =
               gameModeRuntime?.stageNumber ?? completedStage;
@@ -2708,9 +2745,6 @@ async function bootstrap(): Promise<void> {
                 gameMode: "stage",
                 stageNumber: nextStage,
               });
-              if (webRecovery && soloRun?.phase === "awaiting-card") {
-                commitSoloRun(readySoloRun(chooseSoloRunCard(soloRun, cardId, tuningRuntime.settings.cardEffectScale)));
-              }
               if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, {
                 stage: nextStage, metaPoints: metaRuntime.state.points, cards: cloneRunCardState(runCardState), points: { ...stageRunPoints },
               });
@@ -2727,7 +2761,23 @@ async function bootstrap(): Promise<void> {
         : null;
     if (selectUpgradeCard && upgradeCards.length) {
       if (webRecovery && soloRun?.phase === "stage-ready" && soloRun.stage === completedStage && masteryRun?.eligible) {
-        commitSoloRun(recordSoloRunResult(soloRun, "white", upgradeCards.map(card => card.id)));
+        const offer = recordSoloRunResult(soloRun, "white", upgradeCards.map(card => card.id));
+        matchRuntime.winner = winner;
+        const saving = commitSoloRun(offer);
+        if (saving) {
+          await saving;
+          if (soloRun !== offer) return;
+          if (!soloSaved) {
+            const label = I18nManager.t("tier.retry");
+            const retry = async (): Promise<void> => {
+              await commitSoloRun(offer);
+              if (soloSaved) presentSoloRun();
+              else showSaveRetry(retry, label);
+            };
+            showSaveRetry(retry, label);
+            return;
+          }
+        }
       }
       showStageOffer(completedStage, runCardState, upgradeCards, selectUpgradeCard, null);
     } else {
@@ -3493,7 +3543,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
     const abandonedStage = gameModeRuntime.stageNumber;
-    if (!closeWebRun()) throw new Error(soloRunText("saveFailed"));
+    if (!await closeWebRun()) throw new Error(soloRunText("saveFailed"));
     playtest?.finish("exit");
     if (PLATFORM.features.solo) writeSoloCheckpoint(progressStorage.owner, null);
     marketingRuntime.endMatch("black", "white", true);
@@ -3804,7 +3854,7 @@ async function bootstrap(): Promise<void> {
     hasIncomingMatch = true;
     await startLobbyMode(menuRuntime, "online");
   }
-  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && shouldOpenFirstFlick) {
+  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && shouldOpenFirstFlick && !(deviceRun && soloRun)) {
     // Invite/Instant Multiplayer take precedence even after the invite is consumed.
     localStorage.setItem("ca_logged_in_user", "true");
     if (!localStorage.getItem("ca_local_nickname")) localStorage.setItem("ca_local_nickname", "Player");
