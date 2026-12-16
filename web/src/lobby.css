@@ -1333,3 +1333,43 @@ html[data-large-text=true] .lobby-fit:not([data-portal]) .lobby-fit-nav { flex-w
   html[data-large-text=true] .lobby-fit:not([data-portal]) .lobby-hero-scrim { background: linear-gradient(#09182a20, #0c1b30dd 50%, #0b1b30); }
   html[data-large-text=true] .lobby-fit:not([data-portal]) .lobby-hero-title { text-wrap: balance; }
 }
+
+/* 모드 카드 문구는 단어 경계에서만 줄을 바꾼다. 가장 긴 단어가 아이콘 옆에 들어가지 않으면 문구가 아이콘 아랫줄로 내려간다.
+   카드보다 긴 단어만 마지막 수단으로 카드 안에서 끊는다. */
+.lobby-fit:not([data-portal]) .lobby-mode { container-type: inline-size; flex-wrap: wrap; align-content: center; }
+.lobby-fit:not([data-portal]) .lobby-mode-copy { flex: 1 1 0; min-width: min-content; }
+.lobby-fit:not([data-portal]) :is(.lobby-mode-title, .lobby-mode-status) { max-width: 100cqw; word-break: normal; overflow-wrap: break-word; }
+html:lang(ko) .lobby-fit:not([data-portal]) :is(.lobby-mode-title, .lobby-mode-status) { word-break: keep-all; }
+@container (max-width: 299px) {
+  .lobby-fit:not([data-portal]) .lobby-mode-arrow { display: none; }
+}
+@media (min-height: 541px) {
+  .lobby-fit:not([data-portal]) .lobby-header h1 { white-space: normal; text-overflow: clip; overflow: visible; }
+}
+@media (min-width: 680px) and (max-width: 1100px) and (orientation: portrait) {
+  .lobby-fit:not([data-portal]):not(:has(.lobby-hero[data-kind="stage"])) .lobby-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 아이콘 아래로 내려간 긴 문구가 카드를 키워도 노트북 높이에서 하단 메뉴가 첫 화면에 남도록 간격을 줄인다. */
+@media (min-height: 621px) and (max-height: 720px) and (min-width: 701px) {
+  .main-menu-overlay > .lobby-fit:not([data-portal]) { gap: 9px; }
+  .lobby-fit:not([data-portal]) .lobby-header { min-height: 44px; }
+  .lobby-fit:not([data-portal]) .lobby-fit-body { gap: 9px; }
+  .lobby-fit:not([data-portal]) .lobby-hero { min-height: 150px; }
+  .lobby-fit:not([data-portal]) .lobby-mode { padding: 14px; }
+}
+
+/* 주소창을 뺀 짧은 세로 화면에서도 하단 메뉴가 첫 화면에 남도록 히어로가 내용 높이까지 줄어든다. */
+@media (max-width: 679px) and (orientation: portrait) {
+  .lobby-fit:not([data-portal]) .lobby-fit-body { display: contents; }
+  .lobby-fit:not([data-portal]) > *, .lobby-fit:not([data-portal]) .lobby-fit-mode-area { flex-shrink: 0; }
+  .lobby-fit:not([data-portal]) .lobby-hero { flex: 0 1 auto; height: clamp(230px, 38vh, 320px); min-height: min-content; }
+}
+@media (max-width: 679px) and (max-height: 760px) and (orientation: portrait) {
+  .main-menu-overlay > .lobby-fit:not([data-portal]) { gap: 8px; }
+  .lobby-fit:not([data-portal]) .lobby-modes { gap: 7px; }
+  .lobby-fit:not([data-portal]) .lobby-fit-nav { gap: 8px; }
+  .lobby-fit:not([data-portal]) .lobby-hero-content { gap: 8px; padding: 14px 16px; }
+  .lobby-fit:not([data-portal]) .lobby-hero-title { margin: 2px 0; font-size: calc(26px * var(--ui-scale, 1)); }
+  .lobby-fit:not([data-portal]) .lobby-cta { min-height: 44px; }
+  .lobby-fit:not([data-portal]) .lobby-mode { min-height: 56px; padding-block: 7px; }
+}

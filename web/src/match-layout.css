@@ -305,4 +305,18 @@ body[data-solo-opening=true] #app:has(.game-canvas-crazygames) .match-dock:has(.
 }
 @media (min-aspect-ratio: 13/10) and (min-height: 541px) {
   body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .match-seat { width: min(16vw,260px); }
+  body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .piece-identity {
+    top: calc(var(--game-board-top) + 12px + min(250px, 100% - var(--game-board-top) - max(var(--game-hud-height), 116px) - 12px));
+  }
+}
+/* 가로 화면의 타점 패널은 왼쪽 좌석 자리를 쓴다. 편집하는 동안 그 좌석을 숨겨 패널과 선택한 타점이 가려지지 않게 한다. */
+@media (min-aspect-ratio: 13/10) {
+  body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .player-banners > .match-seat:first-child { visibility: hidden; }
+  /* 펼친 기물 설명은 패널 오른쪽, 하단 독 위 공간에만 놓이고 넘치면 스크롤한다. */
+  body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .piece-identity[open] {
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + var(--strike-panel-width) + 8px);
+    transform: none; max-width: calc(100% - var(--strike-panel-width) - 24px - env(safe-area-inset-left, 0px));
+    top: calc(var(--game-board-top) + 6px); bottom: auto;
+    max-height: max(60px, calc(100% - var(--game-board-top) - 12px - var(--game-hud-height))); overflow-y: auto;
+  }
 }

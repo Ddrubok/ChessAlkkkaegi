@@ -505,6 +505,41 @@ try {
     mockCancelControl.getBoundingClientRect = originalCancelRect;
   }
 
+  {
+    const runtime = createTestRuntime('classic');
+    const actions = ['swap', 'defend'].map(action => ({
+      dataset: { action }, hidden: true, setAttribute() {},
+    }));
+    runtime.actionBar.querySelectorAll = () => actions;
+    runtime.actionBar.hidden = true;
+    runtime.policy.canKingSwap = id => id === whitePieceMesh.name;
+    const point = whitePieceMesh.position.clone().project(camera);
+    const event = {
+      clientX: (point.x + 1) * 200, clientY: (1 - point.y) * 200,
+      pointerId: 81, pointerType: 'mouse', button: 0,
+      preventDefault() {}, stopImmediatePropagation() {},
+    };
+    pointerDown(runtime, event);
+    pointerUp(runtime, event);
+    assert.equal(runtime.actionBar.hidden, false, 'Classic king selection exposes actions');
+    assert.ok(actions.every(button => !button.hidden), 'Swap and Defend are reachable');
+    const target = makeMesh('white-pawn-b2', 1, 0, .3);
+    pieceMeshes.set(target.name, target);
+    bindings.set(target.name, { ...bindings.get(whitePieceMesh.name), instance: { id: target.name, side: 'white', type: 'Pawn' } });
+    runtime.selectablePieceIds.add(target.name);
+    runtime.kingSwapMode = true;
+    const swaps = [];
+    runtime.policy.onKingSwap = (...ids) => swaps.push(ids);
+    const projected = target.position.clone().project(camera);
+    const tap = { ...event, pointerId: 82, clientX: (projected.x + 1) * 200, clientY: (1 - projected.y) * 200 };
+    pointerDown(runtime, tap);
+    pointerUp(runtime, tap);
+    assert.deepEqual(swaps, [[whitePieceMesh.name, target.name]], 'Classic swap tap targets another piece instead of aiming it');
+    pieceMeshes.delete(target.name);
+    bindings.delete(target.name);
+    console.log('PASS classic king actions and swap target tap');
+  }
+
   console.log('\n========================================');
   console.log('PASS: Classic Firing Cancel UX Headless Verification Completed Successfully!');
   console.log('========================================');

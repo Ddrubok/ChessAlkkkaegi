@@ -93,8 +93,12 @@ export function openPromotionModal(
   const buttons = card.querySelectorAll<HTMLButtonElement>(
     ".promotion-piece-card",
   );
+  let selected = false;
   for (const btn of buttons) {
     btn.addEventListener("click", () => {
+      if (selected) return;
+      selected = true;
+      for (const button of buttons) button.disabled = true;
       const chosenType = btn.dataset.pieceType as PieceType;
       overlay.classList.add("promotion-closing");
       setTimeout(() => {

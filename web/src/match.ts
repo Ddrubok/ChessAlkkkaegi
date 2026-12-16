@@ -352,7 +352,7 @@ export function showMatchResult(
   runtime.menuButton.hidden =
     (showsCards && !PLATFORM.features.solo) ||
     (gameMode === "stage" && winner !== "black") ||
-    (gameMode !== "stage" && gameMode !== "weekly" && gameMode !== "online") ||
+    (gameMode !== "stage" && gameMode !== "weekly" && gameMode !== "online" && gameMode !== "hotseat") ||
     onReturnToMenu === null;
   runtime.menuButton.disabled = false;
   runtime.menuButton.textContent = I18nManager.t("ingame.menu_btn");

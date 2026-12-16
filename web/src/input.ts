@@ -1113,7 +1113,7 @@ export function selectPiece(
     pieceId !== null
       ? "selected-preview"
       : "idle";
-  if (pieceId !== null) {
+  if (runtime.mode === "billiards" && pieceId !== null) {
     try {
       refreshBilliardsPreview(runtime);
     } catch (error: unknown) {
@@ -1413,6 +1413,7 @@ function createStrategies(): Record<InputMode, InputModeStrategy> {
           isBishop,
         );
         refreshSoloRetryPowerReminder(runtime, pieceId);
+        updateActionBar(runtime);
         const binding = runtime.physicsRuntime.pieces.get(pieceId);
         const mesh = runtime.sceneRuntime.pieceMeshes.get(pieceId);
         if (binding === undefined || mesh === undefined) {
@@ -1853,7 +1854,7 @@ function handleCanvasPointerDown(
   ) {
     selectablePieceId = findTouchFallbackPiece(runtime, event);
   }
-  if (runtime.mode === "classic") {
+  if (runtime.mode === "classic" && !runtime.kingSwapMode) {
     if (selectablePieceId === null) {
       // 빈 판은 기존 OrbitControls가 그대로 카메라 제스처로 처리한다.
       return;

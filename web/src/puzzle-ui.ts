@@ -136,7 +136,22 @@ export class PuzzleUI {
   private playState: PuzzlePlayState | null = null;
   private result: PuzzleResult | null = null;
   private markers: readonly PuzzleMarker[] = [];
+  private markerViewport: HTMLElement | null = null;
+  private readonly markerResizeObserver = new ResizeObserver(() => this.refreshMarkers());
+  // The HUD layout resizes the board canvas, a child of #app. A delivery that includes #app lets observers see
+  // that canvas again in this frame, so the layout applies at once; from deeper targets alone the canvas
+  // observers would go undelivered (the WebKit loop error), so the change waits for the next frame.
+  private readonly goalResizeObserver = new ResizeObserver(entries => {
+    if (entries.some(entry => entry.target === this.app)) { this.publishHudLayout(); return; }
+    if (this.hudFrame || this.hudLayoutKey(this.measureHudLayout()) === this.appliedHudLayout) return;
+    this.hudFrame = requestAnimationFrame(() => { this.hudFrame = 0; this.publishHudLayout(); });
+  });
+  private hudFrame = 0;
+  private appliedHudLayout = "";
+  private opener: HTMLElement | null = null;
+  private openerId = "";
   private hintOpen = false;
+  private goalOpen = false;
   private activeHintLevel: 0 | 1 | 2 = 0;
   private busy = false;
   private actionError = "";
@@ -149,20 +164,24 @@ export class PuzzleUI {
     this.root.hidden = true;
     this.root.setAttribute("aria-label", puzzleText("library_title"));
     this.root.addEventListener("click", this.handleClick);
-    this.root.addEventListener("keydown", this.handleKeydown);
+    this.root.tabIndex = -1;
+    document.addEventListener("keydown", this.handleKeydown, true);
     this.app.append(this.root);
+    this.markerResizeObserver.observe(this.root);
     this.unsubscribe = I18nManager.subscribe(() => {
       this.root.setAttribute("aria-label", puzzleText("library_title"));
       if (!this.root.hidden) this.render();
     });
   }
 
-  get blocking(): boolean { return !this.root.hidden && (this.screen !== "playing" || this.hintOpen); }
+  get blocking(): boolean { return !this.root.hidden && (this.screen !== "playing" || this.hintOpen || this.goalOpen); }
 
   /** 메뉴 연결부에서 이름을 직관적으로 사용할 수 있는 별칭입니다. */
   openLibrary(): void { this.showLibrary(); }
 
   showLibrary(): void {
+    const previousPuzzleId = this.screen === "briefing" ? this.currentPuzzle?.id : undefined;
+    this.captureOpener();
     gameplay.leave("puzzle-library");
     this.screen = "library";
     this.currentPuzzle = null;
@@ -173,11 +192,13 @@ export class PuzzleUI {
     this.actionError = "";
     this.root.hidden = false;
     this.render();
+    if (previousPuzzleId) this.root.querySelector<HTMLElement>(`[data-puzzle-id="${CSS.escape(previousPuzzleId)}"]`)?.focus();
   }
 
   showBriefing(puzzleId: string): void {
     const puzzle = this.find(puzzleId);
     if (!puzzle || !this.isUnlocked(puzzle)) return;
+    this.captureOpener();
     this.screen = "briefing";
     this.currentPuzzle = puzzle;
     this.playState = null;
@@ -199,6 +220,7 @@ export class PuzzleUI {
     this.actionError = "";
     this.activeHintLevel = state.hintLevel ?? 0;
     this.hintOpen = this.activeHintLevel > 0;
+    this.goalOpen = false;
     this.root.hidden = false;
     this.render();
   }
@@ -206,15 +228,25 @@ export class PuzzleUI {
   update(state: PuzzlePlayState): void {
     if (this.screen !== "playing") return;
     this.playState = state;
+    this.goalOpen = false;
     this.render();
   }
 
-  updateMarkers(markers: readonly PuzzleMarker[]): void {
-    this.markers = markers;
-    if (this.screen === "playing" && !this.root.hidden) {
-      const layer = this.root.querySelector<HTMLElement>("[data-markers]");
-      if (layer) this.renderMarkers(layer);
+  updateMarkers(markers: readonly PuzzleMarker[], viewport: HTMLElement): void {
+    if (this.screen !== "playing" || this.root.hidden) return;
+    const sameViewport = viewport === this.markerViewport;
+    if (sameViewport && markers.length === this.markers.length && markers.every((marker, index) => {
+      const previous = this.markers[index];
+      return marker.id === previous.id && marker.x === previous.x && marker.y === previous.y
+        && marker.role === previous.role && marker.label === previous.label;
+    })) return;
+    if (!sameViewport) {
+      if (this.markerViewport) this.markerResizeObserver.unobserve(this.markerViewport);
+      this.markerResizeObserver.observe(viewport);
     }
+    this.markers = markers;
+    this.markerViewport = viewport;
+    this.refreshMarkers();
   }
 
   showResult(puzzle: PuzzleUiPuzzle | string, result: PuzzleResult): void {
@@ -233,23 +265,37 @@ export class PuzzleUI {
   }
 
   hide(): void {
+    const restoreFocus = this.root.contains(document.activeElement);
     closeResultMotion(this.root);
     this.motion.cancel();
     this.root.hidden = true;
     this.root.replaceChildren();
+    this.releaseGoalSpace();
+    if (restoreFocus) {
+      const target = this.opener?.isConnected ? this.opener : this.openerId ? document.getElementById(this.openerId) : null;
+      target?.focus();
+    }
   }
 
   dispose(): void {
     closeResultMotion(this.root);
     this.motion.cancel();
     this.unsubscribe();
+    this.markerResizeObserver.disconnect();
+    this.releaseGoalSpace();
     this.root.removeEventListener("click", this.handleClick);
-    this.root.removeEventListener("keydown", this.handleKeydown);
+    document.removeEventListener("keydown", this.handleKeydown, true);
     this.root.remove();
   }
 
   private find(id: string): PuzzleUiPuzzle | null {
     return this.puzzles.find(puzzle => puzzle.id === id) ?? null;
+  }
+
+  private captureOpener(): void {
+    if (!this.root.hidden) return;
+    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.openerId = this.opener?.id ?? "";
   }
 
   private progress(): PuzzleUiProgress {
@@ -321,7 +367,16 @@ export class PuzzleUI {
     if (this.screen !== 'result') closeResultMotion(this.root);
     this.root.dataset.screen = this.screen;
     this.root.dataset.hintOpen = this.screen === "playing" ? String(this.hintOpen) : "false";
+    this.root.dataset.goalOpen = String(this.screen === "playing" && this.goalOpen);
+    if (this.screen === "playing") {
+      this.root.removeAttribute("role");
+      this.root.removeAttribute("aria-modal");
+    } else {
+      this.root.setAttribute("role", "dialog");
+      this.root.setAttribute("aria-modal", "true");
+    }
     this.root.replaceChildren();
+    if (this.screen !== "playing") this.releaseGoalSpace();
     if (this.screen === "library") this.renderLibrary();
     else if (this.screen === "briefing") this.renderBriefing();
     else if (this.screen === "playing") this.renderPlaying();
@@ -332,6 +387,7 @@ export class PuzzleUI {
     }
     if (this.screen === 'library' || this.screen === 'briefing') this.motion.refresh(this.root.firstElementChild as HTMLElement | null, `${this.screen}:${this.currentPuzzle?.id ?? ''}`);
     else this.motion.cancel();
+    if (this.screen !== "playing") (this.focusable()[0] ?? this.root).focus();
   }
 
   private renderLibrary(): void {
@@ -416,20 +472,28 @@ export class PuzzleUI {
     const state = this.playState!;
     const hud = document.createElement("div");
     hud.className = "puzzle-ui-playing puzzle-ui-hud";
-    hud.innerHTML = `<div class="puzzle-ui-hud-top"><div><strong data-title></strong><span data-target></span></div><div class="puzzle-ui-hud-stats"><span data-shots></span><span data-protected></span></div></div><div class="puzzle-ui-marker-layer" data-markers aria-hidden="true"></div><p class="puzzle-ui-hud-hint" data-hud-hint hidden></p><p class="puzzle-ui-action-error" data-action-error hidden></p><div class="puzzle-ui-mastery-slot" data-mastery-slot></div><div class="puzzle-ui-hud-bottom"><button type="button" data-action="restart"></button><button type="button" data-action="hint"></button><button type="button" data-action="library"></button></div>`;
+    const buttonContent = `<span class="puzzle-ui-btn-icon" aria-hidden="true"></span><span class="puzzle-ui-btn-label"></span>`;
+    hud.innerHTML = `<div class="puzzle-ui-hud-top"><div class="puzzle-ui-goal"><strong data-title></strong><span data-target id="puzzle-ui-goal-target"></span></div><div class="puzzle-ui-hud-stats"><span data-shots></span><span data-protected></span></div></div><div class="puzzle-ui-marker-layer" data-markers aria-hidden="true"></div><p class="puzzle-ui-hud-hint" data-hud-hint hidden></p><p class="puzzle-ui-action-error" data-action-error hidden></p><div class="puzzle-ui-mastery-slot" data-mastery-slot></div><div class="puzzle-ui-hud-bottom"><button type="button" data-action="restart">${buttonContent}</button><button type="button" data-action="hint">${buttonContent}</button><button type="button" data-action="library">${buttonContent}</button></div><button type="button" class="puzzle-ui-goal-toggle" data-action="goal" aria-controls="puzzle-ui-goal-target"></button>`;
     hud.querySelector<HTMLElement>("[data-title]")!.textContent = this.localized(puzzle.title, puzzle.titleKey ?? this.defaultKey(puzzle, "title"), puzzleText("default_title", { index: puzzle.index }));
     hud.querySelector<HTMLElement>("[data-target]")!.textContent = `${puzzleText("target")}: ${this.objectiveText(puzzle)}`;
     hud.querySelector<HTMLElement>("[data-shots]")!.textContent = puzzleText("shots_remaining", { count: state.shotsRemaining });
-    hud.querySelector<HTMLElement>("[data-protected]")!.textContent = `${puzzleText("protected")}: ${this.protectedText(puzzle, state)}`;
-    const restartButton = hud.querySelector<HTMLButtonElement>('[data-action="restart"]')!;
-    restartButton.textContent = puzzleText("restart");
-    restartButton.setAttribute("aria-label", puzzleText("restart"));
+    const protectedLine = hud.querySelector<HTMLElement>("[data-protected]")!;
+    protectedLine.textContent = `${puzzleText("protected")}: ${this.protectedText(puzzle, state)}`;
+    protectedLine.title = protectedLine.textContent;
+    const setButton = (button: HTMLButtonElement, icon: string, label: string): void => {
+      button.querySelector<HTMLElement>(".puzzle-ui-btn-icon")!.textContent = icon;
+      button.querySelector<HTMLElement>(".puzzle-ui-btn-label")!.textContent = label;
+      button.setAttribute("aria-label", label);
+    };
+    setButton(hud.querySelector<HTMLButtonElement>('[data-action="restart"]')!, "↻", puzzleText("restart"));
     const hintButton = hud.querySelector<HTMLButtonElement>('[data-action="hint"]')!;
-    hintButton.textContent = this.hintOpen && this.activeHintLevel < 2 ? puzzleText("hint_level", { level: 2 }) : this.hintOpen ? puzzleText("hide_hint") : puzzleText("show_hint");
-    hintButton.setAttribute("aria-label", hintButton.textContent);
-    const libraryButton = hud.querySelector<HTMLButtonElement>('[data-action="library"]')!;
-    libraryButton.textContent = puzzleText("back");
-    libraryButton.setAttribute("aria-label", puzzleText("back"));
+    hintButton.dataset.hintState = this.hintOpen && this.activeHintLevel < 2 ? "level-2" : this.hintOpen ? "close" : "closed";
+    setButton(hintButton, this.hintOpen && this.activeHintLevel < 2 ? "2" : this.hintOpen ? "✕" : "?",
+      this.hintOpen && this.activeHintLevel < 2 ? puzzleText("hint_level", { level: 2 }) : this.hintOpen ? puzzleText("hide_hint") : puzzleText("show_hint"));
+    setButton(hud.querySelector<HTMLButtonElement>('[data-action="library"]')!, "☰", puzzleText("back"));
+    const goalToggle = hud.querySelector<HTMLButtonElement>('[data-action="goal"]')!;
+    goalToggle.setAttribute("aria-label", puzzleText("objective"));
+    goalToggle.setAttribute("aria-expanded", String(this.goalOpen));
     const hintPanel = hud.querySelector<HTMLElement>("[data-hud-hint]")!;
     hintPanel.hidden = !this.hintOpen;
     const hintValues = puzzle.hints ?? puzzle.hintKeys ?? [`puzzle_${String(puzzle.index).padStart(2, "0")}_hint_1`, `puzzle_${String(puzzle.index).padStart(2, "0")}_hint_2`];
@@ -441,21 +505,118 @@ export class PuzzleUI {
     const playingError = hud.querySelector<HTMLElement>("[data-action-error]")!;
     playingError.hidden = !this.actionError;
     playingError.textContent = this.actionError;
-    this.renderMarkers(hud.querySelector<HTMLElement>("[data-markers]")!);
     this.root.append(hud);
+    this.goalResizeObserver.disconnect();
+    // 각 줄의 위치는 앞선 줄의 크기에 따라 달라지므로 줄마다 지켜본다.
+    const modeToggle = this.app.querySelector(".input-mode-toggle");
+    if (modeToggle) this.goalResizeObserver.observe(modeToggle);
+    for (const row of hud.querySelectorAll(":scope > :not([data-markers]), .puzzle-ui-goal, .puzzle-ui-hud-stats")) this.goalResizeObserver.observe(row);
+    this.goalResizeObserver.observe(this.app);
+    this.publishHudLayout();
+    this.renderMarkers(hud.querySelector<HTMLElement>("[data-markers]")!);
+  }
+
+  /**
+   * Measures where the short-landscape goal fits between the input-mode toggle and the action buttons,
+   * whether its whole title fits there, and the bottoms the piece card and board are placed under.
+   */
+  private measureHudLayout(): { start: number; end: number; rail: boolean; goalBottom: number; statusBottom: number } | null {
+    const hud = this.screen === "playing" && !this.root.hidden ? this.root.querySelector<HTMLElement>(".puzzle-ui-playing") : null;
+    if (!hud) return null;
+    const area = hud.getBoundingClientRect();
+    const buttons = hud.querySelector(".puzzle-ui-hud-bottom")!.getBoundingClientRect();
+    const modeToggle = this.app.querySelector<HTMLElement>(".input-mode-toggle");
+    const toggle = modeToggle?.getClientRects().length && getComputedStyle(modeToggle).visibility !== "hidden" ? modeToggle.getBoundingClientRect() : null;
+    const start = toggle && toggle.top < buttons.bottom && toggle.bottom > buttons.top ? Math.round(toggle.right - area.left) : 0;
+    const end = Math.round(area.right - buttons.left);
+    const goal = hud.querySelector<HTMLElement>(".puzzle-ui-goal")!;
+    const title = goal.querySelector<HTMLElement>("[data-title]")!;
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    const titleStyle = getComputedStyle(title);
+    const titleWidth = goal.offsetWidth - title.clientWidth + Number.parseFloat(titleStyle.paddingLeft)
+      + Number.parseFloat(titleStyle.paddingRight) + Math.ceil(text.getBoundingClientRect().width);
+    const rail = area.width - Math.max(12, start + 8) - (end + 8) < titleWidth;
+    let goalBottom = 0;
+    for (const element of hud.children) {
+      if (element.matches("[data-markers]")) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.height > 0) goalBottom = Math.max(goalBottom, rect.bottom);
+    }
+    // Small screens place the board below the status rows only, so opening a hint or the objective never moves it.
+    let statusBottom = 0;
+    for (const element of hud.querySelectorAll(".puzzle-ui-hud-bottom, .puzzle-ui-goal, .puzzle-ui-hud-stats")) {
+      const rect = element.getBoundingClientRect();
+      if (rect.height > 0) statusBottom = Math.max(statusBottom, rect.bottom);
+    }
+    const top = this.app.getBoundingClientRect().top;
+    return { start, end, rail, goalBottom: Math.ceil(goalBottom - top), statusBottom: Math.ceil(statusBottom - top) };
+  }
+
+  private hudLayoutKey(layout: ReturnType<PuzzleUI["measureHudLayout"]>): string {
+    return layout ? `${layout.start} ${layout.end} ${layout.rail} ${layout.goalBottom} ${layout.statusBottom}` : "";
+  }
+
+  private publishHudLayout(): void {
+    cancelAnimationFrame(this.hudFrame);
+    this.hudFrame = 0;
+    const hud = this.root.querySelector<HTMLElement>(".puzzle-ui-playing");
+    const goalToggle = hud?.querySelector<HTMLButtonElement>('[data-action="goal"]');
+    // 펼친 목표는 소형 배치의 토글로만 닫히므로, 토글이 없는 배치로 바뀌면 함께 닫아 판 입력을 돌려준다.
+    if (this.goalOpen && goalToggle && !goalToggle.getClientRects().length) {
+      this.goalOpen = false;
+      this.root.dataset.goalOpen = "false";
+      goalToggle.setAttribute("aria-expanded", "false");
+    }
+    let layout = this.measureHudLayout();
+    if (!layout || !hud) return;
+    hud.style.setProperty("--puzzle-goal-start", `${layout.start}px`);
+    hud.style.setProperty("--puzzle-goal-end", `${layout.end}px`);
+    const place = layout.rail ? "rail" : "row";
+    if (this.root.dataset.goalPlace !== place) {
+      this.root.dataset.goalPlace = place;
+      layout = this.measureHudLayout()!;
+    }
+    this.app.style.setProperty("--puzzle-goal-bottom", `${layout.goalBottom}px`);
+    this.app.style.setProperty("--puzzle-status-bottom", `${layout.statusBottom}px`);
+    this.appliedHudLayout = this.hudLayoutKey(layout);
+  }
+
+  private releaseGoalSpace(): void {
+    cancelAnimationFrame(this.hudFrame);
+    this.hudFrame = 0;
+    this.appliedHudLayout = "";
+    this.goalResizeObserver.disconnect();
+    delete this.root.dataset.goalPlace;
+    this.app.style.removeProperty("--puzzle-goal-bottom");
+    this.app.style.removeProperty("--puzzle-status-bottom");
+  }
+
+  private refreshMarkers(): void {
+    if (this.screen !== "playing" || this.root.hidden) return;
+    const layer = this.root.querySelector<HTMLElement>("[data-markers]");
+    if (layer) this.renderMarkers(layer);
   }
 
   private renderMarkers(layer: HTMLElement): void {
-    layer.replaceChildren();
-    for (const marker of this.markers) {
-      const item = document.createElement("span");
-      item.className = `puzzle-ui-marker puzzle-ui-marker-${marker.role}`;
-      item.style.left = `${Math.max(0, Math.min(1, marker.x)) * 100}%`;
-      item.style.top = `${Math.max(0, Math.min(1, marker.y)) * 100}%`;
-      item.textContent = marker.role === "target" ? "◎" : "◇";
-      item.title = marker.label || puzzleText(marker.role === "target" ? "target" : "protected");
-      layer.append(item);
-    }
+    if (!this.markerViewport) return;
+    const viewport = this.markerViewport.getBoundingClientRect();
+    const bounds = layer.getBoundingClientRect();
+    this.markers.forEach((marker, index) => {
+      const item = layer.children[index] as HTMLElement | undefined ?? document.createElement("span");
+      const className = `puzzle-ui-marker puzzle-ui-marker-${marker.role}`;
+      const left = `${viewport.left + marker.x * viewport.width - bounds.left}px`;
+      const top = `${viewport.top + marker.y * viewport.height - bounds.top}px`;
+      const text = marker.role === "target" ? "◎" : "◇";
+      const title = marker.label || puzzleText(marker.role === "target" ? "target" : "protected");
+      if (item.className !== className) item.className = className;
+      if (item.style.left !== left) item.style.left = left;
+      if (item.style.top !== top) item.style.top = top;
+      if (item.textContent !== text) item.textContent = text;
+      if (item.title !== title) item.title = title;
+      if (!item.parentElement) layer.append(item);
+    });
+    while (layer.children.length > this.markers.length) layer.lastElementChild!.remove();
   }
 
   private renderResult(): void {
@@ -521,7 +682,7 @@ export class PuzzleUI {
   }
 
   private goLibrary(): void {
-    this.options.onLibrary?.();
+    if (this.screen !== "briefing") this.options.onLibrary?.();
     this.showLibrary();
   }
 
@@ -545,6 +706,21 @@ export class PuzzleUI {
     }
     const action = target.closest<HTMLButtonElement>("[data-action]")?.dataset.action;
     if (!action || this.busy) return;
+    if (action === "goal") {
+      this.goalOpen = !this.goalOpen;
+      if (this.goalOpen && this.hintOpen) {
+        this.hintOpen = false;
+        gameplay.enter("puzzle-hint-close");
+        const refocus = this.root.contains(document.activeElement);
+        this.render();
+        if (refocus) this.root.querySelector<HTMLElement>('[data-action="goal"]')?.focus();
+        return;
+      }
+      // Re-rendering would move focus off the toggle; only the open state changes.
+      this.root.dataset.goalOpen = String(this.goalOpen);
+      target.closest<HTMLButtonElement>("[data-action]")!.setAttribute("aria-expanded", String(this.goalOpen));
+      return;
+    }
     if (action === "exit") { this.leave(); return; }
     if (action === "library") { this.goLibrary(); return; }
     if (action === "start" && this.currentPuzzle) {
@@ -588,6 +764,7 @@ export class PuzzleUI {
         gameplay.leave("puzzle-hint");
         this.activeHintLevel = 1;
         this.hintOpen = true;
+        this.goalOpen = false;
         void Promise.resolve(this.options.onHint?.(this.currentPuzzle.id, this.activeHintLevel));
       } else if (this.activeHintLevel < 2) {
         this.activeHintLevel = 2;
@@ -600,11 +777,42 @@ export class PuzzleUI {
     }
   };
 
+  private focusable(): HTMLElement[] {
+    return [...this.root.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex="0"]',
+    )].filter(element => element.tabIndex >= 0 && !element.closest("[hidden], [inert]")
+      && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
+  }
+
+  private isTopmostDialog(): boolean {
+    if (this.root.closest("[inert]")) return false;
+    const zIndex = Number.parseInt(getComputedStyle(this.root).zIndex, 10) || 0;
+    return ![...document.querySelectorAll<HTMLElement>('[aria-modal="true"], dialog[open]')].some(dialog => {
+      if (dialog === this.root || dialog.contains(this.root) || dialog.closest("[hidden], [inert]")) return false;
+      const style = getComputedStyle(dialog);
+      if (style.visibility === "hidden" || !dialog.getClientRects().length) return false;
+      const otherZIndex = Number.parseInt(style.zIndex, 10) || 0;
+      return dialog.matches(":modal") || this.root.contains(dialog) || otherZIndex > zIndex
+        || (otherZIndex === zIndex && !!(this.root.compareDocumentPosition(dialog) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+  }
+
   private readonly handleKeydown = (event: KeyboardEvent): void => {
-    if (event.key === "Escape" && this.screen !== "playing") {
+    if (this.root.hidden || this.screen === "playing") return;
+    if ((event.key !== "Escape" && event.key !== "Tab") || !this.isTopmostDialog()) return;
+    if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       if (this.screen === "library") this.leave();
       else this.goLibrary();
+    } else if (event.key === "Tab") {
+      event.stopPropagation();
+      const items = this.focusable();
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      if (index < 0 || (event.shiftKey ? index === 0 : index === items.length - 1)) {
+        event.preventDefault();
+        (items[event.shiftKey ? items.length - 1 : 0] ?? this.root).focus();
+      }
     }
   };
 }

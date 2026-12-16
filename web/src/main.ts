@@ -706,7 +706,9 @@ async function bootstrap(): Promise<void> {
     const title = gameModeRuntime?.mode === "stage"
       ? I18nManager.t("lobby.stage_label", { stage: gameModeRuntime.stageNumber })
       : I18nManager.t("lobby.mode_2p_short");
-    return `${title} · ${I18nManager.t("ingame.turn_white")} ${counts.white} / ${I18nManager.t("ingame.turn_black")} ${counts.black}`;
+    const white = gameModeRuntime?.mode === "stage" ? uiText("seatSelf") : I18nManager.t("ingame.turn_white");
+    const black = gameModeRuntime?.mode === "stage" ? uiText("seatOther") : I18nManager.t("ingame.turn_black");
+    return `${title} · ${white} ${counts.white} / ${black} ${counts.black}`;
   };
   menuRuntime.getPendingStagePoints = () => PLATFORM.features.solo && soloRun && soloRun.phase !== "ended" ? soloRunPayout(soloRun) : gameModeRuntime?.mode === "stage"
     ? computeStageRunPayout(stageRunPoints.lastClearedStage) - computeStageRunPayout((stageRunPoints.startedAtStage ?? 1) - 1)
@@ -1300,7 +1302,7 @@ async function bootstrap(): Promise<void> {
           : queueTurnLaunch(turnRuntime, launchRequest);
         if (accepted.accepted) {
           clearStageTip();
-          if (gameMode === "tutorial") tutorialManager.recordPracticeShot(request.normalizedPower);
+          if (gameMode === "tutorial") tutorialManager.recordPracticeShot(request.normalizedPower, binding?.instance.type);
           if (gameMode === "stage") prompt.hidden = true;
           if (gameMode === "stage" && binding?.instance.side === "white") {
             if (shotResult.textContent) clearShotResult();
@@ -2732,7 +2734,7 @@ async function bootstrap(): Promise<void> {
       showStageOffer(completedStage, runCardState, upgradeCards, selectUpgradeCard, null);
     } else {
       showMatchResult(matchRuntime, winner, gameMode, completedStage, restartAfterResult, [], null,
-        gameMode === "online" || (gameMode === "stage" && winner === "black") ? () => returnToMainMenu(menuRuntime, true) : null,
+        gameMode === "hotseat" || gameMode === "online" || (gameMode === "stage" && winner === "black") ? () => returnToMainMenu(menuRuntime, true) : null,
         gameMode === "online" ? onlineRuntime?.mySide ?? null : null);
     }
     if (gameMode === "stage" && !soloLastShot?.byAI && shotResult.textContent) matchRuntime.winnerHeading.after(shotResult);
@@ -2826,17 +2828,19 @@ async function bootstrap(): Promise<void> {
             saveState:!weeklyAccountAttempt ? "none" : weeklySaveError ? "error" : weeklySavePending || weeklyActionPendingCount > 0 || !!weeklyPendingAction || !!weeklyPendingAckEvent ? "pending" : "none",
           }, {title:c.title,account:c.account,practice:c.practiceStatus,playing:c.playing,choosing:c.choosing,finished:c.finished,allCleared:c.allCleared,score:c.hudScore,pending:c.pendingStatus,error:c.errorStatus});
         } else if (!weeklyHud.element.hidden) weeklyHud.element.hidden = true;
-        if (activePuzzle && gameModeRuntime?.mode === "puzzle") {
+        sceneRuntime.scene.onAfterRender = () => {
+          if (!activePuzzle || gameModeRuntime?.mode !== "puzzle") return;
           puzzleUI?.updateMarkers(activePuzzle.pieces.flatMap((piece) => {
             const binding = physicsRuntime.pieces.get(piece.id);
-            if (!binding || (!piece.protected && !activePuzzle!.required.requiredFallIds.includes(piece.id))) return [];
-            const position = binding.body.translation();
-            const projected = new Vector3(position.x, position.y + 0.2, position.z).project(sceneRuntime.camera);
+            const mesh = sceneRuntime.pieceMeshes.get(piece.id);
+            if (!binding || !mesh?.visible || (!piece.protected && !activePuzzle!.required.requiredFallIds.includes(piece.id))) return [];
+            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+            const projected = mesh.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(mesh.matrixWorld).project(sceneRuntime.camera);
             if (projected.z < -1 || projected.z > 1) return [];
             return [{ id: piece.id, x: (projected.x + 1) / 2, y: (1 - projected.y) / 2,
               role: piece.protected ? "protect" as const : "target" as const, label: "" }];
-          }));
-        }
+          }), sceneRuntime.renderer.domElement);
+        };
         onlineRuntime?.update(now);
         onlineSelfTestRuntime?.updatePeers(now);
       },

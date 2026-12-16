@@ -96,6 +96,7 @@ export class TutorialManager {
   private gestureElement: SVGSVGElement | null = null;
   private nextControl: HTMLElement | null = null;
   private kingSwapped = false;
+  private lastShotPieceType: PieceInstance["type"] | null = null;
   private readonly guidePoint = new Vector3();
   private coachResizeObserver: ResizeObserver | null = null;
   private onStepCompletedCallback: ((nextStep: number) => Promise<void>) | null = null;
@@ -147,7 +148,8 @@ export class TutorialManager {
   public get stepCount(): number { return this.tutorialType === "basic" ? 3 : 5; }
   public get isMatchStep(): boolean { return this.isActive && !this.powerPractice && this.currentStep === this.stepCount; }
 
-  public recordPracticeShot(power: number): void {
+  public recordPracticeShot(power: number, pieceType?: PieceInstance["type"]): void {
+    if (this.isActive && !this.isTransitioning) this.lastShotPieceType = pieceType ?? null;
     if ((this.powerPractice || this.quickIntro) && this.isActive && !this.isTransitioning) this.practicePower = power;
   }
 
@@ -169,6 +171,7 @@ export class TutorialManager {
     this.lastFailedPracticePercent = null;
     this.practiceModalCleanup?.(); this.practiceModalCleanup = null;
     this.kingSwapped = false;
+    this.lastShotPieceType = null;
     this.gestureElement?.remove();
     this.gestureElement = null;
     this.nextControl?.classList.remove("tutorial-next-control");
@@ -392,6 +395,9 @@ export class TutorialManager {
         return { cleared: hadWhiteHitBlack || remainingBlackPieceCount === 0 };
 
       case 2:
+        if (this.lastShotPieceType !== "Knight") {
+          return { cleared: false, hint: I18nManager.t("tutorial.adv_step2_mission") };
+        }
         return { cleared: hadWhiteHitBlack || remainingBlackPieceCount === 0 };
 
       case 3:
@@ -408,6 +414,9 @@ export class TutorialManager {
         return { cleared: hadWhiteHitBlack || remainingBlackPieceCount === 0 };
 
       case 4:
+        if (!this.kingSwapped) {
+          return { cleared: false, hint: I18nManager.t("tutorial.adv_step4_mission") };
+        }
         return { cleared: remainingBlackPieceCount === 0 };
 
       case 5:
@@ -467,12 +476,13 @@ export class TutorialManager {
     await new Promise(r => setTimeout(r, 1200));
     if (!this.isActive || this.generation !== generation) return;
     this.kingSwapped = false;
+    this.lastShotPieceType = null;
     this.practicePower = null;
     await this.onStepCompletedCallback?.(this.currentStep);
     if (this.generation === generation) {
       this.isTransitioning = false;
       this.renderCoachOverlay();
-      if (hint && this.quickIntro) this.showFailureHint(hint);
+      if (hint && (this.quickIntro || this.tutorialType === "advanced")) this.showFailureHint(hint);
     }
   }
 

@@ -48,7 +48,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "multiOutClean": "한 수로 상대 말 {enemy}개 장외", "multiOutTrade": "상대 말 {enemy}개 장외 · 내 말 {own}개 장외",
       "practice": "약한 샷 연습", "practiceTitle": "파워 조절 연습", "practiceGoal": "30~50% 세기로 한 번 발사해 보세요. 장외시킬 필요는 없습니다.",
       "practiceGuide": "조금만 당기면 약한 샷입니다. 말 쪽으로 되돌리면 세기가 줄어듭니다.", "practiceSuccess": "원하는 세기로 발사했습니다!", "practiceRetry": "다시 연습", "practiceExit": "연습 끝내기", "menu": "메뉴로",
-      "pawnRisk": "{power}에서 놓아 내 폰을 지켜 보세요.",
+      "pawnRisk": "{power}에서 놓아 내 폰이 판에 남게 하세요.",
       "missedPawn": "검은 폰에 닿지 않았어요. 방향과 당긴 거리를 조절해 보세요.",
       "pawnStillOn": "검은 폰에 맞았지만 판에 남았어요. 조금 더 세게 쳐 보세요.",
       "tryGentler": "이번에는 조금 덜 당겨서 내 폰을 남겨 보세요.",
@@ -132,7 +132,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "설정",
-      "sound": "소리와 화면",
+      "sound": "소리",
       "language": "언어",
       "bgm": "배경음악",
       "sfx": "효과음",
@@ -241,7 +241,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "progress_use_server": "기기 기록 백업 후 서버 기록 사용",
       "progress_retry_save": "저장 다시 시도",
       "nav_about": "소개·문의",
-      "nav_guide": "조작법·규칙",
+      "nav_guide": "조작법과 규칙",
       "nav_tiers": "티어",
       "pw_signup_label": "비밀번호 (6자 이상)",
       "nickname_placeholder": "알까기마스터",
@@ -339,7 +339,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "demo_cleared_1": "데모의 모든 단계를 클리어하셨습니다.",
       "demo_cleared_2": "플레이해 주셔서 감사합니다.",
       "stage_ended": "{stage}단계 종료",
-      "points_earned": "획득 포인트 : {points}점",
+      "points_earned": "획득 포인트: {points}점",
       "go_to_main": "메인으로 이동",
       "disconnected_title": "상대와 연결이 끊겨 대국이 종료되었습니다",
       "return_menu_failed": "메뉴로 돌아가지 못했습니다."
@@ -582,7 +582,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "Settings",
-      "sound": "Sound & display",
+      "sound": "Sound",
       "language": "Language",
       "bgm": "Music (BGM)",
       "sfx": "Effects (SFX)",
@@ -1031,7 +1031,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "設定",
-      "sound": "音と画面",
+      "sound": "音",
       "language": "言語",
       "bgm": "BGM",
       "sfx": "効果音",
@@ -1238,7 +1238,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "demo_cleared_1": "すべてのステージをクリアしました。",
       "demo_cleared_2": "プレイしていただきありがとうございます。",
       "stage_ended": "ステージ {stage} 終了",
-      "points_earned": "獲得ポイント : {points} P",
+      "points_earned": "獲得ポイント: {points} P",
       "go_to_main": "メインへ移動",
       "disconnected_title": "相手との接続が切断されたため、対局が終了しました",
       "return_menu_failed": "メニューに戻れませんでした。"
@@ -1480,7 +1480,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "设置",
-      "sound": "声音与画面",
+      "sound": "声音",
       "language": "语言",
       "bgm": "背景音乐",
       "sfx": "游戏音效",
@@ -1687,7 +1687,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "demo_cleared_1": "您已通关全部试玩关卡。",
       "demo_cleared_2": "感谢您的体验！",
       "stage_ended": "第 {stage} 关结束",
-      "points_earned": "获得积分 : {points} 分",
+      "points_earned": "获得积分: {points} 分",
       "go_to_main": "返回主界面",
       "disconnected_title": "与对手连接中断，对局已结束。",
       "return_menu_failed": "返回菜单失败。"
@@ -1840,7 +1840,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "actual": "Tatsächlich auf diesem Bildschirm", "limited": "Durch Bildschirmgröße begrenzt", "sameDistance": "Für volle Kraft ist dieselbe Zugdistanz nötig. Für feinere schwache Schüsse mit der Maus im Klassikmodus wähle Standard oder Präzise.",
       "unavailable": "Der Bildschirmrand verhindert in dieser Richtung volle Kraft. Versuche eine andere Richtung oder eine kürzere Distanz.",
       "redDotUnavailable": "Unter dem roten Punkt ist zu wenig Platz für volle Kraft. Wähle eine kürzere Distanz.",
-      "hint": "Ziehe nur ein wenig für einen schwächeren Schuss. Bewege die Maus zurück zur Figur, um die Kraft zu verringern."
+      "hint": "Ziehe nur ein wenig für einen schwächeren Schuss. Bewege Finger oder Maus zurück zur Figur, um die Kraft zu verringern."
     },
     "feedback": {
       "multiOutClean": "{enemy} gegnerische Figuren vom Brett gestoßen!", "multiOutTrade": "Vom Brett · Gegner: {enemy} · du: {own}",
@@ -1929,7 +1929,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "Einstellungen",
-      "sound": "Ton & Anzeige",
+      "sound": "Ton",
       "language": "Sprache",
       "bgm": "Musik (BGM)",
       "sfx": "Effekte (SFX)",
@@ -1992,7 +1992,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "mode_tutorial": "Tutorial",
       "mode_tutorial_advanced": "Erweitertes\nTutorial",
       "mode_stage": "Etappen-Modus (PVE)",
-      "mode_puzzle": "Puzzle-Herausforderungen",
+      "mode_puzzle": "Puzzle-Heraus\u00ADforde\u00ADrungen",
       "mode_online": "Online-Ranglistenkampf",
       "mode_2p": "2 Spieler (Lokal)",
       "classic_mmr": "Klassik-MMR",
@@ -2378,7 +2378,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "Paramètres",
-      "sound": "Son et affichage",
+      "sound": "Son",
       "language": "Langue",
       "bgm": "Musique (BGM)",
       "sfx": "Effets (SFX)",
@@ -2827,7 +2827,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "Ajustes",
-      "sound": "Sonido y pantalla",
+      "sound": "Sonido",
       "language": "Idioma",
       "bgm": "Música (BGM)",
       "sfx": "Efectos (SFX)",
@@ -2890,7 +2890,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "mode_tutorial": "Tutorial",
       "mode_tutorial_advanced": "Tutorial\nAvanzado",
       "mode_stage": "Modo Etapas (PVE)",
-      "mode_puzzle": "Desafíos de rompecabezas",
+      "mode_puzzle": "Desafíos de rompe\u00ADcabezas",
       "mode_online": "Batalla Clasificatoria",
       "mode_2p": "2 Jugadores (Local)",
       "classic_mmr": "MMR Clásico",
@@ -3026,7 +3026,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "stage_end_btn": "Terminar y ver resultado",
       "abandon_stage_points_desc": "Si sales ahora, perderás la recompensa acumulada en este desafío ({points} P).",
       "continue_btn": "Continuar",
-      "billiards_mode": "Villar",
+      "billiards_mode": "Billar",
       "classic_mode": "Clásico",
       "launch": "Apuntar",
       "strike_select": "Punto de Golpe",
@@ -3187,7 +3187,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "actual": "Фактически на этом экране", "limited": "Ограничено размером экрана", "sameDistance": "Для полной силы требуется одинаковая дистанция оттягивания. Чтобы точнее выполнять слабые удары мышью в классическом режиме, выберите «Стандартная» или «Точная».",
       "unavailable": "Край экрана не позволяет достичь полной силы в этом направлении. Попробуйте другое направление или меньшую дистанцию.",
       "redDotUnavailable": "Под красной точкой недостаточно места для полной силы. Выберите меньшую дистанцию.",
-      "hint": "Слегка оттяните для слабого удара. Верните указатель к фигуре, чтобы уменьшить силу."
+      "hint": "Слегка оттяните для слабого удара. Верните палец или указатель к фигуре, чтобы уменьшить силу."
     },
     "feedback": {
       "multiOutClean": "Фигуры соперника за бортом: {enemy}!", "multiOutTrade": "За бортом · соперник: {enemy} · у вас: {own}",
@@ -3276,7 +3276,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "Настройки",
-      "sound": "Звук и экран",
+      "sound": "Звук",
       "language": "Язык",
       "bgm": "Музыка (BGM)",
       "sfx": "Эффекты (SFX)",
@@ -3339,12 +3339,12 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "mode_tutorial": "Обучение",
       "mode_tutorial_advanced": "Продвинутое\nобучение",
       "mode_stage": "Режим Этапов (PVE)",
-      "mode_puzzle": "Головоломки",
+      "mode_puzzle": "Голово\u00ADломки",
       "mode_online": "Рейтинговая Онлайн-Битва",
       "mode_2p": "2 Игрока (Локально)",
       "classic_mmr": "Классический MMR",
       "strategy_mmr": "Стратегический MMR",
-      "win_draw_loss": "{wins}П {draws}Н {losses}П",
+      "win_draw_loss": "{wins}В {draws}Н {losses}П",
       "stage_modal_title": "Битвы по Этапам",
       "stage_label": "Этап {stage}",
       "stage_tab_stages": "Выбор Этапа",
@@ -3725,7 +3725,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
     },
     "common": {
       "settings": "Configurações",
-      "sound": "Som e tela",
+      "sound": "Som",
       "language": "Idioma",
       "bgm": "Música (BGM)",
       "sfx": "Efeitos (SFX)",

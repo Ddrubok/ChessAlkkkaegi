@@ -498,7 +498,7 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
   else delete panel.dataset.portal;
 
   if (!progressStorage.ready) {
-    panel.innerHTML = `<h1 id="main-menu-title">${escapeHtml(I18nManager.t("lobby.progress_title"))}</h1><p role="status">${escapeHtml(progressStorage.status)}</p><button type="button" id="progress-retry">${escapeHtml(I18nManager.t("lobby.progress_retry"))}</button>${progressStorage.conflict ? `<button type="button" id="progress-use-server">${escapeHtml(I18nManager.t("lobby.progress_use_server"))}</button>` : ''}${PLATFORM.features.solo ? '' : `<button type="button" id="progress-signout">${escapeHtml(I18nManager.t("common.logout"))}</button>`}`;
+    panel.innerHTML = `<h1 id="main-menu-title">${escapeHtml(I18nManager.t("lobby.progress_title"))}</h1><p role="status">${escapeHtml(progressStorage.status)}</p>${progressStorage.conflict && !PLATFORM.features.solo ? '' : `<button type="button" id="progress-retry">${escapeHtml(I18nManager.t("lobby.progress_retry"))}</button>`}${progressStorage.conflict ? `<button type="button" id="progress-use-server">${escapeHtml(I18nManager.t("lobby.progress_use_server"))}</button>` : ''}${PLATFORM.features.solo ? '' : `<button type="button" id="progress-signout">${escapeHtml(I18nManager.t("common.logout"))}</button>`}`;
     panel.querySelector("#progress-retry")?.addEventListener("click", () => {
       if (PLATFORM.features.solo) window.location.reload();
       else void progressStorage.retry();
@@ -955,6 +955,8 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
       const mode = button.dataset.gameMode as LobbyMode | undefined;
       if (!mode || runtime.busy || !runtime.ready) return;
       closeSheet(false);
+      // Safari는 누른 버튼에 포커스를 주지 않으므로, 여기서 연 창이 닫힐 때 돌아올 위치를 직접 정한다.
+      button.focus({ preventScroll: true });
       if (mode === "stage") {
         openPveLobbyModal(runtime, (stage) => startLobbyMode(runtime, "stage", stage));
         return;
@@ -1028,7 +1030,7 @@ export function createMainMenu(
     pauseOverlay.querySelector<HTMLElement>("[data-pause-context]")!.textContent = runtime.getLocalMatchSummary?.() ?? I18nManager.t(runtime.isStageMatch?.() ? "lobby.mode_stage_short" : "lobby.mode_2p_short");
     pauseResume.textContent = I18nManager.t("ingame.continue_btn");
     pauseOverlay.querySelector<HTMLElement>("[data-pause-settings]")!.textContent = I18nManager.t("common.settings");
-    pauseOverlay.querySelector<HTMLElement>("[data-pause-guide]")!.textContent = I18nManager.t("lobby.footer_tutorial");
+    pauseOverlay.querySelector<HTMLElement>("[data-pause-guide]")!.textContent = I18nManager.t("lobby.nav_guide");
     pauseOverlay.querySelector<HTMLElement>("[data-pause-return]")!.textContent = I18nManager.t("ingame.menu_btn");
   };
 

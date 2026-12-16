@@ -8,6 +8,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { createServer } from "vite";
+import "./headless-browser-env.mjs";
 
 const webRoot = fileURLToPath(new URL("../..", import.meta.url));
 const vite = await createServer({
@@ -494,8 +495,8 @@ try {
       JSON.stringify(defeatCopy) ===
         JSON.stringify({
           kicker: "대국 종료",
-          heading: "스테이지 7 종료",
-          detailLines: ["획득 포인트 : 21점"],
+          heading: "7단계 패배",
+          detailLines: ["획득 포인트: 21점"],
           buttonLabel: "메인으로 이동",
         }) &&
       JSON.stringify(completionCopy) ===
@@ -503,7 +504,7 @@ try {
           kicker: null,
           heading: "축하합니다.",
           detailLines: [
-            "데모 버전 스테이지를 전부 클리어하셨습니다.",
+            "데모의 모든 단계를 클리어하셨습니다.",
             "플레이해 주셔서 감사합니다.",
           ],
           buttonLabel: "메인으로 이동",

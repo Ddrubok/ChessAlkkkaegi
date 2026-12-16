@@ -8,7 +8,7 @@
   background: transparent;
   pointer-events: none;
 }
-.puzzle-ui-overlay[data-screen="playing"][data-hint-open="true"] {
+.puzzle-ui-overlay[data-screen="playing"]:is([data-hint-open="true"], [data-goal-open="true"]) {
   background: #0b13234d;
 }
 .puzzle-ui-overlay[data-screen="playing"] .puzzle-ui-playing,
@@ -84,9 +84,25 @@
 .puzzle-ui-mastery-slot[hidden] { display: none; }
 .puzzle-ui-mastery-slot .mastery-hud-objective { position: static; top: auto; max-width: min(360px, 100%); }
 .puzzle-ui-marker-layer { position: absolute; inset: 0; pointer-events: none; }
-.puzzle-ui-marker { position: absolute; display: block; transform: translate(-50%, -100%); color: #f5ce83; font: 800 18px/1 system-ui, sans-serif; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+.puzzle-ui-marker { position: absolute; display: block; transform: translate(-50%, -50%); color: #f5ce83; font: 800 18px/1 system-ui, sans-serif; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
 .puzzle-ui-marker-protect { color: #67e8f9; }
 .puzzle-ui-marker-target { color: #fca5a5; }
+/* 가로 화면에서 퍼즐 HUD(목표·남은 샷·힌트·오류·숙련도)는 왼쪽 위를 덮고, 그 아래 왼쪽 칸은 타점 패널·세기 표시가 쓴다.
+   말 정보는 하단 독이 비워 둔 오른쪽 폭에서 퍼즐 HUD 아래에 둔다. */
+@media (orientation: landscape) {
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) {
+    --puzzle-identity-top: max(calc(var(--game-board-top) + 6px), calc(var(--puzzle-goal-bottom, 0px) + 6px));
+  }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .piece-identity {
+    top: var(--puzzle-identity-top);
+    left: auto;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    max-width: min(250px, calc(var(--game-dock-right) - max(12px, env(safe-area-inset-right, 0px))));
+    max-height: calc(100% - var(--puzzle-identity-top) - var(--game-dock-bottom));
+    overflow: auto;
+    box-sizing: border-box;
+  }
+}
 .puzzle-ui-hud-hint { order: 2; align-self: center; max-width: min(540px, 86vw); margin: 0 auto; padding: 9px 12px; border: 1px solid #f5ce83; border-radius: 8px; color: #fff3c4; background: #0b1323e6; box-shadow: 0 6px 14px #0005; font-size: 12px; line-height: 1.4; text-align: center; pointer-events: none; }
 .puzzle-ui-result-heading { padding: 16px 0 20px; text-align: center; }
 .puzzle-ui-result-heading [data-result-icon] { display: block; width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; color: #0f172a; background: #f5ce83; font: 900 34px/52px system-ui, sans-serif; }
@@ -120,21 +136,136 @@
   .puzzle-ui-hud-bottom button { min-height: 32px; padding: 6px 9px; font-size: 12px; }
 }
 
-/* Keep puzzle information outside the board already reserved by the game HUD. */
-@media (max-width: 780px) and (orientation: portrait) {
+.puzzle-ui-btn-icon, .puzzle-ui-goal-toggle { display: none; }
+
+/* Small screens: the status rows and one information slot sit outside the board reservation.
+   Portrait stacks them above the board; short landscape keeps one top row and puts the rest in the right rail. */
+@media (max-width: 780px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
   .puzzle-ui-playing { gap: 6px; }
-  .puzzle-ui-hud-bottom { align-self: stretch; max-width: none; margin-top: 40px; flex-wrap: nowrap; }
-  .puzzle-ui-hud-bottom button { flex: 1; min-width: 0; }
-  .puzzle-ui-hud-top { display: flex; flex-wrap: nowrap; gap: 6px; }
-  .puzzle-ui-hud-top > div:first-child { flex: 1; padding: 6px 8px; }
-  .puzzle-ui-hud-stats { flex-direction: column; flex-shrink: 0; margin-top: 0; gap: 4px; }
+  .puzzle-ui-hud-bottom { max-width: none; margin-top: 0; flex-wrap: nowrap; gap: 4px; }
+  .puzzle-ui-hud-bottom button { flex: none; min-height: 44px; padding: 0; }
+  .puzzle-ui-hud-bottom .puzzle-ui-btn-icon { display: inline; font-size: 18px; line-height: 1; }
+  .puzzle-ui-hud-bottom .puzzle-ui-btn-label { display: none; }
+  .puzzle-ui-hud-top > div.puzzle-ui-goal { max-width: none; }
+  .puzzle-ui-hud-top .puzzle-ui-goal strong { min-width: 0; padding-right: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .puzzle-ui-hud-top [data-target] { display: none; }
+  .puzzle-ui-overlay[data-goal-open="true"] .puzzle-ui-hud-top [data-target] { display: block; position: absolute; z-index: 1; box-sizing: border-box; padding: 8px 10px; border: 1px solid #4c6281; border-radius: 9px; background: #0b1323f2; box-shadow: 0 6px 14px #0005; font-size: 12px; white-space: normal; }
+  .puzzle-ui-hud .puzzle-ui-goal-toggle { display: block; position: absolute; height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; pointer-events: auto; }
+  .puzzle-ui-goal-toggle::after { content: "▾"; position: absolute; right: 9px; color: #f5ce83; font-size: 14px; line-height: 17px; }
+  .puzzle-ui-goal-toggle[aria-expanded="true"]::after { content: "▴"; }
+  .puzzle-ui-goal-toggle:focus-visible { outline: 2px solid #f5ce83; outline-offset: -2px; }
   .puzzle-ui-hud-stats span { padding: 5px 6px; font-size: 11px; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])):has(> .piece-identity:not([hidden])) .puzzle-ui-mastery-slot { visibility: hidden; }
+  /* Hints, the objective and errors open over the information slot; the card returns when they close. */
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden]):is([data-hint-open="true"], [data-goal-open="true"])) > .piece-identity,
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden]) > .puzzle-ui-playing > [data-action-error]:not([hidden])) > .piece-identity { visibility: hidden; }
+}
+
+@media (max-width: 780px) and (orientation: portrait) {
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) {
+    --puzzle-info-slot: 46px;
+    --puzzle-slot-top: calc(var(--puzzle-status-bottom, 107px) + 6px);
+    --game-board-top: calc(var(--puzzle-slot-top) + var(--puzzle-info-slot) + 6px);
+  }
+  .puzzle-ui-playing { padding-top: calc(52px + env(safe-area-inset-top, 0px)); }
+  .puzzle-ui-hud-bottom { position: absolute; top: max(3px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); }
+  .puzzle-ui-hud-bottom button { width: clamp(36px, calc((100vw - 226px) / 3), 44px); }
+  .puzzle-ui-hud-top { display: flex; flex-wrap: wrap; gap: 4px; position: relative; }
+  .puzzle-ui-hud-top > div.puzzle-ui-goal { flex: 1 1 100%; padding: 4px 8px; }
+  .puzzle-ui-overlay[data-goal-open="true"] .puzzle-ui-hud-top [data-target] { top: calc(100% + 6px); left: 0; right: 0; }
+  .puzzle-ui-hud .puzzle-ui-goal-toggle { top: calc(52px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; }
+  .puzzle-ui-goal-toggle::after { top: 5px; }
+  .puzzle-ui-hud-stats { flex: 1 1 100%; flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; min-width: 0; margin-top: 0; gap: 4px; }
+  .puzzle-ui-hud-stats [data-shots] { flex: 0 0 auto; white-space: nowrap; }
+  .puzzle-ui-hud-stats [data-protected] { min-width: 0; overflow-wrap: anywhere; }
+  .puzzle-ui-mastery-slot { position: absolute; top: var(--puzzle-slot-top); left: 12px; right: 12px; }
+  .puzzle-ui-overlay:is([data-hint-open="true"], [data-goal-open="true"]) .puzzle-ui-mastery-slot,
+  .puzzle-ui-playing:has(> [data-action-error]:not([hidden])) .puzzle-ui-mastery-slot { visibility: hidden; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) > .piece-identity {
+    top: var(--puzzle-slot-top);
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    max-width: none;
+    box-sizing: border-box;
+  }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) > .piece-identity span { display: inline; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) > .piece-identity[open] {
+    max-height: calc(100% - var(--puzzle-slot-top) - var(--game-hud-height));
+    overflow: auto;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .puzzle-ui-playing { gap: 6px; }
-  .puzzle-ui-hud-top { display: flex; flex-wrap: nowrap; }
-  .puzzle-ui-hud-top > div:first-child { max-width: min(240px, 32vw); }
-  .puzzle-ui-hud-top [data-target] { white-space: normal; }
-  .puzzle-ui-hud-stats { flex-direction: column; margin-top: 0; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) {
+    --game-board-top: calc(50px + env(safe-area-inset-top, 0px));
+    --puzzle-slot-top: calc(var(--puzzle-status-bottom, 114px) + 6px);
+    --puzzle-rail: calc(var(--game-dock-right) - max(12px, env(safe-area-inset-right, 0px)));
+    /* Same compact dock the stage and hotseat use on short screens; the right rail keeps its width. */
+    --game-hud-height: calc(112px + env(safe-area-inset-bottom, 0px));
+    --game-dock-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) > .game-canvas { width: calc(100% - env(safe-area-inset-left, 0px) - var(--game-dock-right)); }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .strike-action-bar,
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .classic-cancel-control { min-height: 48px; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .strike-action-bar { padding: 2px; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .strike-action-bar button,
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .classic-cancel-btn { min-height: 44px; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .aim-parameters,
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .king-swap-banner {
+    bottom: calc(var(--game-dock-bottom) + 62px);
+    padding: 4px 8px;
+  }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .aim-power { bottom: calc(var(--game-dock-bottom) + 62px); }
+  .puzzle-ui-playing {
+    /* The goal sits between the measured input-mode toggle and action buttons, whatever the pointer type. */
+    --puzzle-goal-left: max(12px, env(safe-area-inset-left, 0px), calc(var(--puzzle-goal-start) + 8px));
+    --puzzle-goal-right: calc(var(--puzzle-goal-end) + 8px);
+    padding: calc(3px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+  }
+  .puzzle-ui-hud-bottom { min-height: 44px; }
+  .puzzle-ui-hud-bottom button { width: 44px; }
+  .puzzle-ui-hud-top { display: block; }
+  .puzzle-ui-hud-top > div.puzzle-ui-goal { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: var(--puzzle-goal-left); right: var(--puzzle-goal-right); padding: 6px 8px; }
+  .puzzle-ui-hud .puzzle-ui-goal-toggle { top: calc(3px + env(safe-area-inset-top, 0px)); left: var(--puzzle-goal-left); right: var(--puzzle-goal-right); }
+  .puzzle-ui-goal-toggle::after { top: 12px; }
+  /* The objective opens over the top of the board, aligned with the board's left edge. */
+  .puzzle-ui-overlay[data-goal-open="true"] .puzzle-ui-hud-top [data-target] {
+    top: calc(100% + 12px);
+    left: calc(max(12px, env(safe-area-inset-left, 0px)) - var(--puzzle-goal-left));
+    width: calc(100vw - env(safe-area-inset-left, 0px) - var(--game-dock-right) - 24px);
+  }
+  .puzzle-ui-hud-stats { position: absolute; top: var(--game-board-top); right: max(12px, env(safe-area-inset-right, 0px)); width: var(--puzzle-rail); flex-direction: column; align-items: stretch; flex-wrap: nowrap; margin-top: 0; gap: 4px; }
+  .puzzle-ui-playing > .puzzle-ui-hud-hint, .puzzle-ui-playing > .puzzle-ui-action-error {
+    align-self: center;
+    max-width: min(540px, calc(100vw - env(safe-area-inset-left, 0px) - var(--game-dock-right) - 24px));
+    transform: translateX(calc((env(safe-area-inset-left, 0px) - max(12px, env(safe-area-inset-left, 0px)) - var(--puzzle-rail)) / 2));
+  }
+  .puzzle-ui-mastery-slot { position: absolute; top: var(--puzzle-slot-top); right: max(12px, env(safe-area-inset-right, 0px)); width: var(--puzzle-rail); }
+  /* When the whole title does not fit beside the toggle, the goal heads the right rail and the objective opens there. */
+  .puzzle-ui-overlay[data-goal-place="rail"] .puzzle-ui-hud-top { position: absolute; top: var(--game-board-top); right: max(12px, env(safe-area-inset-right, 0px)); width: var(--puzzle-rail); display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+  .puzzle-ui-overlay[data-goal-place="rail"] .puzzle-ui-hud-top > div.puzzle-ui-goal { position: relative; top: auto; left: auto; right: auto; width: 100%; min-height: 44px; align-content: center; }
+  .puzzle-ui-overlay[data-goal-place="rail"] .puzzle-ui-hud-stats { position: static; width: auto; }
+  .puzzle-ui-overlay[data-goal-place="rail"] .puzzle-ui-hud .puzzle-ui-goal-toggle { top: var(--game-board-top); left: auto; right: max(12px, env(safe-area-inset-right, 0px)); width: var(--puzzle-rail); }
+  .puzzle-ui-overlay[data-goal-place="rail"] .puzzle-ui-goal-toggle::after { top: 13px; }
+  .puzzle-ui-overlay[data-goal-place="rail"][data-goal-open="true"] .puzzle-ui-hud-top [data-target] { top: calc(100% + 4px); left: 0; width: 100%; }
+  .puzzle-ui-overlay[data-goal-place="rail"][data-goal-open="true"] .puzzle-ui-mastery-slot { visibility: hidden; }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .piece-identity {
+    top: var(--puzzle-slot-top);
+    width: var(--puzzle-rail);
+    max-width: var(--puzzle-rail);
+    max-height: calc(100% - var(--puzzle-slot-top) - 8px - env(safe-area-inset-bottom, 0px));
+  }
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .piece-identity summary { position: sticky; top: 0; background: inherit; }
+}
+
+/* Centre aim feedback between the side docks so it never reaches the piece card in the right column. */
+@media (orientation: landscape) {
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .aim-reachability-feedback {
+    left: var(--game-dock-left);
+    right: var(--game-dock-right);
+    width: fit-content;
+    max-width: min(380px, calc(100% - var(--game-dock-left) - var(--game-dock-right)));
+    margin-inline: auto;
+    transform: none;
+  }
 }

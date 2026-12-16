@@ -49,4 +49,21 @@ try {
     if (!expected) assert.ok(hint.includes(String(displayed)));
   }
   console.log('PASS practice outcomes match displayed 29/30/50/51%');
+  const advanced = new TutorialManager();
+  advanced.isActive = true;
+  advanced.tutorialType = 'advanced';
+  advanced.currentStep = 2;
+  advanced.recordPracticeShot(.4, 'Pawn');
+  assert.equal(advanced.checkStepClear(1, [{ type: 'Pawn' }], true).cleared, false, 'Pawn contact cannot complete the knight lesson');
+  assert.ok(advanced.checkStepClear(0, [], true).hint, 'Wrong piece gets a hint even after knockout');
+  advanced.recordPracticeShot(.4, 'Knight');
+  assert.equal(advanced.checkStepClear(1, [{ type: 'Pawn' }], false).cleared, false, 'Knight must hit the enemy');
+  assert.equal(advanced.checkStepClear(1, [{ type: 'Pawn' }], true).cleared, true);
+  advanced.currentStep = 4;
+  assert.equal(advanced.checkStepClear(0, [], true).cleared, false, 'Knockout without swapping cannot complete the king lesson');
+  assert.ok(advanced.checkStepClear(0, [], true).hint);
+  advanced.showKingSwapFollowup();
+  assert.equal(advanced.checkStepClear(1, [{ type: 'Pawn' }], true).cleared, false, 'Swap still requires knockout');
+  assert.equal(advanced.checkStepClear(0, [], true).cleared, true);
+  console.log('PASS advanced knight and king lessons require the taught piece/action');
 } finally { await vite.close(); }

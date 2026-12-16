@@ -303,7 +303,8 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
           ${TEXT_SCALES.map(scale => `<button type="button" data-text-scale="${scale}" aria-pressed="${displaySettings.textScale === scale}">${Math.round(scale * 100)}%</button>`).join("")}
         </div>
         <div class="display-settings-row"><span id="settings-contrast-label">${escapeHtml(screenCopy[3])}</span><button type="button" id="settings-contrast-toggle" aria-labelledby="settings-contrast-label" aria-pressed="${displaySettings.highContrast}">${escapeHtml(screenCopy[displaySettings.highContrast ? 5 : 6])}</button></div>
-        <div class="display-settings-row"><span id="settings-reduce-motion-label">${escapeHtml(screenCopy[4])}</span><button type="button" id="settings-reduce-motion-toggle" aria-labelledby="settings-reduce-motion-label" aria-pressed="${getMotionPreference()}">${escapeHtml(screenCopy[getMotionPreference() ? 5 : 6])}</button></div>
+        <div class="display-settings-row"><span id="settings-reduce-motion-label">${escapeHtml(screenCopy[4])}</span><button type="button" id="settings-reduce-motion-toggle" aria-labelledby="settings-reduce-motion-label" aria-describedby="settings-motion-description" aria-pressed="${getMotionPreference()}">${escapeHtml(screenCopy[getMotionPreference() ? 5 : 6])}</button></div>
+        <div class="motion-settings"><p id="settings-motion-description">${escapeHtml(effects.description)} ${escapeHtml(effects.system)}</p></div>
         <button type="button" class="display-settings-done" id="settings-display-done">${escapeHtml(screenCopy[7])}</button>
       </section>`;
       content.querySelectorAll<HTMLButtonElement>("[data-text-scale]").forEach(button => button.addEventListener("click", () => {
@@ -357,8 +358,6 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
       `;
 
       // 사운드 컨트롤 핸들러
-      content.insertAdjacentHTML('beforeend', `<section class="motion-settings"><h4>${escapeHtml(effects.title)}</h4><label for="settings-motion-toggle">${escapeHtml(effects.label)}<input id="settings-motion-toggle" type="checkbox" aria-describedby="settings-motion-description" ${getMotionPreference() ? 'checked' : ''}></label><p id="settings-motion-description">${escapeHtml(effects.description)} ${escapeHtml(effects.system)}</p></section>`);
-      content.querySelector<HTMLInputElement>('#settings-motion-toggle')?.addEventListener('change', event => setMotionReduced((event.target as HTMLInputElement).checked));
       const muteToggle = content.querySelector("#settings-mute-toggle") as HTMLInputElement;
       const bgmSlider = content.querySelector("#settings-bgm-slider") as HTMLInputElement;
       const sfxSlider = content.querySelector("#settings-sfx-slider") as HTMLInputElement;
