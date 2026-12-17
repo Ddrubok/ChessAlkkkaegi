@@ -9,6 +9,7 @@ web/docs/
 # 프로젝트 전용 에이전트·스킬 설정은 로컬에만 보관한다
 /.agents/
 /AGENTS.md
+/.mixdog/
 
 # Signing keys
 *.jks
@@ -24,3 +25,6 @@ keystore.properties
 /qa/polyhaven-model-2026-10-28/observed-dist/
 /qa/polyhaven-model-2026-10-28/small/observed-dist/
 /qa/polyhaven-model-2026-10-28/final-zip/
+# check:layout 로비 반응형 검사가 실행할 때마다 새로 쓰는 캡처
+/qa/menu-responsive-2026-11-03/web/
+/qa/menu-responsive-2026-11-03/web-webkit/
