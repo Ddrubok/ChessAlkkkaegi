@@ -120,7 +120,7 @@ export async function startLobbyMode(
   newSoloRun = false,
 ): Promise<void> {
   if (runtime.busy || !runtime.ready || !progressStorage.ready) return;
-  if (PLATFORM.features.solo && mode !== "tutorial" && mode !== "stage" && mode !== "online") return;
+  if (PLATFORM.id === "crazygames" && mode !== "tutorial" && mode !== "stage" && mode !== "online") return;
   if (!PLATFORM.features.online && mode === "online") return;
   if (mode === "stage" && runtime.stageStartIssue) {
     if (!runtime.visible) await returnToMainMenu(runtime);
@@ -212,7 +212,7 @@ export interface MainMenuRuntime {
 }
 
 export function openHotseatMapSelection(runtime: MainMenuRuntime): void {
-  if (PLATFORM.features.solo) return;
+  if (PLATFORM.id === "crazygames") return;
   if (runtime.busy || !runtime.ready || !progressStorage.ready || runtime.closeHotseatMapSelection) return;
   runtime.closeHotseatMapSelection = openHotseatMapMenu(runtime.overlay, {
     selectedMapId: runtime.selectedHotseatMapId,
@@ -516,7 +516,8 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
   const user = runtime.userProfile as UserProfile;
   const shopLogin = runtime.shopLoginSku;
   panel.classList.toggle("lobby-fit", progressStorage.ready && runtime.ready && user !== null && !shopLogin);
-  if (PLATFORM.features.solo) panel.dataset.portal = "crazygames";
+  const isCrazyGames = PLATFORM.id === "crazygames";
+  if (isCrazyGames) panel.dataset.portal = "crazygames";
   else delete panel.dataset.portal;
 
   if (!progressStorage.ready) {
@@ -750,7 +751,6 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
   const maxClearedStage = getMaxClearedStage(runtime.metaRuntime.storage);
   const recommendation = getRecommendation(runtime);
   const heroAsset = safeRuntimeAssetUrl(recommendation.assetId);
-  const isPortal = PLATFORM.features.solo;
   const layoutCopy = lobbyLayoutCopy();
   const settings = escapeHtml(I18nManager.t("common.settings"));
   const accountTitle = escapeHtml(I18nManager.t("lobby.profile_sheet_title"));
@@ -763,15 +763,15 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
   const itchAccountBody = progressStorage.owner
     ? `<p>Signed in as ${escapeHtml(user.nickname)}. Account progress syncs across devices. Stage run upgrades and checkpoints stay in this browser.</p><p>Link your itch.io identity to this account for future itch.io sign-in. Linking does not merge accounts or transfer progress. If this itch.io identity already belongs to another account, linking will fail.</p><button type="button" id="itch-auth-link">Link itch.io to this account</button><button type="button" id="itch-auth-cancel" hidden>Cancel itch.io sign-in</button><p role="status" data-itch-oauth-status aria-live="polite"></p><button type="button" id="btn-logout">${escapeHtml(I18nManager.t("common.logout"))}</button>`
     : `<p>Sign in with itch.io to sync account progress. Your guest stage run upgrades and checkpoints stay in this browser and are not moved to the signed-in account.</p><button type="button" id="itch-auth-sign-in">Sign in with itch.io</button><button type="button" id="itch-auth-cancel" hidden>Cancel itch.io sign-in</button><p role="status" data-itch-oauth-status aria-live="polite"></p><p>Sign in with an existing email account to sync account progress. Guest play stays available. Stage run upgrades and checkpoints stay in this browser. Google sign-in is unavailable here.</p><form id="itch-account-login"><label>Email <input name="email" type="email" autocomplete="email" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button><p role="status" data-itch-auth-status aria-live="polite"></p></form>`;
-  const accountBody = PLATFORM.id === "itch" ? itchAccountBody : isPortal ? "" : `<div class="lobby-profile is-expanded" data-expanded="true">${renderProfilePanel(user, runtime.metaRuntime.state.points, true)}</div><button type="button" data-open-mastery>${escapeHtml(masteryCopy().book)}</button>${PLATFORM.features.online ? `<button type="button" id="menu-ranking-btn">${escapeHtml(I18nManager.t("common.ranking_btn"))}</button><button type="button" id="menu-friends-btn">${escapeHtml(I18nManager.t("common.friends_btn"))}</button>` : ""}${PLATFORM.features.accounts ? `<button type="button" id="btn-logout">${escapeHtml(I18nManager.t("common.logout"))}</button>` : ""}`;
+  const accountBody = PLATFORM.id === "itch" ? itchAccountBody : isCrazyGames ? "" : `<div class="lobby-profile is-expanded" data-expanded="true">${renderProfilePanel(user, runtime.metaRuntime.state.points, true)}</div><button type="button" data-open-mastery>${escapeHtml(masteryCopy().book)}</button>${PLATFORM.features.online ? `<button type="button" id="menu-ranking-btn">${escapeHtml(I18nManager.t("common.ranking_btn"))}</button><button type="button" id="menu-friends-btn">${escapeHtml(I18nManager.t("common.friends_btn"))}</button>` : ""}${PLATFORM.features.accounts ? `<button type="button" id="btn-logout">${escapeHtml(I18nManager.t("common.logout"))}</button>` : ""}`;
   const tutorialBody = `${runtime.onOpenFirstFlick ? `<button type="button" class="lobby-tutorial-choice" data-first-flick>${escapeHtml(soloCopy().quick)}</button>` : ""}<button type="button" class="lobby-tutorial-choice" data-game-mode="tutorial" data-tutorial-type="basic">${escapeHtml(I18nManager.t("lobby.tutorial_basic"))}</button><button type="button" class="lobby-tutorial-choice" data-game-mode="tutorial" data-tutorial-type="advanced">${escapeHtml(I18nManager.t("lobby.tutorial_advanced"))}</button>${runtime.onOpenPowerPractice ? `<button type="button" class="lobby-tutorial-choice" data-power-practice>${escapeHtml(feedbackCopy().practice)}</button>` : ""}`;
-  const tutorialTrigger = `<button type="button" id="menu-tutorial-btn"${isPortal ? ' class="lobby-fit-tutorial"' : ""} aria-haspopup="dialog" aria-controls="lobby-tutorial-dialog">${isPortal ? renderHeaderActions("tutorial", 22) : ""}${tutorialLabel}${isPortal ? renderHeaderActions("chevron", 22) : ""}</button>`;
-  const nav = isPortal ? "" : `<nav class="lobby-fit-nav" aria-label="${escapeHtml(I18nManager.t("lobby.other_modes"))}"><button type="button" data-open-quests${questStorage.view().ready ? "" : " disabled"}><span aria-hidden="true">☷</span>${escapeHtml(layoutCopy.quests)}</button><button type="button" data-open-weekly-challenge>${renderHeaderActions("trophy", 18)}${escapeHtml(weeklyChallengeCopy().title)}</button>${tutorialTrigger}<button type="button" id="menu-more-btn" aria-haspopup="dialog" aria-controls="lobby-more-dialog">${moreLabel}</button></nav>`;
+  const tutorialTrigger = `<button type="button" id="menu-tutorial-btn"${isCrazyGames ? ' class="lobby-fit-tutorial"' : ""} aria-haspopup="dialog" aria-controls="lobby-tutorial-dialog">${isCrazyGames ? renderHeaderActions("tutorial", 22) : ""}${tutorialLabel}${isCrazyGames ? renderHeaderActions("chevron", 22) : ""}</button>`;
+  const nav = isCrazyGames ? "" : `<nav class="lobby-fit-nav" aria-label="${escapeHtml(I18nManager.t("lobby.other_modes"))}"><button type="button" data-open-quests${questStorage.view().ready ? "" : " disabled"}><span aria-hidden="true">☷</span>${escapeHtml(layoutCopy.quests)}</button><button type="button" data-open-weekly-challenge>${renderHeaderActions("trophy", 18)}${escapeHtml(weeklyChallengeCopy().title)}</button>${tutorialTrigger}<button type="button" id="menu-more-btn" aria-haspopup="dialog" aria-controls="lobby-more-dialog">${moreLabel}</button></nav>`;
   const accountButton = `<button type="button" id="menu-account-btn" aria-haspopup="dialog" aria-controls="lobby-account-dialog" aria-label="${accountTitle}"><img src="${escapeHtml(safeRuntimeAssetUrl("lobbyAvatar"))}" alt=""><span class="lobby-header-identity"><strong>${escapeHtml(user.nickname)}</strong><small>${escapeHtml(layoutCopy.account)}</small></span></button>`;
-  const headerActions = isPortal
-    ? `<button type="button" id="menu-privacy-btn" aria-haspopup="dialog" aria-controls="lobby-privacy-dialog">${privacyLabel}</button>${PLATFORM.id === "itch" ? accountButton : ""}`
-    : `${accountButton}${PLATFORM.id === "web" ? `<button type="button" id="menu-shop-btn">${escapeHtml(layoutCopy.shop)}</button>` : ""}`;
-  panel.innerHTML = `<header class="lobby-header"><h1 id="main-menu-title"><span class="lobby-brand-icon" aria-hidden="true">♞</span>${escapeHtml(I18nManager.t("lobby.title"))}</h1><div class="lobby-fit-header-actions">${headerActions}<button type="button" id="menu-sound-btn" aria-label="${settings}" title="${settings}">${renderHeaderActions("gear", 20)}</button></div></header><div data-progress-controls ${progressStorage.saveFailed || progressStorage.masteryPending || progressStorage.bannersPending ? "" : "hidden"}><p data-progress-status role="status">${escapeHtml(progressStorage.status)}</p><button type="button" id="progress-save">${escapeHtml(I18nManager.t("lobby.progress_retry_save"))}</button></div><div class="lobby-fit-body">${renderRecommendationCard(recommendation, heroAsset)}<div class="lobby-fit-mode-area">${renderModeCards(runtime, maxClearedStage)}${isPortal ? tutorialTrigger : ""}</div></div>${nav}<p class="main-menu-status" data-menu-status aria-live="polite"></p>${isPortal ? sheet("privacy", privacyLabel, renderFooterLinks()) + (PLATFORM.id === "itch" ? sheet("account", accountTitle, accountBody) : "") : sheet("account", accountTitle, accountBody)}${sheet("tutorial", tutorialTitle, tutorialBody)}${isPortal ? "" : sheet("more", moreLabel, renderFooterLinks())}`;
+  const headerActions = isCrazyGames
+    ? `<button type="button" id="menu-privacy-btn" aria-haspopup="dialog" aria-controls="lobby-privacy-dialog">${privacyLabel}</button>`
+    : `${accountButton}${PLATFORM.features.accounts ? `<button type="button" id="menu-shop-btn">${escapeHtml(layoutCopy.shop)}</button>` : ""}`;
+  panel.innerHTML = `<header class="lobby-header"><h1 id="main-menu-title"><span class="lobby-brand-icon" aria-hidden="true">♞</span>${escapeHtml(I18nManager.t("lobby.title"))}</h1><div class="lobby-fit-header-actions">${headerActions}<button type="button" id="menu-sound-btn" aria-label="${settings}" title="${settings}">${renderHeaderActions("gear", 20)}</button></div></header><div data-progress-controls ${progressStorage.saveFailed || progressStorage.masteryPending || progressStorage.bannersPending ? "" : "hidden"}><p data-progress-status role="status">${escapeHtml(progressStorage.status)}</p><button type="button" id="progress-save">${escapeHtml(I18nManager.t("lobby.progress_retry_save"))}</button></div><div class="lobby-fit-body">${renderRecommendationCard(recommendation, heroAsset)}<div class="lobby-fit-mode-area">${renderModeCards(runtime, maxClearedStage)}${isCrazyGames ? tutorialTrigger : ""}</div></div>${nav}<p class="main-menu-status" data-menu-status aria-live="polite"></p>${isCrazyGames ? sheet("privacy", privacyLabel, renderFooterLinks()) : sheet("account", accountTitle, accountBody)}${sheet("tutorial", tutorialTitle, tutorialBody)}${isCrazyGames ? "" : sheet("more", moreLabel, renderFooterLinks())}`;
   const openSheet = (name: string): void => {
     const dialog = panel.querySelector<HTMLDialogElement>(`.lobby-fit-dialog[data-lobby-sheet="${name}"]`);
     if (dialog && !dialog.open) {
@@ -796,6 +796,7 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
     closeSheet(false);
     void runtime.onOpenPowerPractice?.();
   });
+  let itchShopSelection: string | undefined;
   for (const dialog of panel.querySelectorAll<HTMLDialogElement>(".lobby-fit-dialog")) {
     dialog.querySelector("[data-lobby-sheet-close]")?.addEventListener("click", async () => {
       if (PLATFORM.id === "itch" && dialog.dataset.lobbySheet === "account" && !await cancelItchAuth()) return;
@@ -807,6 +808,10 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
         return;
       }
       if (!dialog.isConnected || dialog.dataset.restoreFocus === "false") return;
+      if (dialog.dataset.lobbySheet === "account" && itchShopSelection) {
+        renderMainMenu(runtime, itchShopSelection);
+        return;
+      }
       const opener = dialog.dataset.lobbySheet === "account" ? "#menu-account-btn" : dialog.dataset.lobbySheet === "tutorial" ? "#menu-tutorial-btn" : dialog.dataset.lobbySheet === "privacy" ? "#menu-privacy-btn" : "#menu-more-btn";
       panel.querySelector<HTMLButtonElement>(opener)?.focus();
     });
@@ -819,8 +824,13 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
       shopButton.focus({ preventScroll: true });
       openCosmeticShop(runtime.overlay, user.nickname, selected => {
         // Signing in reloads the app. Only carry the preview choice across that reload.
-        runtime.shopLoginSku = selected;
         try { sessionStorage.setItem("ca_shop_return", selected); } catch { /* Storage may be disabled. */ }
+        if (PLATFORM.id === "itch") {
+          itchShopSelection = selected;
+          openSheet("account");
+          return;
+        }
+        runtime.shopLoginSku = selected;
         renderMainMenu(runtime);
       }, sku);
     };
@@ -856,8 +866,8 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
   panel.querySelector<HTMLFormElement>("#itch-account-login")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (PLATFORM.id !== "itch") return;
-    if (!await cancelItchAuth()) return;
     const form = event.currentTarget as HTMLFormElement;
+    if (!await cancelItchAuth()) return;
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     const status = form.querySelector<HTMLElement>("[data-itch-auth-status]");
     const email = form.querySelector<HTMLInputElement>('input[name="email"]')?.value ?? "";
@@ -944,18 +954,18 @@ export function renderMainMenu(runtime: MainMenuRuntime, returnToShop?: string):
     if (PLATFORM.features.accounts) openLogoutConfirm(runtime);
   });
   // Resuming a saved game bypasses the picker. Keep the separate stage/research entry visible.
-  const resumeStage = !PLATFORM.features.solo && !!runtime.getSoloRun?.();
+  const run = runtime.getSoloRun?.();
+  const resumeStage = !isCrazyGames && !!run && run.phase !== "ended";
   if (resumeStage) panel.querySelector<HTMLElement>(".lobby-hero")!.dataset.kind = "resume";
   panel.querySelector("#menu-recommendation-btn")?.addEventListener("click", () => {
     closeSheet(false);
-    if (recommendation.mode === "stage" && !PLATFORM.features.solo && !resumeStage) {
+    if (recommendation.mode === "stage" && !isCrazyGames && !resumeStage) {
       openPveLobbyModal(runtime, (stage) => startLobbyMode(runtime, "stage", stage), recommendation.stage);
     } else {
       void startLobbyMode(runtime, recommendation.mode, recommendation.stage, recommendation.tutorialType);
     }
   });
-  const soloRun = PLATFORM.features.solo ? runtime.getSoloRun?.() : null;
-  if (soloRun && soloRun.phase !== "ended") {
+  if (PLATFORM.features.solo && run && run.phase !== "ended") {
     const end = document.createElement("button"); end.type = "button";
     end.dataset.soloRunEnd = ""; end.textContent = soloRunText("endRun");
     end.addEventListener("click", () => { void runtime.onEndSoloRun?.().catch(error => {

@@ -34,7 +34,6 @@ body[data-solo-opening="true"] #app .mastery-hud-objective {
   line-height: 1.4;
   text-align: center;
 }
-#app:has(> .game-canvas-crazygames) .lobby-modes { grid-template-columns: 1fr; }
 .mastery-hud-objective:has(> [data-shot-result]:not(:empty)) {
   flex-direction: column;
   justify-content: center;

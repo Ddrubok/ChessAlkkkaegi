@@ -1,4 +1,4 @@
-// From web/, run against a staging build with PLAYWRIGHT_MODULE pointing to playwright/index.mjs.
+// From web/, run against dist-staging or dist-itch with PLAYWRIGHT_MODULE pointing to playwright/index.mjs.
 import assert from 'node:assert/strict';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,14 +14,13 @@ const encoded = value => Buffer.from(JSON.stringify(value)).toString('base64url'
 const token = [{ alg: 'HS256', typ: 'JWT' }, { sub: id, exp: Math.floor(Date.now()/1000) + 3600 }, 'fake'].map(encoded).join('.');
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  const page = await browser.newPage({ locale: 'ko-KR', serviceWorkers: 'block' });
-  page.setDefaultTimeout(9000);
+  const context = await browser.newContext({ locale: 'ko-KR', serviceWorkers: 'block' });
+  context.setDefaultTimeout(9000);
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
   let writes = 0, failRead = false;
   const wallet = { balance: 20, owned: [], equipped: [] };
-  await page.routeWebSocket('**/*', ws => ws.close());
-  await page.route('**/*', route => {
+  await context.routeWebSocket('**/*', ws => ws.close());
+  await context.route('**/*', route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin === origin && request.method() === 'GET') {
       const path = resolve(dist, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
@@ -51,6 +50,8 @@ try {
     return reply({}, 404);
   });
 
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin);
   await page.locator('.tutorial-soft-opening').waitFor();
   await page.locator('.return-menu-button').click();
@@ -59,12 +60,23 @@ try {
   const action = page.locator('.shop-action-row .shop-action');
   await page.locator('[data-sku="N01"]').click();
   await action.click();
-  await page.locator('#auth-tab-guest').click();
+  if (await page.locator('#itch-account-login').isVisible()) {
+    await page.locator('#lobby-account-dialog [data-lobby-sheet-close]').click();
+  } else {
+    await page.locator('#auth-tab-guest').click();
+  }
   await page.locator('.shop-item.is-selected[data-sku="N01"]').waitFor();
   await action.click();
-  await page.locator('#login-email-input').fill(user.email);
-  await page.locator('#login-pw-input').fill('local-test-only');
-  await page.locator('#btn-login-submit').click();
+  const login = page.locator('#itch-account-login:visible');
+  if (await login.count()) {
+    await login.locator('input[name=email]').fill(user.email);
+    await login.locator('input[name=password]').fill('local-test-only');
+    await login.locator('button[type=submit]').click();
+  } else {
+    await page.locator('#login-email-input').fill(user.email);
+    await page.locator('#login-pw-input').fill('local-test-only');
+    await page.locator('#btn-login-submit').click();
+  }
   await page.locator('.shop-balance', { hasText: '인장 20' }).waitFor();
   await page.locator('.shop-item.is-selected[data-sku="N01"]').waitFor();
   const buy = async () => {

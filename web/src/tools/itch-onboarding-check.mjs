@@ -22,9 +22,10 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
-  for (const [width, height] of [[800, 450], [390, 844]]) {
-    const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
+  for (const [width, height] of [[800, 450], [390, 844], [1259, 683]]) {
+    const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', serviceWorkers: 'block' });
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await context.routeWebSocket('**/*', socket => socket.close());
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -56,6 +57,30 @@ try {
     await page.reload();
     await page.locator('#menu-recommendation-btn').waitFor();
     assert.equal(await page.locator('.tutorial-itch-sign-in').count(), 0, 'returning guest keeps menu/checkpoint path');
+    const lobby = page.locator('.lobby-fit');
+    const profile = await lobby.locator('#menu-account-btn img').boundingBox();
+    assert.equal(profile?.width, width < 680 ? 36 : 42);
+    assert.match(await lobby.locator('.lobby-hero-media').getAttribute('src'), /assets\/lobby\/hero\.webp$/);
+    const start = await lobby.locator('#menu-recommendation-btn').boundingBox();
+    const panel = await lobby.boundingBox();
+    assert.ok(start && panel && start.y >= panel.y && start.y + start.height <= panel.y + panel.height, 'start visible before scrolling');
+    if (width >= 800) {
+      const row = await lobby.locator('.lobby-mode:visible').evaluateAll(cards => cards.map(card => card.getBoundingClientRect().top));
+      assert.equal(new Set(row).size, 1, 'desktop modes share one row');
+    }
+    for (const mode of ['online', 'puzzle', 'hotseat']) {
+      const card = lobby.locator(`.lobby-mode[data-game-mode="${mode}"]`);
+      assert.ok(await card.isEnabled());
+      const title = await card.locator('.lobby-mode-title').boundingBox();
+      const detail = await card.locator('.lobby-mode-status').boundingBox();
+      assert.ok(title && detail && title.y + title.height <= detail.y, 'mode title above status');
+    }
+    await page.locator('#menu-shop-btn').click();
+    await page.locator('[data-sku="N01"]').click();
+    await page.locator('.shop-action-row .shop-action').click();
+    await page.locator('#lobby-account-dialog[open] #itch-auth-sign-in').waitFor();
+    await page.locator('#lobby-account-dialog [data-lobby-sheet-close]').click();
+    await page.locator('.cosmetic-shop[open] .shop-item.is-selected[data-sku="N01"]').waitFor();
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`PASS itch onboarding ${width}x${height}: direct first flick, guest CTA, board/cancel fit, returning lobby`);

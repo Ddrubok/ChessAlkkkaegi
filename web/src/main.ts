@@ -411,8 +411,9 @@ async function bootstrap(): Promise<void> {
     if (progressReadPractice) await progressStorage.activate(null, null);
   }
   if (!soloSessionOnly) {
-    await questStorage.activate(PLATFORM.features.solo ? null : progressClient, progressOwner);
-    await weeklyChallengeStorage.activate(PLATFORM.features.solo ? null : progressClient, progressOwner);
+    const challengeClient = PLATFORM.id === "crazygames" ? null : progressClient;
+    await questStorage.activate(challengeClient, progressOwner);
+    await weeklyChallengeStorage.activate(challengeClient, progressOwner);
   }
   if (!soloSessionOnly && progressOwner && progressClient) {
     localStorage.setItem("ca_logged_in_user", "true");
@@ -2926,7 +2927,7 @@ async function bootstrap(): Promise<void> {
     mapId,
     newSoloRun = false,
   ): Promise<void> => {
-    if (PLATFORM.features.solo && mode !== "tutorial" && mode !== "stage" && mode !== "online") return;
+    if (PLATFORM.id === "crazygames" && mode !== "tutorial" && mode !== "stage" && mode !== "online") return;
     if (progressReadPractice && mode === "online") return;
     if (!PLATFORM.features.online && mode === "online") return;
     if (gameModeRuntime === null) {
@@ -3879,7 +3880,8 @@ async function bootstrap(): Promise<void> {
     hasIncomingMatch = true;
     await startLobbyMode(menuRuntime, "online");
   }
-  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && shouldOpenFirstFlick && !(deviceRun && soloRun)) {
+  const returningToShop = menuRuntime.overlay.querySelector(".cosmetic-shop[open]");
+  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && !returningToShop && shouldOpenFirstFlick && !(deviceRun && soloRun)) {
     // Invite/Instant Multiplayer take precedence even after the invite is consumed.
     localStorage.setItem("ca_logged_in_user", "true");
     if (!localStorage.getItem("ca_local_nickname")) localStorage.setItem("ca_local_nickname", "Player");

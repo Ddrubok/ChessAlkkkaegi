@@ -16,7 +16,7 @@ function items(value: unknown): string[] {
 // Requests are tied to the active save owner. Never persist a client-provided wallet.
 async function request(method: string, args: Record<string, unknown> = {}): Promise<ShopState> {
   const owner = progressStorage.owner;
-  const client = PLATFORM.id === 'web' && owner && getSupabaseClient();
+  const client = PLATFORM.features.accounts && owner && getSupabaseClient();
   if (!client || !owner) throw new Error('login_required');
   const token = ++revision;
   const { data, error } = await client.rpc(method, { p_expected_user_id: owner, ...args })
@@ -41,7 +41,7 @@ export function equippedInMatch(): string[] {
 }
 
 export async function loadMatchShop(opponentId?: string): Promise<string[]> {
-  const client = PLATFORM.id === 'web' && progressStorage.owner && getSupabaseClient();
+  const client = PLATFORM.features.accounts && progressStorage.owner && getSupabaseClient();
   if (!client) return [];
   if (!opponentId) {
     if (current?.owner === progressStorage.owner) return current.equipment;
