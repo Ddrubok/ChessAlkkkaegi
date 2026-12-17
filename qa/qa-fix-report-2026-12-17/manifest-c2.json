@@ -1,0 +1,363 @@
+{
+ "scope": "c2",
+ "items": [
+  {
+   "id": "c2-1",
+   "title": "주간 도전: 오른쪽 예비 공간 제거, 기물 카드가 타점 패널을 덮지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "1280x720",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/1-before.png",
+    "after": "img/c2/1-after.png"
+   }
+  },
+  {
+   "id": "c2-2",
+   "title": "주간 도전 844x390: 행동 바 폭 확대와 카드·패널 분리",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "844x390",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/2-before.png",
+    "after": "img/c2/2-after.png"
+   }
+  },
+  {
+   "id": "c2-3",
+   "title": "주간 도전 520x320: 펼친 카드가 HUD·패널·조준 정보와 겹치지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "520x320",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/3-before.png",
+    "after": "img/c2/3-after.png"
+   }
+  },
+  {
+   "id": "c2-4",
+   "title": "주간 도전 320x568 킹: 타점 패널을 연 상태에서 카드 펼침",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "320x568",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/4-before.png",
+    "after": "img/c2/4-after.png"
+   }
+  },
+  {
+   "id": "c2-5",
+   "title": "퍼즐: 클래식 드래그 중 취소 버튼이 세기 칩을 덮지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "667x375",
+   "language": "ru",
+   "images": {
+    "before": "img/c2/5-before.png",
+    "after": "img/c2/5-after.png"
+   }
+  },
+  {
+   "id": "c2-6",
+   "title": "주간 도전: 클래식 드래그 중 취소 버튼과 세기 칩 분리",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "667x375",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/6-before.png",
+    "after": "img/c2/6-after.png"
+   }
+  },
+  {
+   "id": "c2-7",
+   "title": "심화 튜토리얼: 클래식 드래그 중 취소 버튼과 세기 칩 분리",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "667x375",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/7-before.png",
+    "after": "img/c2/7-after.png"
+   }
+  },
+  {
+   "id": "c2-8",
+   "title": "퍼즐 844x390: 고도 다이얼이 타점 패널을 덮지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "844x390",
+   "language": "ru",
+   "images": {
+    "before": "img/c2/8-before.png",
+    "after": "img/c2/8-after.png"
+   }
+  },
+  {
+   "id": "c2-9",
+   "title": "세로 390x844: 행동 바와 고도 다이얼 분리",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "390x844",
+   "language": "ru",
+   "images": {
+    "before": "img/c2/9-before.png",
+    "after": "img/c2/9-after.png"
+   }
+  },
+  {
+   "id": "c2-10",
+   "title": "2인 대전 320x568: 기물 카드가 좌석 카드 아래, 타점 패널은 조준 정보 위",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "320x568",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/10-before.png",
+    "after": "img/c2/10-after.png"
+   }
+  },
+  {
+   "id": "c2-11",
+   "title": "2인 대전 390x844: 타점 패널과 기물 카드가 좌석을 덮지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "390x844",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/11-before.png",
+    "after": "img/c2/11-after.png"
+   }
+  },
+  {
+   "id": "c2-12",
+   "title": "스테이지 360x640: 기물 카드가 좌석 아래에서 시작",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "360x640",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/12-before.png",
+    "after": "img/c2/12-after.png"
+   }
+  },
+  {
+   "id": "c2-13",
+   "title": "퍼즐 320x568: 상단 HUD 버튼 36px → 44px",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "320x568",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/13-before.png",
+    "after": "img/c2/13-after.png"
+   }
+  },
+  {
+   "id": "c2-14",
+   "title": "퍼즐 320x581: 타점 패널이 조준 정보·기물 카드와 겹치지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "320x581",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/14-before.png",
+    "after": "img/c2/14-after.png"
+   }
+  },
+  {
+   "id": "c2-15",
+   "title": "스테이지 568x320: 짧은 가로 화면에서 보드가 사라지지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "568x320",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/15-before.png",
+    "after": "img/c2/15-after.png"
+   }
+  },
+  {
+   "id": "c2-16",
+   "title": "2인 대전 600x450: 보드 높이 79px → 321px",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "600x450",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/16-before.png",
+    "after": "img/c2/16-after.png"
+   }
+  },
+  {
+   "id": "c2-17",
+   "title": "13:10 근정사각 559x430: 펼친 카드가 보드 위를 덮지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "559x430",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/17-before.png",
+    "after": "img/c2/17-after.png"
+   }
+  },
+  {
+   "id": "c2-18",
+   "title": "13:10 근정사각 585x450: 타점 패널과 펼친 카드",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "585x450",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/18-before.png",
+    "after": "img/c2/18-after.png"
+   }
+  },
+  {
+   "id": "c2-19",
+   "title": "550x424: 타점 패널이 좌석·조준 정보와 겹치지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "550x424",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/19-before.png",
+    "after": "img/c2/19-after.png"
+   }
+  },
+  {
+   "id": "c2-20",
+   "title": "클래식 선택 후 550x424로 축소: 카드가 폰을 가리지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "550x424",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/20-before.png",
+    "after": "img/c2/20-after.png"
+   }
+  },
+  {
+   "id": "c2-21",
+   "title": "심화 튜토리얼 844x390: 코치 카드를 오른쪽 열로",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "844x390",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/21-before.png",
+    "after": "img/c2/21-after.png"
+   }
+  },
+  {
+   "id": "c2-22",
+   "title": "심화 튜토리얼 667x375: 코치 카드 오른쪽 열",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "667x375",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/22-before.png",
+    "after": "img/c2/22-after.png"
+   }
+  },
+  {
+   "id": "c2-23",
+   "title": "심화 튜토리얼 568x320: 코치 카드 오른쪽 열",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "568x320",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/23-before.png",
+    "after": "img/c2/23-after.png"
+   }
+  },
+  {
+   "id": "c2-24",
+   "title": "심화 튜토리얼 5단계 320x581: 보드가 보임",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "320x581",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/24-before.png",
+    "after": "img/c2/24-after.png"
+   }
+  },
+  {
+   "id": "c2-25",
+   "title": "최소 크기 안내: 480x320 퍼즐",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "480x320",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/25-before.png",
+    "after": "img/c2/25-after.png"
+   }
+  },
+  {
+   "id": "c2-26",
+   "title": "최소 크기 안내: 영어 문구",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "480x320",
+   "language": "en",
+   "images": {
+    "before": "img/c2/26-before.png",
+    "after": "img/c2/26-after.png"
+   }
+  },
+  {
+   "id": "c2-27",
+   "title": "최소 크기 안내: 러시아어 문구",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "480x320",
+   "language": "ru",
+   "images": {
+    "before": "img/c2/27-before.png",
+    "after": "img/c2/27-after.png"
+   }
+  },
+  {
+   "id": "c2-28",
+   "title": "대국 결과 화면은 안내로 가리지 않음",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "549x320",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/28-before.png",
+    "after": "img/c2/28-after.png"
+   }
+  },
+  {
+   "id": "c2-29",
+   "title": "안내가 떠 있는 동안 턴 시계 정지",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "844x390",
+   "language": "ko",
+   "images": {
+    "before": "img/c2/29-before.png",
+    "after": "img/c2/29-after.png"
+   }
+  },
+  {
+   "id": "c2-30",
+   "title": "안내 중 입력 차단·누른 입력 해제·포털 일시정지",
+   "before": "0d488d9",
+   "after": "1e65ceb",
+   "viewport": "1280x720 ↔ 최소 폭-1 x 320",
+   "language": "en",
+   "images": null,
+   "note": true
+  }
+ ]
+}

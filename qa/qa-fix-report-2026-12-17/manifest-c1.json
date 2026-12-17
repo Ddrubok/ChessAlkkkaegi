@@ -1,0 +1,29 @@
+{
+  "scope": "c1",
+  "before": "6781131",
+  "after": "0d488d9",
+  "items": [
+    {"id": "c1-1", "title": "클래식 조작에서 킹 위치 변경·철벽 방어 버튼 표시", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": ["img/c1/1-before.png", "img/c1/1-after.png"]},
+    {"id": "c1-2", "title": "2인 대전 결과 화면에 [메뉴로] 버튼 추가", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": ["img/c1/2-before.png", "img/c1/2-after.png"]},
+    {"id": "c1-3", "title": "심화 튜토리얼 2단계: 나이트로 맞혀야만 통과", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": ["img/c1/3-before.png", "img/c1/3-after.png"]},
+    {"id": "c1-4", "title": "심화 튜토리얼 4단계: 킹 위치 스왑을 해야만 통과", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": ["img/c1/4-before.png", "img/c1/4-after.png"]},
+    {"id": "c1-5", "title": "폰 승급은 첫 선택만 반영", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": [], "note": true},
+    {"id": "c1-6", "title": "퍼즐 보호·목표 표시가 말 중앙에 위치", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": ["img/c1/6-before.png", "img/c1/6-after.png"]},
+    {"id": "c1-7", "title": "퍼즐 창이 키보드 포커스를 유지", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": ["img/c1/7-before.png", "img/c1/7-after.png"]},
+    {"id": "c1-8", "title": "작은 세로 화면 퍼즐 HUD 재배치", "before": "6781131", "after": "0d488d9", "viewport": "390x844", "language": "ko", "images": ["img/c1/8-before.png", "img/c1/8-after.png"]},
+    {"id": "c1-9", "title": "짧은 가로 화면 퍼즐 HUD 재배치", "before": "6781131", "after": "0d488d9", "viewport": "740x360", "language": "ko", "images": ["img/c1/9-before.png", "img/c1/9-after.png"]},
+    {"id": "c1-10", "title": "데스크톱 퍼즐에서 말 정보 카드가 목표에 가려지지 않음", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "ko", "images": ["img/c1/10-before.png", "img/c1/10-after.png"]},
+    {"id": "c1-11", "title": "로비 모드 카드 문구가 단어 단위로 줄바꿈", "before": "6781131", "after": "0d488d9", "viewport": "1280x720", "language": "de", "images": ["img/c1/11-before.png", "img/c1/11-after.png"]},
+    {"id": "c1-12", "title": "작은 휴대폰에서도 로비 하단 메뉴가 첫 화면에 표시", "before": "6781131", "after": "0d488d9", "viewport": "360x640", "language": "ko", "images": ["img/c1/12-before.png", "img/c1/12-after.png"]},
+    {"id": "c1-13", "title": "가로 화면에서 타점 선택 패널이 좌석 카드에 가려지지 않음", "before": "6781131", "after": "0d488d9", "viewport": "740x360", "language": "ko", "images": ["img/c1/13-before.png", "img/c1/13-after.png"]},
+    {"id": "c1-14", "title": "설정 탭 이름 \"소리와 화면\" → \"소리\" (9개 언어)", "before": "6781131", "after": "0d488d9", "viewport": "1280x900", "language": "ko,en,ja,zh-CN,de,fr,es,ru,pt-BR", "images": ["img/c1/14-before.png", "img/c1/14-after.png"]},
+    {"id": "c1-15", "title": "스테이지 일시정지 문구: 나/상대, 조작법과 규칙", "before": "6781131", "after": "0d488d9", "viewport": "1280x800", "language": "ko", "images": ["img/c1/15-before.png", "img/c1/15-after.png"]},
+    {"id": "c1-16", "title": "스테이지 결과 \"획득 포인트:\" 문장부호", "before": "6781131", "after": "0d488d9", "viewport": "1280x800", "language": "ko", "images": ["img/c1/16-before.png", "img/c1/16-after.png"]},
+    {"id": "c1-17", "title": "러시아어 전적 표기 승/패 구분", "before": "6781131", "after": "0d488d9", "viewport": "1280x800", "language": "ru", "images": ["img/c1/17-before.png", "img/c1/17-after.png"]},
+    {"id": "c1-18", "title": "스페인어 조작 전환 \"Villar\" → \"Billar\" 오타", "before": "6781131", "after": "0d488d9", "viewport": "1280x800", "language": "es", "images": ["img/c1/18-before.png", "img/c1/18-after.png"]},
+    {"id": "c1-19", "title": "조준 안내에 손가락 조작 포함 (독일어·러시아어)", "before": "6781131", "after": "0d488d9", "viewport": "1280x800", "language": "de,ru", "images": ["img/c1/19-before.png", "img/c1/19-after.png"]},
+    {"id": "c1-20", "title": "첫 샷 연습 안내 문구 명확화", "before": "6781131", "after": "0d488d9", "viewport": "1280x800", "language": "ko", "images": ["img/c1/20-before.png", "img/c1/20-after.png"]},
+    {"id": "c1-21", "title": "중복된 \"연출 최소화\" 설정 제거", "before": "6781131", "after": "0d488d9", "viewport": "1280x900", "language": "ko", "images": ["img/c1/21-before.png", "img/c1/21-after.png"]},
+    {"id": "c1-22", "title": "저장 충돌 화면에서 동작하지 않는 [다시 불러오기] 숨김", "before": "6781131", "after": "0d488d9", "viewport": "1280x800", "language": "ko", "images": ["img/c1/22-before.png", "img/c1/22-after.png"]}
+  ]
+}
