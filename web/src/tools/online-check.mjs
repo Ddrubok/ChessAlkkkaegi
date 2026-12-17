@@ -872,10 +872,40 @@ try {
     console.log("[pass] fatal protocol callback once and input disabled");
   }
   if (!process.argv.includes("--compat-only")) {
+  {
+    // 단절 직전 한쪽에서만 탈락한 말이 다음 대국의 충돌 순서에 영향을 주면 안 된다.
+    const a = await createMatchRuntime(modules, meta);
+    const b = await createMatchRuntime(modules, meta);
+    const launch = (peer, request) => {
+      assertCondition(turn.queueTurnLaunch(peer.turnRuntime, request).accepted, "충돌 검증용 발사 거절");
+      return settleSingle(modules, peer);
+    };
+    const fullShot = (i) => ({ ...createScriptedRequest(a, i), normalizedPower: 1 });
+    const hash = async peer => (await stateHash.capturePhysicsStateHash(peer.physicsRuntime)).sha256;
+    launch(a, fullShot(0));
+    assertCondition(a.physicsRuntime.pieces.size < b.physicsRuntime.pieces.size, "단절 직전 탈락 재현 실패");
+    for (const peer of [a, b]) resetMatchRuntime(modules, meta, peer);
+    assertCondition(await hash(a) === await hash(b), "새 대국 초기 해시 불일치");
+    for (let i = 0; i < 3; i++) {
+      const request = fullShot(i);
+      const stepsA = launch(a, request);
+      const stepsB = launch(b, request);
+      assertCondition(stepsA === stepsB && await hash(a) === await hash(b),
+        `이전 대국의 탈락 이력에 따라 ${i + 1}번째 발사 결과가 달라짐 (${stepsA}/${stepsB} step)`);
+    }
+    for (const peer of [a, b]) peer.physicsRuntime.world.free();
+    console.log("[pass] fresh online match after asymmetric eliminations");
+  }
   const host = await createMatchRuntime(modules, meta);
   const guest = await createMatchRuntime(modules, meta);
   const transports = createFakeTransportPair();
   const resignedEvents = [];
+  let resumed = 0;
+  const testClock = seconds => ({
+    remainingSeconds: seconds,
+    syncOpponentClock(value) { this.remainingSeconds = value; },
+  });
+  const hostClock = testClock(12.25), guestClock = testClock(19.5);
   let hostBanner = "classic", guestBanner = "plain";
   let verifiedGuestBanner = "banner_cosmic_knight", bannerLookups = 0;
   const hostOnline = online.createOnlineRuntime(
@@ -884,7 +914,9 @@ try {
     null,
     "white",
     {
+      turnClock: hostClock,
       onResigned: (side) => resignedEvents.push(`host:${side}`),
+      onReconnected: () => resumed++,
     },
     { getLocalBannerTheme: () => hostBanner, resolveOpponentBanner: async () => { bannerLookups++; return verifiedGuestBanner; } },
   );
@@ -894,7 +926,9 @@ try {
     null,
     "black",
     {
+      turnClock: guestClock,
       onResigned: (side) => resignedEvents.push(`guest:${side}`),
+      onReconnected: () => resumed++,
     },
     { getLocalBannerTheme: () => guestBanner },
   );
@@ -963,6 +997,36 @@ try {
     `[통과 c] 턴 소유권: guest=black, current=white, accepted=${blocked.accepted}, reason=${blocked.reason}`,
   );
 
+  // A reliable channel may deliver a pre-cut shot before the new ping round trip.
+  const links = [transports.host, transports.guest];
+  const signal = state => links.forEach(link => link.stateHandlers.forEach(handler => handler(state)));
+  const reconnect = (owner, request) => {
+    const before = resumed;
+    signal("disconnected");
+    signal("connected");
+    hostOnline.update(performance.now());
+    guestOnline.update(performance.now());
+    transports.host.deliver({ kind: "pong", t: 0 });
+    assertCondition(!hostOnline.active && !guestOnline.active && resumed === before &&
+      !owner.queueLocalLaunch(request, "timeout").accepted, "복구 확인 전 자동 발사 또는 조기 재개");
+    for (const link of links) link.flushDeferred();
+    for (const link of links) link.deferMessages = false;
+    for (const link of links) link.flushDeferred();
+    assertCondition(hostOnline.active && guestOnline.active && resumed === before + 2,
+      "양쪽의 같은 채널 복구 알림이 한 번씩 발생하지 않았습니다.");
+  };
+  for (const link of links) link.deferMessages = true;
+  reconnect(hostOnline, createScriptedRequest(host, 0));
+  hostOnline.update(performance.now());
+  assertCondition(guestClock.remainingSeconds === 12.25, "재연결 직후 백의 남은 시간 동기화 실패");
+  const sample = { matchId: hostOnline.matchId, turnIndex: 0, seconds: 1 };
+  transports.guest.deliver({ kind: "ping", t: 1, clock: sample });
+  for (const clock of [undefined, { ...sample, matchId: "other" }, { ...sample, turnIndex: 2 },
+    ...[-1, 20.1, NaN, "3"].map(seconds => ({ ...sample, seconds }))]) {
+    transports.host.deliver({ kind: "ping", t: 2, clock });
+  }
+  assertCondition(hostClock.remainingSeconds === 12.25 && guestClock.remainingSeconds === 12.25,
+    "내 시간 또는 다른 대국·턴·잘못된 시간 보호 실패");
   const settleSteps = [];
   let recoveryTurn = null;
   let recoverySleeping = false;
@@ -980,11 +1044,13 @@ try {
       localRuntime,
       turnIndex,
     );
+    if (turnIndex < 2) for (const link of links) link.deferMessages = true;
     const queued = localOnline.queueLocalLaunch(request);
     assertCondition(
       queued.accepted,
       `${turnIndex}번 온라인 로컬 발사가 거절됐습니다: ${queued.reason}`,
     );
+    if (turnIndex < 2) reconnect(localOnline, request);
     settleSteps.push(
       settlePair(
         modules,
@@ -999,6 +1065,12 @@ try {
       guestOnline.flush(),
     ]);
 
+    if (turnIndex === 0) {
+      guestClock.remainingSeconds = 17.5;
+      hostOnline.update(performance.now());
+      assertCondition(hostClock.remainingSeconds === 17.5, "흑의 남은 시간 pong 동기화 실패");
+      console.log("[pass] online owner clock on reconnect, invalid samples and side change");
+    }
     if (turnIndex === 4) {
       const diverged =
         guest.physicsRuntime.pieces.get("white-rook-a1");
@@ -1366,9 +1438,13 @@ try {
     `[통과 f] 실제 방장 단독 ${behindStartTurn}번 턴→꼬리 재생→후속 4수: replayMatched=true, hostOnlySteps=${hostOnlySteps}, hash=${tailPostHost.sha256}, desync=${tailHostOnline.desyncCount}/${tailGuestOnline.desyncCount}`,
   );
 
-  hostAheadTransports.host.close();
   const guestAheadTarget = tailHostOnline.nextTurnIndex;
-  tailGuestOnline.nextTurnIndex = guestAheadTarget + 1;
+  hostAheadTransports.guest.dropKinds.add("turn");
+  assertCondition(tailGuestOnline.queueLocalLaunch(createScriptedRequest(tailGuest, guestAheadTarget)).accepted,
+    "단절 직전 흑 단독 발사 실패");
+  settleSingle(modules, tailGuest);
+  await tailGuestOnline.flush();
+  hostAheadTransports.host.close();
   const guestAheadTransports = createFakeTransportPair();
   await Promise.all([
     tailHostOnline.replaceTransport(guestAheadTransports.host),
@@ -1389,6 +1465,19 @@ try {
   console.log(
     `[통과 g] 참가자 선행 턴 되감기: guest ${guestAheadTarget + 1}→host ${guestAheadTarget}`,
   );
+  // 복원한 턴 시작 해시와 다시 발사한 턴의 종료 해시를 비교하면 불필요한 보정이 발생한다.
+  const retry = { ...createScriptedRequest(tailGuest, guestAheadTarget), normalizedPower: 0.02 };
+  assertCondition(tailGuestOnline.queueLocalLaunch(retry).accepted, "복원 후 흑 발사 실패");
+  settleSingle(modules, tailGuest);
+  await tailGuestOnline.flush();
+  assertCondition(tailGuestOnline.turnLog.at(-1)?.normalizedPower === retry.normalizedPower &&
+    guestAheadTransports.guest.log.filter(e => e.payload.kind === "stateRequest").length === 1,
+    "미확정 발사 기록이 남았거나 방장 정착 전 이전 해시로 보정을 요청했습니다.");
+  tailHostOnline.update(performance.now());
+  settleSingle(modules, tailHost);
+  await Promise.all([tailHostOnline.flush(), tailGuestOnline.flush()]);
+  assertCondition(tailGuestOnline.lastHashComparison?.turnIndex === guestAheadTarget &&
+    tailGuestOnline.lastHashComparison.matched, "복원 후 발사 해시 불일치");
   tailHostOnline.close();
   tailGuestOnline.close();
   tailHost.physicsRuntime.world.free();

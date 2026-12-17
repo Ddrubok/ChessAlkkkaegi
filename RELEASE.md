@@ -42,4 +42,4 @@ python scripts/prepare-release-local.py <새-출력-폴더> --signer-sha256 <기
 - 운영 클라이언트 설정인 `VITE_SUPABASE_ANON_KEY`와 `VITE_METERED_API_KEY`를 등록한다. Android에서 운영 중인 광고 단위는 `VITE_ADMOB_BANNER_ID`, `VITE_ADMOB_INTERSTITIAL_ID`, `VITE_ADMOB_REWARDED_ID`로 전달한다. 웹 광고는 기존 Pages와 같은 저장소 변수 `VITE_WEB_ADS_MODE`, `VITE_ADSENSE_CLIENT_ID`, `VITE_ADSENSE_SLOT_ID`를 사용한다.
 - 업로드용으로 itch 게시 권한이 있는 `BUTLER_API_KEY`와 해당 앱·트랙에 권한이 있는 Google Play 서비스 계정 JSON인 `PLAY_SERVICE_ACCOUNT_JSON`을 등록한다. 빌드만 선택한 실행에는 이 두 업로드 자격 증명이 필요하지 않다. [Butler 배포 문서](https://itch.io/docs/butler/pushing.html) · [Google Play 출시 문서](https://support.google.com/googleplay/android-developer/answer/9859348)
 
-온라인 메시지나 승패 규칙이 바뀌면 직전 버전과의 대전 호환성을 별도로 확인한다. 현재 물리 해시는 `chess-set.meta.json`을 대상으로 하므로 게임 규칙 변경 전체를 감지하지 않는다.
+온라인 메시지나 승패 규칙이 바뀌면 직전 버전과의 대전 호환성을 별도로 확인한다. 1.0.34부터 물리 버전은 `physicsRules` 값과 `chess-set.meta.json`을 순서대로 해시한다. 같은 에셋으로도 물리 계산 결과가 달라지는 변경에는 `web/vite.config.ts`의 `physicsRules`를 갱신한다. 릴리스 검사에서 각 패키지의 해시를 다시 계산해 `build-info.json`의 `physicsRevision`과 대조한다.

@@ -35,7 +35,10 @@ def read_game(read, commit, mode, version):
         raise ValueError(f"Expected release {version}, got {info.get('version')}")
     if info["commit"] != commit or info["mode"] != mode:
         raise ValueError(f"Expected {commit} / {mode}, got {info['commit']} / {info['mode']}")
-    return info, hashlib.sha256(read("assets/chess-set.meta.json")).hexdigest()
+    revision = hashlib.sha256(info["physicsRules"].encode("utf-8") + read("assets/chess-set.meta.json")).hexdigest()
+    if revision != info["physicsRevision"]:
+        raise ValueError("Multiplayer physics revision does not match packaged rules and chess data")
+    return info, revision
 
 
 def main():

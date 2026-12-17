@@ -289,7 +289,7 @@ async function recordDirectedTurn(
 }
 
 /**
- * 백 Rook이 남쪽 조각에 반사된 뒤 다시 접촉해 파괴하는 스테이지 3 기록을 만든다.
+ * d2 백 폰이 남쪽 벽에 반사된 뒤 다시 접촉해 파괴하는 스테이지 3 기록을 만든다.
  */
 async function recordStageThreeWallDestruction(
   modules,
@@ -301,23 +301,25 @@ async function recordStageThreeWallDestruction(
     meta,
     source,
   );
-  const wallId = "wall-south-1";
+  const wallId = "wall-south-4";
+  const wall = runtime.physicsRuntime.breakableWalls.get(wallId);
   const settleSteps = [];
   settleSteps.push(
     await recordDirectedTurn(
       modules,
       runtime,
-      "white-rook-h1",
-      new Vector3(0.3, 0, -1).normalize(),
+      "white-pawn-d2",
+      new Vector3(0, 0, -1),
       0.18,
     ),
   );
   assertCondition(
-    !runtime.physicsRuntime.breakableWalls.has(wallId) &&
+    wall?.hitCount === 2 &&
+      !runtime.physicsRuntime.breakableWalls.has(wallId) &&
       runtime.physicsRuntime.destroyedBreakableWallIds.has(
         wallId,
       ),
-    `${wallId}가 Rook의 분리 후 재접촉 두 번째 타격 뒤 파괴되지 않았습니다.`,
+    `${wallId}가 d2 백 폰의 두 번째 접촉 뒤 파괴되지 않았습니다.`,
   );
   const recording =
     await modules.replay.readReplayRecording(
@@ -343,16 +345,26 @@ async function recordStageFiveHoleFall(
     meta,
     source,
   );
-  const pieceId = "white-pawn-d2";
+  // 스테이지 5에서 c2 폰은 e3에 전진 배치되며 원래 ID를 유지한다.
+  const pieceId = "white-pawn-c2";
+  const [hole] = runtime.physicsRuntime.boardHoleRectangles;
+  let fellThroughHole = false;
   const settleSteps = await recordDirectedTurn(
     modules,
     runtime,
     pieceId,
     new Vector3(0, 0, 1),
     0.18,
+    () => {
+      const p = runtime.physicsRuntime.pieces.get(pieceId)?.body.translation();
+      if (hole && p && p.y < -meta.boardThickness &&
+          p.x > hole.minX && p.x < hole.maxX && p.z > hole.minZ && p.z < hole.maxZ) {
+        fellThroughHole = true;
+      }
+    },
   );
   assertCondition(
-    !runtime.physicsRuntime.pieces.has(pieceId),
+    fellThroughHole && !runtime.physicsRuntime.pieces.has(pieceId),
     `${pieceId}가 스테이지 5 중앙 구멍으로 떨어져 제거되지 않았습니다.`,
   );
   const recording =

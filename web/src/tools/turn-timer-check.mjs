@@ -260,8 +260,23 @@ try {
   turnRuntime.currentSide = 'black';
   hud.update(27000, clock(27000, 'game-1:black', true));
   assert.equal(timerTextEl.textContent, '20s', 'New turn does not inherit elapsed time');
+  assert.equal(timerWrap.style.visibility, 'hidden', 'Do not show a guessed opponent time');
   hud.update(50000, clock(50000, 'game-1:black', true));
   assert.equal(timeoutCount, 3, 'Remote side cannot send a timeout shot');
+  hud.syncOpponentClock(8.5);
+  hud.update(50500, 0.5);
+  assert.equal(timerWrap.style.visibility, '');
+  assert.equal(timerTextEl.textContent, '8s', 'Opponent clock corrects an expired display and ticks locally');
+  assert.equal(timeoutCount, 3);
+  onlineReady = false;
+  hud.update(50600, 0);
+  onlineReady = true;
+  hud.update(50700, 0);
+  assert.equal(timerWrap.style.visibility, 'hidden', 'Reconnecting cannot flash the stale deadline');
+  hud.syncOpponentClock(17.5);
+  hud.update(50800, 0);
+  assert.equal(timerWrap.style.visibility, '');
+  assert.equal(timerTextEl.textContent, '18s');
 
   mySide = 'black';
   hud.reset();
@@ -282,6 +297,8 @@ try {
   onlineReady = true;
   hud.update(150000, 10);
   assert.equal(timerTextEl.textContent, '15s', 'Reconnection preserves the remaining deadline');
+  hud.syncOpponentClock(1);
+  assert.equal(hud.remainingSeconds, 15, 'Opponent samples cannot shorten my turn');
   hud.update(165000, 15);
   assert.equal(timeoutCount, 5, 'Resumed local turn times out once when eligible');
 

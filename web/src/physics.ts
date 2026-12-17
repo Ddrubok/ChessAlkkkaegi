@@ -1002,6 +1002,16 @@ export async function createPhysicsRuntime(
   stageOptions: StageSpawnOptions = DEFAULT_STAGE_SPAWN_OPTIONS,
 ): Promise<PhysicsRuntime> {
   await RAPIER.init();
+  const runtime = createBoardRuntime(meta, requestedBoardHalfExtent, stageOptions);
+  populatePhysicsPieces(runtime, meta, instances, stageOptions);
+  return runtime;
+}
+
+function createBoardRuntime(
+  meta: ChessSetMeta,
+  requestedBoardHalfExtent: number,
+  stageOptions: StageSpawnOptions,
+): PhysicsRuntime {
   const world = new RAPIER.World({ x: 0, y: GRAVITY_Y, z: 0 });
   world.timestep = FIXED_STEP;
   world.lengthUnit = WORLD_LENGTH_UNIT;
@@ -1021,7 +1031,7 @@ export async function createPhysicsRuntime(
     boardHalfExtent,
     stageOptions,
   );
-  const runtime: PhysicsRuntime = {
+  return {
     recoveryMeta: meta,
     recoverySpawnOptions: stageOptions,
     pieceTemplates: new Map(),
@@ -1043,18 +1053,6 @@ export async function createPhysicsRuntime(
     pinballObstacles: new Map(),
     massProperties: new Map(),
   };
-  resetPhysicsBreakableWalls(runtime, meta, stageOptions);
-  resetPhysicsPinballObstacles(runtime, meta, stageOptions);
-
-  const spawnInstances = selectStageSpawnInstances(
-    instances,
-    stageOptions,
-  );
-  for (const instance of spawnInstances) {
-    createPieceBody(runtime, instance, meta, stageOptions);
-  }
-  validateSpawnOverlaps(runtime, meta, stageOptions.gameMode === "stage" || stageOptions.gameMode === "weekly");
-  return runtime;
 }
 
 /**
@@ -1204,7 +1202,7 @@ export function preSettlePhysics(
 }
 
 /**
- * 보드 월드는 유지하면서 기존 말 바디와 연결표를 모두 비우고 표준 배치를 다시 만든다.
+ * 온라인 새 대국은 이전 판의 바디 제거 순서와 접촉 이력이 남지 않도록 월드도 교체한다.
  */
 export function resetPhysicsPieces(
   runtime: PhysicsRuntime,
@@ -1212,11 +1210,24 @@ export function resetPhysicsPieces(
   instances: readonly PieceInstance[],
   stageOptions: StageSpawnOptions = DEFAULT_STAGE_SPAWN_OPTIONS,
 ): void {
+  if (stageOptions.gameMode === "online") {
+    const next = createBoardRuntime(meta, runtime.boardHalfExtent, stageOptions);
+    try {
+      populatePhysicsPieces(next, meta, instances, stageOptions);
+    } catch (error) {
+      next.world.free();
+      throw error;
+    }
+    const previous = runtime.world;
+    Object.assign(runtime, next);
+    previous.free();
+    return;
+  }
   runtime.recoveryMeta = meta;
   runtime.recoverySpawnOptions = stageOptions;
   runtime.pieceTemplates.clear();
   runtime.strategyDecks = null;
-  if (stageOptions.gameMode === "online" || runtime.gameMode !== stageOptions.gameMode) {
+  if (runtime.gameMode !== stageOptions.gameMode) {
     for (const collider of runtime.boardColliders) {
       collider.setFriction(getPieceFriction(stageOptions.gameMode));
     }
@@ -1227,6 +1238,15 @@ export function resetPhysicsPieces(
   }
   runtime.pieces.clear();
   runtime.massProperties.clear();
+  populatePhysicsPieces(runtime, meta, instances, stageOptions);
+}
+
+function populatePhysicsPieces(
+  runtime: PhysicsRuntime,
+  meta: ChessSetMeta,
+  instances: readonly PieceInstance[],
+  stageOptions: StageSpawnOptions,
+): void {
   resetPhysicsBreakableWalls(runtime, meta, stageOptions);
   resetPhysicsPinballObstacles(runtime, meta, stageOptions);
   const spawnInstances = selectStageSpawnInstances(

@@ -11,11 +11,17 @@ globalThis.localStorage.setItem("app_language", "ko");
 const hudElements = new Set();
 globalThis.document = Object.assign(new EventTarget(), {
   documentElement: { lang: "ko" }, hidden: false,
-  // online-check exercises network/physics; its new ping HUD only needs these
-  // three operations. Unsupported DOM operations still fail explicitly.
+  // The online check exchanges pings but does not render the HUD children.
   createElement(tag) {
     if (tag !== "div") throw new Error(`Headless HUD does not implement <${tag}>`);
-    return { style: {}, className: "", innerHTML: "", remove() { hudElements.delete(this); } };
+    return {
+      style: {}, className: "", innerHTML: "",
+      querySelector(selector) {
+        if (selector === "#hud-ping-val" || selector === "span") return null;
+        throw new Error(`Unsupported headless HUD selector: ${selector}`);
+      },
+      remove() { hudElements.delete(this); },
+    };
   },
   body: { appendChild(element) { hudElements.add(element); return element; } },
 });
