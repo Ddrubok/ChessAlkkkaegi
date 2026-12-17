@@ -1,0 +1,20 @@
+<ko-KR>
+• 샷 직후 연결이 끊겼을 때 대국 복귀를 개선했습니다. 재연결 안내가 떠 있는 동안 제한 시간이 멈춥니다.
+• 현재 차례인 플레이어의 남은 시간을 양쪽에 표시하고, 복귀 후 보드가 반복해서 보정되는 현상을 줄였습니다.
+• 버전이 다르다는 안내가 뜨면 두 플레이어 모두 앱을 업데이트한 뒤 다시 연결해 주세요.
+</ko-KR>
+<en-US>
+• It’s easier to resume a match if you lose connection just after a shot. The turn timer pauses while the reconnect prompt is open.
+• Both players now see the active player’s remaining time. We also reduced repeated board corrections after reconnecting.
+• If you see a version mismatch, both players should update the app and reconnect.
+</en-US>
+<ja-JP>
+• ショット直後に接続が切れたときの対局復帰を改善しました。再接続の案内が表示されている間はタイマーが止まります。
+• 手番のプレイヤーの残り時間を両方の画面に表示し、復帰後に盤面が繰り返し補正される現象を減らしました。
+• バージョンが異なると表示された場合は、両者ともアプリを更新してから再接続してください。
+</ja-JP>
+<fr-FR>
+• La reprise de la partie est plus fiable après une déconnexion juste après un tir. Le chronomètre s’arrête pendant l’affichage du message de reconnexion.
+• Les deux joueurs voient le temps restant du joueur dont c’est le tour. Les corrections répétées du plateau après la reconnexion sont moins fréquentes.
+• Si les versions diffèrent, les deux joueurs doivent mettre à jour l’application puis se reconnecter.
+</fr-FR>

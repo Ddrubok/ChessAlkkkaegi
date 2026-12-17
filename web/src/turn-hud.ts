@@ -7,6 +7,8 @@ import { I18nManager } from "./i18n";
 export interface TurnHudRuntime {
   element: HTMLElement;
   objectiveBadge: HTMLElement;
+  readonly remainingSeconds: number | null;
+  syncOpponentClock: (seconds: number) => void;
   update: (now: number, frameDelta: number) => void;
   reset: () => void;
   destroy: () => void;
@@ -136,6 +138,7 @@ export function createTurnHud(
   let lastSide: PieceSide | null = null;
   let timeoutTriggered = false;
   let suspended = false;
+  let waitingForOpponentClock = true;
   let sideContent = "";
   let sideIsHtml = false;
   let borderColor = "";
@@ -174,6 +177,7 @@ export function createTurnHud(
     if (turnRuntime.phase === "match-over" || options.isMenuVisible?.() ||
       (gameMode === "online" && options.isOnlineReady?.() === false)) {
       suspended = true;
+      waitingForOpponentClock = true;
       if (container.style.display !== "none") container.style.display = "none";
       if (!objectiveBadge.hidden) objectiveBadge.hidden = true;
       if (objectiveBadge.parentElement?.matches(".puzzle-ui-mastery-slot") && !objectiveBadge.parentElement.hidden) objectiveBadge.parentElement.hidden = true;
@@ -200,6 +204,7 @@ export function createTurnHud(
     // 진영이 바뀌면 새 턴의 타이머 리셋 (새 게임은 reset()에서 초기화)
     if (lastSide !== currentSide) {
       lastSide = currentSide;
+      waitingForOpponentClock = true;
       remainingSeconds = TURN_TIME_LIMIT_SECONDS;
       timeoutTriggered = false;
     }
@@ -208,6 +213,9 @@ export function createTurnHud(
     const isOnline = gameMode === "online";
     const isTutorial = gameMode === "tutorial";
     const isMyTurn = isOnline ? mySide === currentSide : true;
+    // 새 턴·재연결의 첫 표본이 오기 전에는 지난 시간을 잠깐 보여 주지 않는다.
+    const timerVisibility = !isMyTurn && waitingForOpponentClock ? "hidden" : "";
+    if (timerWrapper.style.visibility !== timerVisibility) timerWrapper.style.visibility = timerVisibility;
 
     if (turnRuntime.phase === "settling") {
       setSide(uiText("settling"));
@@ -300,6 +308,16 @@ export function createTurnHud(
   return {
     element: container,
     objectiveBadge,
+    get remainingSeconds() {
+      return !suspended && lastSide === turnRuntime.currentSide ? remainingSeconds : null;
+    },
+    syncOpponentClock(seconds) {
+      if (options.getGameMode() === "online" && lastSide === turnRuntime.currentSide &&
+          lastSide !== options.getMySide() && !suspended && turnRuntime.phase === "ready") {
+        remainingSeconds = seconds;
+        waitingForOpponentClock = false;
+      }
+    },
     update,
     reset,
     destroy,

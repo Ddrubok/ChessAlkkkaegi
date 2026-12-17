@@ -1055,7 +1055,7 @@ async function bootstrap(): Promise<void> {
     getGameMode: () => localBalancePreview && onlineRuntime === null ? "hotseat" : gameModeRuntime?.mode ?? "hotseat",
     getMySide: () => onlineRuntime?.mySide ?? null,
     isMenuVisible: () => !menuRuntime.overlay.hidden || (gameModeRuntime?.mode !== "online" && menuRuntime.confirming),
-    isOnlineReady: () => onlineRuntime?.active === true,
+    isOnlineReady: () => !onlineConnectionBlocked && onlineRuntime?.active === true,
     onTimeoutLaunch: handleTurnTimeout,
     hasTurnTimeLimit: () => !gameModeRuntime || !usesSoloOpeningBoard(gameModeRuntime.mode, gameModeRuntime.stageNumber),
     getTrackedObjective: () => {
@@ -1131,6 +1131,7 @@ async function bootstrap(): Promise<void> {
     throw new Error("카드 적용값 기준 백 일반 말과 폰을 찾지 못했습니다.");
   }
   let onlineConnectionBlocked = false;
+  let reconnectLobby: AbortController | null = null;
   const disconnectOverlay = document.createElement("section");
   disconnectOverlay.className = "match-result-overlay";
   disconnectOverlay.hidden = true;
@@ -1181,15 +1182,23 @@ async function bootstrap(): Promise<void> {
     reconnectButton.hidden = protocolFailure;
     abandonButton.textContent = getRuntimeText("online.reconnect_overlay_abandon");
     onlineConnectionBlocked = true;
+    // 대전 준비 중 버전이 맞지 않으면 아직 열린 메뉴(30) 위에 오류를 표시한다.
+    disconnectOverlay.style.zIndex = protocolFailure ? "31" : "";
     disconnectOverlay.hidden = false;
     (protocolFailure ? abandonButton : reconnectButton).focus();
   };
   const showDisconnectOverlay = (): void => showOnlineRecoveryOverlay();
-  const showProtocolErrorOverlay = (): void => {
+  const showProtocolErrorOverlay = (error: Error): void => {
     lockInputForMatchOver(inputRuntime);
     showOnlineRecoveryOverlay(true);
+    if (error.message === getRuntimeText("online.physics_version_mismatch")) {
+      disconnectOverlay.querySelector("h1")!.textContent = I18nManager.t("lobby.match_start_failed");
+      reconnectStatus.textContent = error.message;
+      abandonButton.textContent = I18nManager.t("ingame.menu_btn");
+    }
   };
   const hideDisconnectOverlay = (): void => {
+    reconnectLobby?.abort();
     onlineConnectionBlocked = false;
     disconnectOverlay.hidden = true;
   };
@@ -3075,7 +3084,9 @@ async function bootstrap(): Promise<void> {
         aimRuntime,
         session.mySide,
         {
+          turnClock: turnHud,
           onDisconnected: showDisconnectOverlay,
+          onReconnected: hideDisconnectOverlay,
           onProtocolError: showProtocolErrorOverlay,
           onStateRestored: synchronizeOnlineSnapshotUi,
           onStrategyDecksReady: (whiteDeck, blackDeck) => {
@@ -3331,7 +3342,9 @@ async function bootstrap(): Promise<void> {
       aimRuntime,
       session.mySide,
       {
+        turnClock: turnHud,
         onDisconnected: showDisconnectOverlay,
+        onReconnected: hideDisconnectOverlay,
         onProtocolError: showProtocolErrorOverlay,
         onStateRestored: synchronizeOnlineSnapshotUi,
         onStrategyDecksReady: (whiteDeck, blackDeck) => {
@@ -3432,25 +3445,33 @@ async function bootstrap(): Promise<void> {
     reconnectStatus.textContent = getRuntimeText("online.reconnect_exchanging_codes");
     const reconnectRuntime = onlineRuntime;
     const side = reconnectRuntime.mySide;
+    const controller = new AbortController();
+    reconnectLobby = controller;
     void import("./online")
       .then(async ({ openOnlineLobby }) => {
+        if (controller.signal.aborted) return;
         const session = await openOnlineLobby(app, {
           matchId: reconnectRuntime.matchId,
           rejoining: true,
+          signal: controller.signal,
         });
         try {
+          if (controller.signal.aborted) {
+            session.link.close();
+            return;
+          }
           if (session.mySide !== side) {
             session.link.close();
             throw new Error("재연결 진영은 기존 대국과 같아야 합니다.");
           }
           reconnectStatus.textContent = getRuntimeText("online.reconnect_syncing_state");
           await reconnectRuntime.replaceTransport(session.link);
-          hideDisconnectOverlay();
         } finally {
           session.finishLobby();
         }
       })
       .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
         const fullError =
           error instanceof Error
             ? (error.stack ?? error.message)
@@ -3459,11 +3480,15 @@ async function bootstrap(): Promise<void> {
         reconnectStatus.textContent = uiText("connectionHelp");
       })
       .finally(() => {
+        reconnectLobby = null;
         reconnectButton.disabled = false;
       });
   });
   abandonButton.addEventListener("click", () => {
-    if (onlineRuntime === null) {
+    if (menuRuntime.visible || onlineRuntime === null) {
+      onlineRuntime?.close();
+      onlineRuntime = null;
+      hideDisconnectOverlay();
       return;
     }
     hideDisconnectOverlay();

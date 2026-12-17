@@ -17,7 +17,8 @@ import {
   ROOK_MAX_OVERDRIVE_POWER,
 } from "./config";
 import type { PieceSide } from "./layout";
-import { createPieceBody } from "./physics";
+import { TURN_TIME_LIMIT_SECONDS, type TurnHudRuntime } from "./turn-hud";
+import { applyStrategyDecksToPhysics, resetPhysicsPieces } from "./physics";
 import { restorePieceMesh } from "./scene";
 import { determineMatchWinner, type MatchWinner } from "./match";
 import {
@@ -156,14 +157,17 @@ export interface OnlineRematchMessage {
   offerId: string;
 }
 
-export interface OnlinePingMessage {
-  kind: "ping";
+interface OnlineHeartbeat {
   t: number;
+  clock?: { matchId: string; turnIndex: number; seconds: number };
 }
 
-export interface OnlinePongMessage {
+export interface OnlinePingMessage extends OnlineHeartbeat {
+  kind: "ping";
+}
+
+export interface OnlinePongMessage extends OnlineHeartbeat {
   kind: "pong";
-  t: number;
 }
 
 export type OnlineMessage =
@@ -215,10 +219,12 @@ export interface OnlineTransport {
 }
 
 export interface OnlineRuntimeHooks {
+  turnClock?: Pick<TurnHudRuntime, "remainingSeconds" | "syncOpponentClock">;
   onProtocolError?: (error: Error) => void;
   onStateRestored?: () => void;
   // 연결이 끊기면 입력 차단 화면을 열도록 게임 화면에 알린다.
   onDisconnected?: (cause: PeerDisconnectCause) => void;
+  onReconnected?: () => void;
   // 기권 진영이 확정되면 기존 결과 화면을 열도록 알린다.
   onResigned?: (resignedSide: PieceSide) => void;
   // 재대결 합의 뒤 기존 새 대국 경로로 표준 보드를 다시 준비한다.
@@ -248,6 +254,7 @@ export interface OnlinePeerSession {
 }
 
 export interface OnlineLobbyOptions {
+  signal?: AbortSignal;
   // 재접속 방장은 기존 매치 식별자를 그대로 초대 코드에 넣는다.
   matchId?: string;
   // 새 게스트가 빈 보드에서 resume을 보내게 하는 재접속 초대 표식이다.
@@ -703,16 +710,16 @@ export function parseOnlineMessage(
         offerId: source.offerId,
       };
     }
-    case "ping": {
-      return {
-        kind: "ping",
-        t: typeof source.t === "number" ? source.t : performance.now(),
-      };
-    }
+    case "ping":
     case "pong": {
+      const clock = source.clock as Partial<OnlineHeartbeat["clock"]> | undefined;
       return {
-        kind: "pong",
+        kind: source.kind,
         t: typeof source.t === "number" ? source.t : performance.now(),
+        ...(clock && typeof clock.matchId === "string" &&
+          typeof clock.turnIndex === "number" && Number.isSafeInteger(clock.turnIndex) && clock.turnIndex >= 0 &&
+          typeof clock.seconds === "number" && clock.seconds >= 0 && clock.seconds <= TURN_TIME_LIMIT_SECONDS
+          ? { clock: { matchId: clock.matchId, turnIndex: clock.turnIndex, seconds: clock.seconds } } : {}),
       };
     }
     default:
@@ -769,25 +776,20 @@ export function applyOnlineStateSnapshot(
     snapshotIdSet.add(piece.id);
   }
   turnRuntime.feedbackResetSerial += 1;
-  const currentIds = [...turnRuntime.physicsRuntime.pieces.keys()].sort();
-  for (const piece of snapshot.pieces) {
-    if (physics.pieces.has(piece.id)) continue;
-    const instance = physics.pieceTemplates.get(piece.id)!;
-    createPieceBody(physics, instance, physics.recoveryMeta, physics.recoverySpawnOptions);
-    restorePieceMesh(scene, instance);
-  }
-  // 새 게스트의 초기 32말 중 방장 대국에서 이미 낙하한 말은 권위 스냅샷 적용 전에 제거한다.
-  for (const pieceId of currentIds) {
+  // 서로 다른 충돌 이력을 버리고 양쪽에서 같은 순서로 바디를 재구성한다.
+  const previousIds = new Set(physics.pieces.keys());
+  const decks = physics.strategyDecks;
+  resetPhysicsPieces(physics, physics.recoveryMeta, [...physics.pieceTemplates.values()], physics.recoverySpawnOptions);
+  if (decks) applyStrategyDecksToPhysics(physics, decks.white, decks.black);
+  for (const [pieceId, binding] of physics.pieces) {
     if (snapshotIdSet.has(pieceId)) {
+      if (!previousIds.has(pieceId)) restorePieceMesh(scene, binding.instance);
       continue;
     }
-    const binding = turnRuntime.physicsRuntime.pieces.get(pieceId);
-    const mesh = turnRuntime.sceneRuntime.pieceMeshes.get(pieceId);
-    if (binding === undefined) {
-      continue;
-    }
-    turnRuntime.physicsRuntime.world.removeRigidBody(binding.body);
-    turnRuntime.physicsRuntime.pieces.delete(pieceId);
+    physics.world.removeRigidBody(binding.body);
+    physics.pieces.delete(pieceId);
+    if (!previousIds.has(pieceId)) continue;
+    const mesh = scene.pieceMeshes.get(pieceId);
     if (mesh !== undefined) {
       turnRuntime.sceneRuntime.scene.remove(mesh);
       turnRuntime.sceneRuntime.pieceMeshes.delete(pieceId);
@@ -913,6 +915,8 @@ export function createOnlineRuntime(
   let protocolFailed = false;
   let closed = false;
   let rejoiningSession = false;
+  // 같은 순서 보장 채널에서는 단절 직전의 턴이 복구 확인용 pong보다 먼저 도착한다.
+  let interrupted: { ping?: number; hash?: OnlineTurnHashMessage } | null = null;
   let replayingResumeTail = false;
   let replayTurnIndex: number | null = null;
   let removeMessageHandler = (): void => {};
@@ -1017,16 +1021,32 @@ export function createOnlineRuntime(
     }
   };
 
-  const pingTimer = window.setInterval(async () => {
+  // 발사할 쪽만 시간을 결정한다. 별도 타이머 없이 기존 ping/pong으로 교환한다.
+  let clockTurn = -1;
+  const clockReady = () => runtime.active && transportConnected && !recoveryVerifying &&
+    turnRuntime.phase === "ready" && !turnRuntime.pendingLaunch && !runtime.remoteTelegraph &&
+    turnRuntime.currentSide === sideForOnlineTurnIndex(runtime.nextTurnIndex);
+  const localClock = (): OnlineHeartbeat["clock"] => {
+    const seconds = hooks.turnClock?.remainingSeconds;
+    if (seconds == null || !clockReady() || turnRuntime.currentSide !== mySide) return;
+    return { matchId: runtime.matchId, turnIndex: runtime.nextTurnIndex, seconds };
+  };
+  const sendPing = () => {
     if (transportConnected && !sessionEnded) {
       try {
+        const t = performance.now();
+        if (interrupted) interrupted.ping ??= t;
         currentTransport.send({
           kind: "ping",
-          t: performance.now(),
+          t,
+          clock: localClock(),
         } satisfies OnlinePingMessage);
-      } catch {}
+      } catch {
+        if (interrupted) interrupted.ping = undefined;
+      }
     }
-  }, 2000);
+  };
+  const pingTimer = window.setInterval(sendPing, 2000);
 
   const runtime: OnlineRuntime = {
     transport: currentTransport,
@@ -1165,6 +1185,8 @@ export function createOnlineRuntime(
             };
             if (transportConnected) {
               currentTransport.send(message);
+            } else if (interrupted) {
+              interrupted.hash = message;
             }
             runtime.lastEvent =
               `${completedTurn.turnIndex}번 권위 해시 전송`;
@@ -1219,6 +1241,10 @@ export function createOnlineRuntime(
     },
 
     update(now: number): void {
+      if (hooks.turnClock && clockTurn !== runtime.nextTurnIndex && clockReady()) {
+        clockTurn = runtime.nextTurnIndex;
+        sendPing();
+      }
       if (
         !sessionEnded &&
         !rejoiningSession &&
@@ -1232,6 +1258,7 @@ export function createOnlineRuntime(
       if (
         !sessionEnded &&
         rejoiningSession &&
+        !interrupted &&
         transportConnected &&
         runtime.localReady &&
         !runtime.active &&
@@ -1357,6 +1384,8 @@ export function createOnlineRuntime(
         throw new Error("종료된 온라인 대국은 재연결할 수 없습니다.");
       }
       rejoiningSession = true;
+      interrupted = null;
+      cancelRemoteTelegraph();
       removeMessageHandler();
       removeStateHandler();
       currentTransport.close();
@@ -1604,6 +1633,7 @@ export function createOnlineRuntime(
     runtime.matchId = nextMatchId;
     sessionEnded = false;
     rejoiningSession = false;
+    interrupted = null;
     replayingResumeTail = false;
     replayTurnIndex = null;
     runtime.nextTurnIndex = 0;
@@ -1657,11 +1687,15 @@ export function createOnlineRuntime(
 
   // 최초 ready 또는 재접속 동기화가 끝나면 입력과 메뉴 대기를 함께 해제한다.
   const activateRuntime = (event: string): void => {
-    if (compatibilityFailure !== null || protocolFailed || sessionEnded) return;
+    if (compatibilityFailure !== null || protocolFailed || sessionEnded || !transportConnected) return;
     const startedRematchId = rematchPreparationId;
+    const resumed = rejoiningSession;
     rejoiningSession = false;
+    interrupted = null;
+    clockTurn = -1;
     runtime.active = true;
     runtime.lastEvent = event;
+    if (resumed) hooks.onReconnected?.();
     readyResolver?.();
     readyResolver = null;
     readyRejecter = null;
@@ -1680,6 +1714,7 @@ export function createOnlineRuntime(
   const updateActiveState = (): void => {
     if (
       sessionEnded ||
+      rejoiningSession ||
       protocolFailed ||
       runtime.active ||
       !transportConnected ||
@@ -1943,6 +1978,11 @@ export function createOnlineRuntime(
     if (compatibilityFailure !== null || protocolFailed) return;
     try {
       const message = parseOnlineMessage(payload);
+      if ((message.kind === "ping" || message.kind === "pong") &&
+          message.clock?.matchId === runtime.matchId && message.clock.turnIndex === runtime.nextTurnIndex &&
+          clockReady() && turnRuntime.currentSide !== mySide) {
+        hooks.turnClock?.syncOpponentClock(message.clock.seconds);
+      }
       switch (message.kind) {
         case "ready": {
           if (failedRematchIds.has(message.matchId)) return;
@@ -1998,7 +2038,7 @@ export function createOnlineRuntime(
             turnRuntime.sceneRuntime.controls.enabled = true;
           }
           if (
-            !runtime.active ||
+            sessionEnded || (!runtime.active && !interrupted) ||
             message.turnIndex !== runtime.nextTurnIndex ||
             message.side === mySide ||
             message.side !== turnRuntime.currentSide ||
@@ -2049,17 +2089,15 @@ export function createOnlineRuntime(
           if (isHost) {
             throw new Error("참가자가 권위 turnHash를 보냈습니다.");
           }
-          authoritativeHashes.set(
-            message.turnIndex,
-            message.hash,
-          );
           if (
             awaitingResumeSnapshot &&
             resumeTargetTurnIndex === message.turnIndex
           ) {
-            // 기록 재생 실패 뒤 도착한 정규화 해시를 스냅샷 검증 기준으로 교체한다.
+            // 복구 해시는 이 턴의 시작 상태다. 발사 후 비교할 종료 해시와 분리한다.
             resumeTargetHash = message.hash;
+            return;
           }
+          authoritativeHashes.set(message.turnIndex, message.hash);
           compareGuestHash(message.turnIndex);
           return;
         }
@@ -2159,6 +2197,10 @@ export function createOnlineRuntime(
               }
               awaitingResumeSnapshot = false;
               requestedSnapshots.delete(message.turnIndex);
+              // 방장에게 도착하지 않은 발사 기록은 같은 번호로 다시 쏠 때 재사용하지 않는다.
+              runtime.turnLog = runtime.turnLog.filter(turn => turn.turnIndex < message.turnIndex);
+              localHashes.delete(message.turnIndex);
+              authoritativeHashes.delete(message.turnIndex);
               runtime.nextTurnIndex = message.turnIndex;
               turnRuntime.currentSide =
                 sideForOnlineTurnIndex(message.turnIndex);
@@ -2430,10 +2472,14 @@ export function createOnlineRuntime(
           currentTransport.send({
             kind: "pong",
             t: message.t,
+            clock: localClock(),
           } satisfies OnlinePongMessage);
           return;
         }
         case "pong": {
+          if (transportConnected && message.t === interrupted?.ping) {
+            activateRuntime("기존 대전 연결 복구");
+          }
           const rtt = Math.max(1, Math.round(performance.now() - message.t));
           updatePingHud(rtt);
           return;
@@ -2451,6 +2497,10 @@ export function createOnlineRuntime(
     removeStateHandler = currentTransport.onStateChange((state) => {
       transportConnected = state === "connected";
       if (state === "connected") {
+        if (interrupted && !sessionEnded) {
+          if (interrupted.hash) currentTransport.send(interrupted.hash);
+          sendPing();
+        }
         rematchStatus = {
           ...rematchStatus,
           connected: true,
@@ -2458,9 +2508,10 @@ export function createOnlineRuntime(
         hooks.onRematchStateChange?.({ ...rematchStatus });
       }
       if (state === "disconnected" || state === "failed") {
+        if (protocolFailed) return; // 링크 종료 알림으로 버전 오류 등의 안내를 덮지 않는다.
+        if (runtime.active || interrupted) interrupted = { hash: interrupted?.hash };
         runtime.active = false;
         rejoiningSession = true;
-        cancelRemoteTelegraph();
         runtime.lastEvent = "연결 끊김";
         outgoingRematchOfferId = null;
         incomingRematchOfferId = null;
@@ -2753,18 +2804,15 @@ export function openOnlineLobby(
         });
       },
     );
-    query<HTMLButtonElement>("[data-online-cancel]").addEventListener(
-      "click",
-      () => {
-        if (finished) {
-          return;
-        }
-        finished = true;
-        removeStateHandler();
-        link.close();
-        panel.remove();
-        reject(new Error("온라인 대전 연결을 취소했습니다."));
-      },
-    );
+    const cancel = (): void => {
+      if (finished) return;
+      finished = true;
+      removeStateHandler();
+      link.close();
+      panel.remove();
+      reject(new Error("온라인 대전 연결을 취소했습니다."));
+    };
+    query<HTMLButtonElement>("[data-online-cancel]").addEventListener("click", cancel);
+    options.signal?.addEventListener("abort", cancel, { once: true });
   });
 }

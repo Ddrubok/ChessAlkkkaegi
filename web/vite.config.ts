@@ -130,7 +130,11 @@ export default defineConfig(({ command, isPreview, mode }) => {
   const gradle = readFileSync(resolve(PROJECT_ROOT, "android/app/build.gradle"), "utf8");
   const version = /^\s*versionName\s+"([^"]+)"/m.exec(gradle)?.[1];
   if (!version) throw new Error("Missing release version in android/app/build.gradle");
-  const buildInfo = { build: `${commit.slice(0, 12)}${dirty ? "-dirty" : ""}-${builtAt.replace(/\D/g, "").slice(0, 14)}`, version, commit, builtAt, dirty, mode };
+  // A fresh Rapier world changes collision order even when the chess assets haven't changed.
+  const physicsRules = "online-fresh-world-v1";
+  const physicsRevision = createHash("sha256").update(physicsRules)
+    .update(readFileSync(resolve(PROJECT_ROOT, "public/assets/chess-set.meta.json"))).digest("hex");
+  const buildInfo = { build: `${commit.slice(0, 12)}${dirty ? "-dirty" : ""}-${builtAt.replace(/\D/g, "").slice(0, 14)}`, version, commit, builtAt, dirty, mode, physicsRules, physicsRevision };
   const staging = mode === "staging";
   const pokiBuild = mode === "poki";
   const crazygamesBuild = mode === "crazygames";
@@ -308,7 +312,7 @@ export default defineConfig(({ command, isPreview, mode }) => {
         ? GITHUB_PAGES_BASE
         : "/",
     define: {
-      __CHESS_PHYSICS_REVISION__: JSON.stringify(createHash("sha256").update(readFileSync(resolve(PROJECT_ROOT, "public/assets/chess-set.meta.json"))).digest("hex")),
+      __CHESS_PHYSICS_REVISION__: JSON.stringify(physicsRevision),
       __BUILD_INFO__: JSON.stringify(buildInfo),
       __POKI_BUILD__: JSON.stringify(pokiBuild),
       __CRAZYGAMES_BUILD__: JSON.stringify(crazygamesBuild),
