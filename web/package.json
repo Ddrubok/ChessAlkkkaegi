@@ -37,8 +37,8 @@
     "check:piece-stats": "node src/tools/strategy-deck-headless-check.mjs && node src/tools/piece-stat-adapter-headless-check.mjs && node src/tools/piece-preview-contract-check.mjs",
     "check:lobby": "node src/tools/lobby-recommendation-check.mjs && node src/tools/lobby-profile-layout-check.mjs",
     "check:lobby-motion": "node src/tools/lobby-motion-check.mjs && node src/tools/ui-motion-check.mjs && node src/tools/result-motion-check.mjs",
-    "check:layout": "node src/tools/lobby-responsive-browser-check.mjs && node src/tools/strike-panel-layout-browser-check.mjs",
-    "check:layout:webkit": "node src/tools/lobby-responsive-browser-check.mjs --webkit && node src/tools/strike-panel-layout-browser-check.mjs --webkit",
+    "check:layout": "node src/tools/lobby-responsive-browser-check.mjs && node src/tools/strike-panel-layout-browser-check.mjs && node src/tools/tutorial-layout-browser-check.mjs && node src/tools/match-narrow-landscape-browser-check.mjs",
+    "check:layout:webkit": "node src/tools/lobby-responsive-browser-check.mjs --webkit && node src/tools/strike-panel-layout-browser-check.mjs --webkit && node src/tools/tutorial-layout-browser-check.mjs --webkit && node src/tools/match-narrow-landscape-browser-check.mjs --webkit",
     "check:copy-settings": "node src/tools/copy-settings-browser-check.mjs",
     "check:ui-polish": "node src/tools/main-ui-polish-check.mjs && node src/tools/friends-read-check.mjs",
     "check:quests-weekly": "node src/tools/quests-weekly-qa-check.mjs && node src/tools/quests-weekly-presentation-check.mjs && node src/tools/quests-weekly-retry-check.mjs",
@@ -57,7 +57,8 @@
     "convert:chess": "node src/tools/convert-polyhaven.mjs",
     "check:chess": "node src/tools/convert-polyhaven.mjs --check",
     "check:performance": "node src/tools/menu-loop-check.mjs && node src/tools/piece-preview-performance-check.mjs",
-    "check:online": "node src/tools/online-check.mjs && node src/tools/online-recovery-ui-check.mjs"
+    "check:online": "node src/tools/online-check.mjs && node src/tools/online-recovery-ui-check.mjs",
+    "check:min-size": "node src/tools/min-size-notice-browser-check.mjs && node src/tools/min-size-notice-browser-check.mjs --webkit"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.1.0",

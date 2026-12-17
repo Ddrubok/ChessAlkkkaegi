@@ -275,7 +275,7 @@ export function updateStrikePreview(
     `${powerText} · ${uiText("pitch")} ${solution.cameraPitchDegrees.toFixed(1)}°`,
     `${uiText("elevation")} ${solution.elevationDegrees.toFixed(1).replace("-0.0", "0.0")}°`,
     typeof document !== "undefined" && document.body?.dataset?.matchLayout === "true" &&
-      window.innerHeight <= 540 && window.innerWidth > 600 ? "" : powerControlsCopy().hint,
+      window.innerHeight <= 540 && (window.innerWidth > 600 || window.innerWidth / window.innerHeight > 1.3) ? "" : powerControlsCopy().hint,
   ].join("\n");
   const maxPower = getAimMaxPower({
     isRook: binding.instance.type === "Rook" || binding.instance.type === "Queen",

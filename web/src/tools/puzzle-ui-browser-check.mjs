@@ -371,7 +371,7 @@ try {
     const evidence = [];
     for (const [pointer, contextOptions, sizes] of [
       ["mouse", { hasTouch: false }, [[844, 390], [960, 390], [1024, 390], [1280, 390], [568, 320]]],
-      ["touch", {}, [[844, 390], [568, 320], [390, 320], [360, 320]]],
+      ["touch", {}, [[844, 390], [568, 320], [520, 320]]],
     ]) {
       await startPuzzle("ru", contextOptions);
       for (const [width, height] of sizes) {

@@ -51,6 +51,7 @@ import { STRATEGY_STAT_STEP } from "./strategy-deck";
 import { Vector3 } from "three";
 import { AdManager } from "./ad-manager";
 import { getTutorialInputMode, tutorialManager } from "./tutorial";
+import { createMinSizeNotice } from "./min-size-notice";
 import { feedbackCopy } from "./feedback-copy";
 import { finalCardValues } from "./feedback-card-preview";
 import { showNextFormation } from "./stage-formation";
@@ -1180,6 +1181,23 @@ async function bootstrap(): Promise<void> {
   };
   const onlineResignButton = { hidden: true };
   let readsAiTelegraphActive = (): boolean => false;
+  let minSizeResumeVersion: number | null = null;
+  const minSizeNotice = createMinSizeNotice(app, () => {
+    const mode = gameModeRuntime?.mode;
+    if (!mode || gameModeRuntime!.switching || localBalancePreview || isMenuBlocking(menuRuntime) ||
+      turnRuntime.phase === "match-over") return null;
+    return mode === "tutorial" ? `tutorial-${tutorialManager.tutorialType}` : mode;
+  }, () => {
+    // Keyups land on the notice, so keys and pointers held now would never be released.
+    cancelInputInteraction(inputRuntime, false);
+    // Same condition as the loop suspension below: online play keeps running and reports no stop.
+    minSizeResumeVersion = gameModeRuntime?.mode !== "online" && onlineRuntime === null && onlineSelfTestRuntime === null
+      ? gameplay.leave("min-size-open") : null;
+  }, (coveredMilliseconds, resumed) => {
+    menuRuntime.onResumeSoloConfirm?.(coveredMilliseconds);
+    if (resumed && minSizeResumeVersion !== null) gameplay.enter("min-size-resume", minSizeResumeVersion);
+    minSizeResumeVersion = null;
+  });
   const inputRuntime = createInputRuntime(
     sceneRuntime,
     physicsRuntime,
@@ -1195,7 +1213,8 @@ async function bootstrap(): Promise<void> {
         weeklyActionPendingCount > 0 ||
         onlineConnectionBlocked ||
         gameModeRuntime?.switching === true ||
-        isMenuBlocking(menuRuntime),
+        isMenuBlocking(menuRuntime) ||
+        minSizeNotice.shown,
       isExternalAimActive: () =>
         readsAiTelegraphActive() ||
         onlineRuntime?.isRemoteTelegraphActive() === true,
@@ -2770,6 +2789,7 @@ async function bootstrap(): Promise<void> {
       gameModeRuntime,
       tuningRuntime,
       (now, frameDelta) => {
+        minSizeNotice.update();
         turnHud.update(now, frameDelta);
         tutorialManager.updateInputGuide(inputRuntime);
         const selectedBinding = inputRuntime.policy.isInputBlocked() || turnRuntime.phase !== "ready"
@@ -2860,7 +2880,7 @@ async function bootstrap(): Promise<void> {
           playerBanners.pieceRemoved(side, lost);
         },
       },
-      () => (menuRuntime.visible || menuRuntime.confirming) && !localBalancePreview && onlineRuntime === null && onlineSelfTestRuntime === null,
+      () => (menuRuntime.visible || menuRuntime.confirming || minSizeNotice.shown) && !localBalancePreview && onlineRuntime === null && onlineSelfTestRuntime === null,
     );
     gameLoopStarted = true;
   };

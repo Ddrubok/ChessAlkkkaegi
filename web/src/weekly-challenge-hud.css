@@ -4,3 +4,40 @@
 @media(max-width:380px) and (orientation:portrait) {
   .weekly-challenge-hud { top:calc(env(safe-area-inset-top,0px) + 120px); }
 }
+.weekly-challenge-hud:not([hidden]) { anchor-name:--weekly-hud; }
+/* The card precedes this HUD in the DOM; only a fixed card can anchor below it. */
+#app:has(> .weekly-challenge-hud:not([hidden])) > .piece-identity {
+  position:fixed; top:calc(anchor(--weekly-hud bottom, var(--game-board-top, 54px)) + 6px);
+}
+#app:has(> .weekly-challenge-hud:not([hidden])) > .piece-identity[open] {
+  bottom:calc(anchor(--aim-readout top, 0px) + 6px); max-height:max-content; overflow-y:auto;
+}
+@media(orientation:landscape) {
+  /* Directly under the top bar, so the card below it still clears the aim readout. */
+  .weekly-challenge-hud:not([hidden]) { top:calc(env(safe-area-inset-top,0px) + 52px); }
+  #app:has(.strike-point-panel:not([hidden])) > .weekly-challenge-hud:not([hidden]) { left:calc(max(8px, env(safe-area-inset-left,0px)) + var(--strike-panel-width) + 8px); }
+}
+@media(orientation:landscape) and (max-height:400px) {
+  .weekly-challenge-hud:not([hidden]) { gap:1px; padding:5px 8px; font-size:11px; }
+  /* As in the short-landscape match layout, the closed card keeps only the piece name. */
+  #app:has(> .weekly-challenge-hud:not([hidden])) > .piece-identity:not([open]) { padding:5px 9px; }
+  #app:has(> .weekly-challenge-hud:not([hidden])) > .piece-identity:not([open]) summary span { display:none; }
+  /* Below the HUD only the summary fits above the readout; open details take the HUD's place until they close. */
+  #app:has(> .piece-identity[open]) > .weekly-challenge-hud:not([hidden]) { visibility:hidden; }
+  #app:has(> .weekly-challenge-hud:not([hidden])) > .piece-identity[open] { top:anchor(--weekly-hud top, var(--game-board-top, 54px)); }
+}
+@media(orientation:portrait) {
+  #app:has(> .weekly-challenge-hud:not([hidden])) .strike-point-panel {
+    top:max(calc(var(--game-board-top) + 6px), calc(anchor(--weekly-hud bottom, 0px) + 6px));
+  }
+}
+@media(max-width:380px) and (orientation:portrait) {
+  /* Too short to stack the HUD above the panel without the panel reaching the aim readout. */
+  #app:has(.strike-point-panel:not([hidden])) > .weekly-challenge-hud:not([hidden]) { left:calc(max(8px, env(safe-area-inset-left,0px)) + var(--strike-panel-width) + 8px); gap:1px; padding:5px 8px; font-size:11px; }
+  #app:has(.strike-point-panel:not([hidden])):has(> .weekly-challenge-hud:not([hidden])) > .piece-identity:not([open]) { padding:5px 9px; }
+  #app:has(.strike-point-panel:not([hidden])):has(> .weekly-challenge-hud:not([hidden])) > .piece-identity:not([open]) summary span { display:none; }
+  #app:has(> .weekly-challenge-hud:not([hidden])) .strike-point-panel:not([hidden]) { top:anchor(--weekly-hud top, calc(var(--game-board-top) + 6px)); }
+  /* Above a two-row action dock only the summary fits under the HUD; open details take the HUD's place until they close. */
+  #app:has(> .piece-identity[open]) > .weekly-challenge-hud:not([hidden]) { visibility:hidden; }
+  #app:has(> .weekly-challenge-hud:not([hidden])) > .piece-identity[open] { top:anchor(--weekly-hud top, var(--game-board-top, 54px)); }
+}

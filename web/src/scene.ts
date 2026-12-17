@@ -243,7 +243,7 @@ function computeMinimumCameraDistance(
     document.body.dataset.stageHud === "true";
   const reserve = opening ? Math.min(canvasWidth, canvasHeight) * 0.035
     : portraitStage ? canvasWidth * 0.08 : computeViewportPullReserve(canvasWidth, canvasHeight);
-  const sideCards = match && window.innerWidth > 600 && window.innerWidth / window.innerHeight > 1.3;
+  const sideCards = match && window.innerWidth / window.innerHeight > 1.3;
   const marginX = sideCards ? Math.max(reserve, Math.min(canvasWidth * 0.25, 300 + canvasWidth * 0.04)) : reserve;
   // Fit the board into the inner viewport, leaving the same pull room on every edge.
   const horizontalTangent = Math.tan(verticalHalfFov) * camera.aspect * (1 - 2 * marginX / canvasWidth);

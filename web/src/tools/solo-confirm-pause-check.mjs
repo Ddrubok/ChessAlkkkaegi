@@ -18,7 +18,7 @@ resume({ mode: 'online' }, ai, turn, input, 24_000);
 assert.equal(input.lastUpdateTime, 700, 'online input clock remains live');
 assert.equal(ai.scheduledAt, 24_800, 'online timing must remain live');
 assert.match(main, /isMenuVisible: \(\) => !menuRuntime\.overlay\.hidden \|\| \(gameModeRuntime\?\.mode !== "online" && menuRuntime\.confirming\)/);
-assert.match(main, /\(menuRuntime\.visible \|\| menuRuntime\.confirming\).*onlineRuntime === null/);
+assert.match(main, /\(menuRuntime\.visible \|\| menuRuntime\.confirming \|\| minSizeNotice\.shown\).*onlineRuntime === null/);
 assert.match(menu, /confirmOpenedAt = performance\.now\(\);[\s\S]*?gameplay\.leave\("confirm-open"\)/);
 assert.match(menu, /onResumeSoloConfirm\?\.\(performance\.now\(\) - confirmOpenedAt\);[\s\S]*?gameplay\.enter\("confirm-cancel", confirmResumeVersion\)/);
 assert.match(loop, /if \(gameModeRuntime\.mode !== "online" && !gameModeRuntime\.switching && isMenuCovered\(\)\)/);

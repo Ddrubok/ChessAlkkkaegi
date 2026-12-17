@@ -193,6 +193,16 @@
     max-height: calc(100% - var(--puzzle-slot-top) - var(--game-hud-height));
     overflow: auto;
   }
+  /* Opened details grow down beside the strike panel instead of over it. */
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])):has(> .strike-point-panel:not([hidden])) > .piece-identity[open] {
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + var(--strike-panel-width) + 8px);
+  }
+}
+@media (max-width: 357px) and (orientation: portrait) {
+  /* Three 44px targets beside the widest (Japanese) mode toggle need the 8px edges and 2px gaps. */
+  #app:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden])) .input-mode-toggle { left: max(8px, env(safe-area-inset-left, 0px)); padding: 0; gap: 2px; }
+  .puzzle-ui-hud-bottom { right: max(8px, env(safe-area-inset-right, 0px)); gap: 2px; }
+  .puzzle-ui-hud-bottom button { width: 44px; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {

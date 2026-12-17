@@ -187,8 +187,45 @@
   #app .strike-action-bar { min-height: 56px; }
   #app .aim-parameters, #app .king-swap-banner { bottom: calc(240px + env(safe-area-inset-bottom, 0px)); }
   #app .strike-point-panel { width: min(140px, 38vw); }
+  body:not([data-match-layout="true"]) #app { --strike-panel-width: min(140px, 38vw); }
   #app:has(.player-banners:not([hidden])) .aim-power {
     bottom: calc(var(--game-dock-bottom) + 80px);
+  }
+}
+
+@media (orientation: portrait) and (min-height: 581px) {
+  /* Beside the dial, a wrapped readout cannot push the gauge into the action bar above it. */
+  body:not([data-match-layout="true"]) #app .aim-elevation { flex-direction: row; width: auto; }
+}
+
+/* Portrait docks stack bottom-up on the measured top of the element below. Fixed boxes may anchor to later siblings. */
+#app .aim-parameters { anchor-name: --aim-readout; }
+#app .aim-elevation { anchor-name: --aim-elevation; }
+@media (orientation: portrait) {
+  #app .strike-point-panel {
+    position: fixed;
+    height: auto;
+    max-height: min(250px, calc(100% - var(--game-board-top) - max(var(--game-hud-height), 116px) - 12px));
+    /* The title, a 48px target and the 44px reset button stay usable even where the readout cannot be cleared. */
+    min-height: min(134px, calc(100% - var(--game-board-top) - max(var(--game-hud-height), 116px) - 12px));
+    bottom: calc(anchor(--aim-readout top, 0px) + 6px);
+  }
+}
+@media (orientation: portrait) and (max-height: 580px) {
+  /* 44px action rows, 6px gaps and 6px padding: one row for two actions, two rows for three or four. */
+  body:not([data-match-layout="true"]) #app { --dock-controls-height: 56px; }
+  body:not([data-match-layout="true"]) #app:has(.strike-action-bar:not([hidden]) > :not([hidden]) ~ :not([hidden]) ~ :not([hidden])) { --dock-controls-height: 106px; }
+  body:not([data-match-layout="true"]) #app :is(.aim-elevation, .aim-power) {
+    bottom: calc(var(--game-dock-bottom) + var(--dock-controls-height) + 6px);
+  }
+  body:not([data-match-layout="true"]) #app .aim-elevation { flex-direction: row; width: auto; }
+  body:not([data-match-layout="true"]) #app .classic-cancel-control:not([hidden]) { anchor-name: --classic-cancel; }
+  body:not([data-match-layout="true"]) #app .aim-power {
+    position: fixed;
+    bottom: calc(anchor(--classic-cancel top, calc(var(--game-dock-bottom) + var(--dock-controls-height))) + 6px);
+  }
+  body:not([data-match-layout="true"]) #app :is(.aim-parameters, .king-swap-banner) {
+    bottom: calc(anchor(--aim-elevation top, calc(var(--game-dock-bottom) + var(--dock-controls-height))) + 6px);
   }
 }
 
@@ -207,15 +244,59 @@
   #app .aim-elevation-dial { width: 48px; height: 48px; }
   #app .aim-parameters, #app .king-swap-banner { bottom: calc(224px + env(safe-area-inset-bottom, 0px)); }
 }
+@media (orientation: portrait) and (min-height: 581px) and (max-height: 680px) {
+  /* The dial row sits under the action bar, so the readout only clears the bar; the card and the panel above it take the rest. */
+  body:not([data-match-layout="true"]):not([data-tutorial]) #app { --dock-controls-height: 56px; }
+  body:not([data-match-layout="true"]):not([data-tutorial]) #app:has(.strike-action-bar:not([hidden]) > :not([hidden]) ~ :not([hidden]) ~ :not([hidden])) { --dock-controls-height: 106px; }
+  body:not([data-match-layout="true"]):not([data-tutorial]) #app :is(.aim-parameters, .king-swap-banner) {
+    bottom: calc(var(--game-dock-bottom) + var(--dock-controls-height) + 6px);
+  }
+  body:not([data-match-layout="true"]):not([data-tutorial]) #app .strike-point-panel { max-height: 250px; }
+}
 
 @media (orientation: landscape) and (max-height: 500px) {
   #app { --strike-panel-width: 140px; }
+  /* Only the 116px elevation readout and its 12px offset sit below the panel, whatever the dock height. */
+  body:not([data-match-layout="true"]) #app .strike-point-panel {
+    max-height: calc(100% - var(--game-board-top) - 140px);
+    height: min(250px, calc(100% - var(--game-board-top) - 140px));
+  }
 }
 
 /* Tutorial boards extend behind the HUD. Reserve the panel's width as well as its height. */
 @media (orientation: landscape) {
   #app:has(.strike-point-panel:not([hidden])) {
     --game-dock-left: calc(max(8px, env(safe-area-inset-left, 0px)) + var(--strike-panel-width) + 8px);
+  }
+  /* Only the puzzle rail uses the right column of the default HUD. */
+  body:not([data-match-layout="true"]) #app:not(:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden]))) {
+    --game-dock-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+}
+
+/* The default card corner is the strike panel's corner. */
+body:not([data-match-layout="true"]) #app:not(:has(> .puzzle-ui-overlay[data-screen="playing"]:not([hidden]))):has(.strike-point-panel:not([hidden])) .piece-identity {
+  left: calc(max(8px, env(safe-area-inset-left, 0px)) + var(--strike-panel-width) + 8px);
+  max-width: min(250px, calc(100% - max(8px, env(safe-area-inset-left, 0px)) - var(--strike-panel-width) - 20px));
+}
+
+/* Between the strike panel and the advanced coach column, four actions only fit on one row from 667px. */
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 666px) {
+  body[data-tutorial="advanced"] #app .strike-action-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-tutorial="advanced"] #app .strike-action-bar button { min-height: 44px; overflow-wrap: normal; }
+  body[data-tutorial="advanced"] #app :is(.aim-parameters, .king-swap-banner) { bottom: calc(var(--game-dock-bottom) + 114px); }
+}
+
+/* Below the advanced coach, the column holds the panel or the readout but not both; the readout moves beside the panel. */
+#app .strike-action-bar { anchor-name: --strike-actions; }
+@media (orientation: portrait) and (max-height: 700px) {
+  body[data-tutorial="advanced"] #app:has(> .strike-point-panel:not([hidden])) :is(.aim-parameters, .king-swap-banner) {
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + var(--strike-panel-width) + 8px);
+  }
+  body[data-tutorial="advanced"] #app .strike-point-panel {
+    bottom: max(calc(anchor(--aim-elevation top, 0px) + 6px), calc(anchor(--strike-actions top, 0px) + 6px));
+    /* That bottom already clears the dial and the action bar; the default cap reserves more than they take. */
+    max-height: 250px;
   }
 }
 

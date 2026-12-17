@@ -99,7 +99,9 @@ body[data-match-layout="true"] #app .turn-hud-container .feedback-stage-tip {
 #app:has(.player-banners:not([hidden])) .match-strength .aim-power {
   position: static; display: block; box-sizing: border-box; margin: 0; padding: 0;
   background: none; box-shadow: none; border: none; width: auto; max-width: 80%;
-  text-align: right; color: inherit !important; font: inherit; white-space: normal; line-height: 1.1;
+  text-align: right; color: inherit !important; font: inherit; white-space: normal; line-height: 1.1; padding-block: 3px; margin-block: -3px;
+  /* The padding holds the glyphs that overflow the 1.1 line; the margins keep the text and the outer height in place. The 132px chip shrinks before it reaches the cancel button. */
+  flex: 0 1 132px; min-width: 0;
 }
 #app:has(.player-banners:not([hidden])) .match-strength .aim-power[hidden] { display: none; }
 #app:has(.player-banners:not([hidden])) .match-strength:has(.aim-power[hidden])::after,
@@ -168,7 +170,7 @@ body[data-match-layout=true] #app .aim-elevation { left: var(--match-left); bott
 @media (max-width: 1110px), (max-height: 600px) {
   body[data-match-layout=true] #app .aim-elevation { display: none; }
 }
-@media (max-height: 540px) and (min-aspect-ratio: 13/10) {
+@media (max-height: 540px) and (aspect-ratio > 13/10) {
   body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters {
     left: auto; right: var(--match-right); max-width: var(--seat-width); bottom: calc(var(--game-hud-height) + 5px);
   }
@@ -176,7 +178,7 @@ body[data-match-layout=true] #app .aim-elevation { left: var(--match-left); bott
     align-self: flex-start; margin-top: 6px; width: 17vw;
   }
 }
-@media (max-aspect-ratio: 13/10), (max-width: 600px) {
+@media (max-aspect-ratio: 13/10) {
   #app:has(.player-banners:not([hidden])) .match-dock:has(.strike-action-bar:not([hidden])) {
     display: flex; padding: 6px;
   }
@@ -191,7 +193,7 @@ body[data-match-layout=true] #app .aim-elevation { left: var(--match-left); bott
 }
 html[data-high-contrast="true"] #app .match-dock { background: #000; border-color: white; }
 
-@media (max-height: 540px) and (min-aspect-ratio: 13/10) {
+@media (max-height: 540px) and (aspect-ratio > 13/10) {
   body[data-match-layout="true"]:not([data-tutorial]) #app:has(> .game-canvas) {
     --seat-width: min(20vw, 206px);
     --match-left: max(3.5vw, env(safe-area-inset-left, 0px));
@@ -203,7 +205,7 @@ html[data-high-contrast="true"] #app .match-dock { background: #000; border-colo
   #app .match-dock .match-gesture { visibility: hidden; }
   #app:has(.player-banners:not([hidden])) .input-mode-toggle button { padding: 0 7px; }
 }
-@media (max-aspect-ratio: 13/10), (max-width: 600px) {
+@media (max-aspect-ratio: 13/10) {
   body[data-match-layout="true"]:not([data-tutorial]) #app:has(> .game-canvas) {
     --seat-width: min(46vw, 235px);
     --match-head: clamp(76px, 12.4vh, 106px);
@@ -263,13 +265,13 @@ body[data-match-layout="true"] #app .piece-identity {
   color: #f6f8ff; border-color: #435a75; background: #132438f5;
 }
 body[data-match-layout="true"] #app:has(.piece-identity:not([hidden])) .match-gesture { visibility: hidden; }
-@media (min-aspect-ratio: 13/10) and (max-height: 540px) {
+@media (aspect-ratio > 13/10) and (max-height: 540px) {
   body[data-match-layout="true"] #app .piece-identity:not([open]) {
     top: auto; bottom: calc(var(--game-hud-height) + 6px); padding: 5px 9px;
   }
   body[data-match-layout="true"] #app .piece-identity:not([open]) summary span { display: none; }
 }
-@media (max-aspect-ratio: 13/10), (max-width: 600px) {
+@media (max-aspect-ratio: 13/10) {
   body[data-match-layout="true"] #app .piece-identity {
     left: 50%; transform: translateX(-50%); top: auto;
     bottom: calc(var(--game-dock-bottom) + 125px); max-width: 94%; width: max-content; padding: 4px 10px;
@@ -277,6 +279,54 @@ body[data-match-layout="true"] #app:has(.piece-identity:not([hidden])) .match-ge
   body[data-match-layout="true"] #app .piece-identity summary span { display: inline; }
   body[data-match-layout="true"] #app .piece-identity:not([open]) .solo-picked-card { display: none; }
   body[data-match-layout="true"] #app .turn-hud-badge { right: 55px; }
+}
+/* Seats grow past --game-board-top with their text; the card and the strike panel start below them. */
+.player-banners:not([hidden]) { anchor-name: --match-seats; }
+#app:has(.player-banners:not([hidden])) .match-dock { anchor-name: --match-dock; }
+@media (max-aspect-ratio: 13/10) {
+  body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) > .piece-identity {
+    position: fixed; top: max(var(--game-board-top), calc(anchor(--match-seats bottom, 0px) + 6px));
+  }
+  body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) > .piece-identity {
+    /* Centered as before unless that would put its left edge under the panel. */
+    transform: translateX(max(-50%, calc(max(8px, env(safe-area-inset-left, 0px)) + min(140px, 38vw) + 8px - 50vw)));
+    max-width: calc(100% - max(8px, env(safe-area-inset-left, 0px)) - min(140px, 38vw) - 20px);
+  }
+  body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) > .piece-identity[open] {
+    bottom: calc(anchor(--aim-readout top, 0px) + 6px); max-height: max-content; overflow-y: auto;
+  }
+  /* A two-row dock is taller than the 61px the readout clears by default. */
+  body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters {
+    position: fixed;
+    bottom: max(calc(var(--game-dock-bottom) + 61px), calc(anchor(--match-dock top, 0px) + 3px));
+  }
+  body[data-match-layout=true] #app .strike-point-panel {
+    top: max(calc(var(--game-board-top) + 6px), calc(anchor(--match-seats bottom, 0px) + 1px));
+  }
+}
+.player-banners:not([hidden]) > .match-seat:first-child { anchor-name: --match-seat-start; }
+.player-banners:not([hidden]) > .match-seat:last-child { anchor-name: --match-seat-end; }
+#app .strike-point-panel { anchor-name: --strike-panel; }
+/* Near-square landscape: the dock is one row, and a readout that is not fixed lets the fixed card stop above it. */
+@media (max-aspect-ratio: 13/10) and (orientation: landscape) {
+  body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters { position: absolute; }
+  /* The board below the seats is only a few rows tall: the card keeps to its far edge, clear of the pieces in play. */
+  body[data-match-layout=true] #app:has(.player-banners:not([hidden])) > .piece-identity {
+    position: fixed; top: max(var(--game-board-top), calc(anchor(--match-seats bottom, 0px) + 6px)); bottom: auto;
+  }
+  body[data-match-layout=true] #app:has(.player-banners:not([hidden])):not(:has(.strike-action-bar:not([hidden]))) > .piece-identity[open] {
+    bottom: calc(anchor(--match-dock top, 0px) + 6px); max-height: max-content; overflow-y: auto;
+  }
+  /* As in wider landscape, the open panel takes the first seat's place; the card uses the rest of it. */
+  body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .player-banners > .match-seat:first-child { visibility: hidden; }
+  body[data-match-layout=true] #app:has(.player-banners:not([hidden])) .strike-point-panel {
+    top: anchor(--match-seats top, calc(var(--game-board-top) + 6px)); bottom: calc(anchor(--aim-readout top, 0px) + 6px);
+    height: auto; max-height: none;
+  }
+  body[data-match-layout=true] #app:has(.player-banners:not([hidden])):has(.strike-point-panel:not([hidden])) > .piece-identity {
+    top: anchor(--match-seats top); left: calc(anchor(--strike-panel right) + 8px); right: anchor(--match-seat-start right);
+    transform: none; width: auto; max-width: none;
+  }
 }
 @media (max-width: 365px) {
   body[data-match-layout="true"] #app .turn-hud-progress-track { display: none; }
@@ -288,7 +338,7 @@ body[data-solo-opening=true] #app:has(.game-canvas-crazygames) .match-dock .inpu
 body[data-solo-opening=true] #app:has(.game-canvas-crazygames) .match-dock:has(.classic-cancel-control:not([hidden])) .classic-cancel-control {
   grid-column: 1 / -1;
 }
-@media (min-aspect-ratio: 13/10) and (max-height: 540px) {
+@media (aspect-ratio > 13/10) and (max-height: 540px) {
   body[data-match-layout=true] #app .turn-hud-container .feedback-stage-tip {
     top: auto; bottom: calc(var(--game-dock-bottom) + 4px);
     left: calc(var(--match-left) + 6px); transform: none;
@@ -303,14 +353,14 @@ body[data-solo-opening=true] #app:has(.game-canvas-crazygames) .match-dock:has(.
   }
   body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters { max-width: 17vw; }
 }
-@media (min-aspect-ratio: 13/10) and (min-height: 541px) {
+@media (aspect-ratio > 13/10) and (min-height: 541px) {
   body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .match-seat { width: min(16vw,260px); }
   body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .piece-identity {
     top: calc(var(--game-board-top) + 12px + min(250px, 100% - var(--game-board-top) - max(var(--game-hud-height), 116px) - 12px));
   }
 }
 /* 가로 화면의 타점 패널은 왼쪽 좌석 자리를 쓴다. 편집하는 동안 그 좌석을 숨겨 패널과 선택한 타점이 가려지지 않게 한다. */
-@media (min-aspect-ratio: 13/10) {
+@media (aspect-ratio > 13/10) {
   body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .player-banners > .match-seat:first-child { visibility: hidden; }
   /* 펼친 기물 설명은 패널 오른쪽, 하단 독 위 공간에만 놓이고 넘치면 스크롤한다. */
   body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .piece-identity[open] {
@@ -318,5 +368,26 @@ body[data-solo-opening=true] #app:has(.game-canvas-crazygames) .match-dock:has(.
     transform: none; max-width: calc(100% - var(--strike-panel-width) - 24px - env(safe-area-inset-left, 0px));
     top: calc(var(--game-board-top) + 6px); bottom: auto;
     max-height: max(60px, calc(100% - var(--game-board-top) - 12px - var(--game-hud-height))); overflow-y: auto;
+  }
+}
+/* The camera keeps a quarter of the canvas free on each side for the seat columns. */
+@media (aspect-ratio > 13/10) and (max-height: 359px), (aspect-ratio > 13/10) and (max-width: 639px) {
+  body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) :is(.match-seat, .aim-parameters) {
+    width: calc(min(25vw, 300px + 4vw) - var(--match-right) - 4px); max-width: none; box-sizing: border-box;
+  }
+  body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters { padding: 4px 7px; }
+  body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters .strike-feedback { font-size: 11px; line-height: 1.3; }
+  body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .piece-identity[open] {
+    max-width: calc(100vw - min(25vw, 300px + 4vw) - var(--strike-panel-width) - 20px - env(safe-area-inset-left, 0px));
+  }
+  #app:has(.player-banners:not([hidden])) .match-dock:has(.strike-action-bar:not([hidden]), .classic-cancel-control:not([hidden])) .input-mode-toggle button[aria-pressed=true] { display: none; }
+  #app:has(.player-banners:not([hidden])) .match-strength { column-gap: 6px; }
+  body[data-match-layout="true"] #app:has(.player-banners:not([hidden])) .match-dock .classic-cancel-control { max-width: 24%; }
+}
+/* Too short for details beside the first seat: they open between the seat columns, above the dock. */
+@media (aspect-ratio > 13/10) and (max-width: 600px), (aspect-ratio > 13/10) and (max-height: 359px) {
+  body[data-match-layout=true] #app:has(.player-banners:not([hidden])):not(:has(.strike-point-panel:not([hidden]))) > .piece-identity[open] {
+    position: fixed; left: calc(anchor(--match-seat-start right) + 8px); right: calc(anchor(--match-seat-end left) + 8px);
+    bottom: calc(anchor(--match-dock top) + 6px); width: auto; max-width: none; max-height: max-content; overflow-y: auto;
   }
 }

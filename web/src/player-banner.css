@@ -205,7 +205,7 @@
 .seat-turn { flex: 1 0 100%; text-align: right; font-size: .93em; color: #bbcee8; overflow-wrap: anywhere; }
 .match-seat[data-active="true"] .seat-turn { color: #ffd788; }
 .match-seat[data-active="true"] .seat-turn::before { content: "◆"; font-size: .72em; margin-right: .48em; }
-@media (max-aspect-ratio: 13/10), (max-width: 600px) {
+@media (max-aspect-ratio: 13/10) {
   .player-banners:not([hidden]) {
     top: calc(var(--match-top) + var(--match-head) + 9px); bottom: auto;
     align-items: flex-start; justify-content: center;
