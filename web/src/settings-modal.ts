@@ -19,6 +19,9 @@ import type { CosmeticLoadout } from "./cosmetics";
 import { getCosmeticsCopy } from "./cosmetics-copy";
 import "./cosmetics-settings.css";
 import "./settings-modal.css";
+import { playConsent, playEvents } from "./marketing-runtime";
+import { playConsentCopy } from "./play-consent-copy";
+import { showPlayConsent } from "./play-consent";
 import { computeViewportPowerDistance, getMousePowerDistance, powerControlsCopy, resetMousePowerDistance, setMousePowerDistance, type MousePowerDistance } from "./power-controls";
 
 const DISPLAY_STORAGE_KEY = "chessAlkkagi.displaySettings.v1";
@@ -165,7 +168,7 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
   };
 
   const trapFocus = (event: KeyboardEvent) => {
-    if (closed) return;
+    if (closed || document.getElementById("play-consent")) return;
     if (event.key === "Escape" && !Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]')).some((dialog) => dialog !== modal && dialog.isConnected && dialog.getClientRects().length > 0 && Number.parseInt(getComputedStyle(dialog).zIndex, 10) > Number.parseInt(getComputedStyle(modal).zIndex, 10))) {
       event.preventDefault();
       event.stopPropagation();
@@ -244,9 +247,17 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
 
       <!-- 탭 본문 -->
       <div id="settings-tab-content" role="tabpanel" aria-labelledby="tab-btn-${activeTab}" style="display:flex; flex-direction:column;"></div>
+      ${playEvents ? '<button id="play-consent-settings" type="button" aria-haspopup="dialog"></button>' : ""}
       ${AdManager.hasPrivacyOptions() ? `<button id="ad-privacy-options" type="button" style="flex-shrink:0;">${escapeHtml(uiText("privacy"))}</button>` : ""}
     `;
 
+    const consent = card.querySelector<HTMLButtonElement>("#play-consent-settings");
+    if (consent) {
+      const text = playConsentCopy(currentLang);
+      const refresh = () => { consent.textContent = text.title + " (" + (playConsent() ? text.enabled : text.disabled) + ")"; };
+      refresh();
+      consent.onclick = async () => { await showPlayConsent(true); refresh(); };
+    }
     // 닫기 이벤트
     card.querySelector("#ad-privacy-options")?.addEventListener("click", () => {
       void AdManager.showPrivacyOptions();

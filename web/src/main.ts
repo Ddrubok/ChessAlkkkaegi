@@ -13,6 +13,7 @@ import { portalStoragePersistent, reportPortalStorageUnavailable, retryPortalWri
 import "./crazygames-opening.css";
 import "./solo-run.css";
 import { marketingRuntime } from "./marketing-runtime";
+import { showPlayConsent } from "./play-consent";
 import { createStagePlaytest } from "./stage-playtest";
 import { gameplay, isAdActive, loadingFinished, setBeforeAd } from "./poki-sdk";
 import { CLASSIC_MAX_LAUNCH_SPEED, CLASSIC_KNIGHT_MAX_LAUNCH_SPEED, getMaxLaunchSpeed, type PieceType } from "./config";
@@ -412,8 +413,9 @@ async function bootstrap(): Promise<void> {
     if (progressReadPractice) await progressStorage.activate(null, null);
   }
   if (!soloSessionOnly) {
-    await questStorage.activate(PLATFORM.features.solo ? null : progressClient, progressOwner);
-    await weeklyChallengeStorage.activate(PLATFORM.features.solo ? null : progressClient, progressOwner);
+    const challengeClient = PLATFORM.id === "crazygames" ? null : progressClient;
+    await questStorage.activate(challengeClient, progressOwner);
+    await weeklyChallengeStorage.activate(challengeClient, progressOwner);
   }
   if (!soloSessionOnly && progressOwner && progressClient) {
     localStorage.setItem("ca_logged_in_user", "true");
@@ -1024,7 +1026,8 @@ async function bootstrap(): Promise<void> {
     } else if (gameModeRuntime?.mode === "online" && onlineRuntime) {
       onlineRuntime.queueLocalLaunch(timeoutLaunchRequest, "timeout");
     } else {
-      queueTurnLaunch(turnRuntime, timeoutLaunchRequest);
+      const queued = queueTurnLaunch(turnRuntime, timeoutLaunchRequest);
+      if (queued.accepted && gameModeRuntime?.mode === "stage" && turnRuntime.currentSide === "white") marketingRuntime.timeout();
     }
   };
 
@@ -1173,6 +1176,7 @@ async function bootstrap(): Promise<void> {
   }
   const showOnlineRecoveryOverlay = (protocolFailure = false): void => {
     if (!protocolFailure && turnRuntime.phase === "match-over" && !matchRuntime.overlay.hidden) return;
+    marketingRuntime.connection(protocolFailure ? "protocol_error" : "lost");
     if (protocolFailure) hideMatchResult(matchRuntime);
     disconnectOverlay.querySelector(".match-result-panel > p")!.textContent = getRuntimeText("online.reconnect_overlay_title");
     disconnectOverlay.querySelector("h1")!.textContent = protocolFailure
@@ -1204,6 +1208,10 @@ async function bootstrap(): Promise<void> {
     reconnectLobby?.abort();
     onlineConnectionBlocked = false;
     disconnectOverlay.hidden = true;
+  };
+  const onOnlineRestored = (): void => {
+    marketingRuntime.connection("restored");
+    hideDisconnectOverlay();
   };
   const onlineResignButton = { hidden: true };
   let readsAiTelegraphActive = (): boolean => false;
@@ -1244,6 +1252,9 @@ async function bootstrap(): Promise<void> {
       isExternalAimActive: () =>
         readsAiTelegraphActive() ||
         onlineRuntime?.isRemoteTelegraphActive() === true,
+      onInputIssue: (issue, control) => {
+        if (gameModeRuntime && !localBalancePreview) marketingRuntime.inputIssue(gameModeRuntime.mode, issue, control);
+      },
       isPieceHoverEnabled: () =>
         gameModeRuntime?.mode === "stage" &&
         turnRuntime.phase === "ready" && turnRuntime.currentSide === "white",
@@ -2265,6 +2276,7 @@ async function bootstrap(): Promise<void> {
         enemyOut: evidence.removedPieces.filter(p => p.side === "black").length, forced: evidence.forced,
         byAI: evidence.launchingSide === "black" };
       if (!soloLastShot.byAI && soloPendingHumanShot && masteryRun?.eligible && !masteryRun.automaticLaunchActive) {
+        marketingRuntime.shotResult(soloPendingHumanShot.power, soloLastShot.ownOut > 0, soloLastShot.enemyOut > 0);
         if (soloLastShot.enemyOut > 0) playtest?.out();
         const stage = gameModeRuntime.stageNumber;
         recordStage(recap, progressStorage.owner, stage, { stage, piece: soloPendingHumanShot.piece,
@@ -2379,6 +2391,7 @@ async function bootstrap(): Promise<void> {
       await pick(id);
       playtest?.pick(completed, id);
     }, menu, null, previews);
+    marketingRuntime.upgrade(completed, false);
     showNextFormation(matchRuntime, cards, options, assets.meta);
   };
   const advanceWithCard = async (run: SoloRun, cardId: CardId): Promise<void> => {
@@ -2390,6 +2403,7 @@ async function bootstrap(): Promise<void> {
       soloRun = run;
       throw new Error(soloRunText("saveFailed"));
     }
+    marketingRuntime.upgrade(run.stage, true);
     await prepareSoloRunBoard();
   };
   const presentSoloRun = (): void => {
@@ -2446,7 +2460,7 @@ async function bootstrap(): Promise<void> {
       hideMatchResult(matchRuntime);
       if (retry) playtest?.retry();
       gameplay.enter(run.platform === "web" && run.phase === "preparing-stage" ? "stage-card-next" : "solo-stage-retry");
-      marketingRuntime.startLocalMatch("stage");
+      marketingRuntime.startLocalMatch("stage", run.stage);
     } catch (error) {
       presentSoloRun();
       matchRuntime.actionStatus.hidden = false;
@@ -2736,7 +2750,7 @@ async function bootstrap(): Promise<void> {
       if (gameModeRuntime === null) return;
       await switchGameMode(gameModeRuntime, "stage", true, 1);
       gameplay.enter("stage-restart");
-      marketingRuntime.startLocalMatch("stage");
+      marketingRuntime.startLocalMatch("stage", 1);
     };
     const upgradeCards =
       gameMode === "stage" &&
@@ -2779,7 +2793,8 @@ async function bootstrap(): Promise<void> {
                 stage: nextStage, metaPoints: metaRuntime.state.points, cards: cloneRunCardState(runCardState), points: { ...stageRunPoints },
               });
               gameplay.enter("stage-card-next");
-              marketingRuntime.startLocalMatch("stage");
+              marketingRuntime.upgrade(completedStage, true);
+              marketingRuntime.startLocalMatch("stage", nextStage);
             } catch (error: unknown) {
               restoreRunCardState(runCardState, previousCards);
               if (gameModeRuntime !== null) {
@@ -2849,6 +2864,8 @@ async function bootstrap(): Promise<void> {
       tuningRuntime,
       (now, frameDelta) => {
         minSizeNotice.update();
+        marketingRuntime.frame?.(now, frameDelta > 0 && !minSizeNotice.shown && !document.hidden && !onlineConnectionBlocked &&
+          !isMenuBlocking(menuRuntime) && !gameModeRuntime?.switching && matchRuntime.overlay.hidden && !isAdActive());
         turnHud.update(now, frameDelta);
         tutorialManager.updateInputGuide(inputRuntime);
         const selectedBinding = inputRuntime.policy.isInputBlocked() || turnRuntime.phase !== "ready"
@@ -2930,7 +2947,10 @@ async function bootstrap(): Promise<void> {
         isActive: () => !isMenuBlocking(menuRuntime) && !gameModeRuntime?.switching && !localBalancePreview,
         onRingOut: (side) => {
           if (side === "black" && gameModeRuntime?.mode === "stage" && soloPendingHumanShot &&
-            masteryRun?.eligible && !masteryRun.automaticLaunchActive) playtest?.out();
+            masteryRun?.eligible && !masteryRun.automaticLaunchActive) {
+            playtest?.out();
+            marketingRuntime.ringout();
+          }
           const mine = gameModeRuntime?.mode === "online" ? onlineRuntime?.mySide :
             gameModeRuntime?.mode === "hotseat" ? turnRuntime.currentSide : "white";
           // The turn already records each live removal before this callback and resets on launch.
@@ -2950,7 +2970,7 @@ async function bootstrap(): Promise<void> {
     mapId,
     newSoloRun = false,
   ): Promise<void> => {
-    if (PLATFORM.features.solo && mode !== "tutorial" && mode !== "stage" && mode !== "online") return;
+    if (PLATFORM.id === "crazygames" && mode !== "tutorial" && mode !== "stage" && mode !== "online") return;
     if (progressReadPractice && mode === "online") return;
     if (!PLATFORM.features.online && mode === "online") return;
     if (gameModeRuntime === null) {
@@ -3110,7 +3130,7 @@ async function bootstrap(): Promise<void> {
         {
           turnClock: turnHud,
           onDisconnected: showDisconnectOverlay,
-          onReconnected: hideDisconnectOverlay,
+          onReconnected: onOnlineRestored,
           onProtocolError: showProtocolErrorOverlay,
           onStateRestored: synchronizeOnlineSnapshotUi,
           onStrategyDecksReady: (whiteDeck, blackDeck) => {
@@ -3167,7 +3187,7 @@ async function bootstrap(): Promise<void> {
             ? null : menuRuntime.userProfile?.nickname ?? null,
           resolveOpponentCosmetics: () => readOpponentCosmetics(activeMatchOpponent?.id, progressStorage.owner !== null),
           onLocalLaunchAccepted: (event) => {
-            marketingRuntime.firstShot("online");
+            if (event.side === session.mySide) marketingRuntime.firstShot("online");
             const type = physicsRuntime.pieces.get(event.pieceId)?.instance.type;
             if (event.side === session.mySide && isQuestPieceType(type) && tuningIsDefault()) {
               const context = questStorage.captureContext();
@@ -3247,8 +3267,10 @@ async function bootstrap(): Promise<void> {
     }
     ensureGameLoopStarted();
     if (PLATFORM.features.solo && mode === "stage") await resumeSoloRun();
-    if (!awaitingWeeklyCard && matchRuntime.overlay.hidden) {
-      marketingRuntime.startLocalMatch(mode);
+    // The web result button hides its old overlay only after this callback resolves.
+    const newRun = mode === "stage" && !PLATFORM.features.solo && matchRuntime.restarting;
+    if (!awaitingWeeklyCard && (matchRuntime.overlay.hidden || newRun)) {
+      marketingRuntime.startLocalMatch(mode, gameModeRuntime.stageNumber);
       gameplay.enter("mode-start");
     }
   };
@@ -3368,7 +3390,7 @@ async function bootstrap(): Promise<void> {
       {
         turnClock: turnHud,
         onDisconnected: showDisconnectOverlay,
-        onReconnected: hideDisconnectOverlay,
+        onReconnected: onOnlineRestored,
         onProtocolError: showProtocolErrorOverlay,
         onStateRestored: synchronizeOnlineSnapshotUi,
         onStrategyDecksReady: (whiteDeck, blackDeck) => {
@@ -3420,7 +3442,7 @@ async function bootstrap(): Promise<void> {
         getLocalBannerTheme: () => getPlayerBannerTheme(progressStorage.owner !== null && progressStorage.owner === menuRuntime.userProfile?.id),
         resolveOpponentCosmetics: () => readOpponentCosmetics(activeMatchOpponent?.id, progressStorage.owner !== null),
         onLocalLaunchAccepted: (event) => {
-          marketingRuntime.firstShot("online");
+          if (event.side === session.mySide) marketingRuntime.firstShot("online");
           const type = physicsRuntime.pieces.get(event.pieceId)?.instance.type;
           if (event.side === session.mySide && isQuestPieceType(type) && tuningIsDefault()) {
             const context = questStorage.captureContext();
@@ -3903,7 +3925,12 @@ async function bootstrap(): Promise<void> {
     hasIncomingMatch = true;
     await startLobbyMode(menuRuntime, "online");
   }
-  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && shouldOpenFirstFlick && !(deviceRun && soloRun)) {
+  const returningToShop = menuRuntime.overlay.querySelector(".cosmetic-shop[open]");
+  if (!hasIncomingMatch && !returningToShop && !localBalancePreview && !progressReadPractice &&
+      menuRuntime.visible && !menuRuntime.busy && !document.querySelector("dialog[open]")) {
+    await showPlayConsent();
+  }
+  if (!localBalancePreview && firstTutorialCandidate && !hasIncomingMatch && !returningToShop && shouldOpenFirstFlick && !(deviceRun && soloRun)) {
     // Invite/Instant Multiplayer take precedence even after the invite is consumed.
     localStorage.setItem("ca_logged_in_user", "true");
     if (!localStorage.getItem("ca_local_nickname")) localStorage.setItem("ca_local_nickname", "Player");

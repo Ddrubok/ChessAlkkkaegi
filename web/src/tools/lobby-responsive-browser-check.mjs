@@ -24,6 +24,9 @@ try {
     const page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(`http://127.0.0.1:${port}`);
+    const decline = page.locator('#play-consent button[value="no"]');
+    await decline.or(page.locator('.tutorial-skip-button')).first().waitFor({timeout:45000});
+    if(await decline.isVisible()) await decline.click();
     await page.locator('.tutorial-skip-button').waitFor({timeout:45000});
     await page.locator('.tutorial-skip-button').click();
     // Skipping the first lesson can start the first stage; leave it through the pause menu.

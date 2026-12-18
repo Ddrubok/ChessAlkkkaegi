@@ -164,7 +164,7 @@ export function renderProfileChip(user: UserProfile): string {
 }
 
 export function renderRecommendationCard(recommendation: ReturnType<typeof getRecommendation>, heroAsset: string): string {
-  const image = PLATFORM.id === "web"
+  const image = PLATFORM.id === "web" || PLATFORM.id === "itch"
     ? `${import.meta.env.BASE_URL}assets/lobby/hero.webp`
     : heroAsset;
   return `<section class="lobby-hero" data-kind="${escapeHtml(recommendation.mode)}"><img class="lobby-hero-media" src="${escapeHtml(image)}" alt=""><div class="lobby-hero-scrim"></div><div class="lobby-hero-content"><div>${recommendation.eyebrow ? `<span class="lobby-hero-eyebrow">${escapeHtml(recommendation.eyebrow)}</span>` : ""}<h2 class="lobby-hero-title">${escapeHtml(recommendation.title)}</h2><p class="lobby-hero-sub">${escapeHtml(recommendation.body)}</p></div><button type="button" id="menu-recommendation-btn" class="lobby-cta"><span>${escapeHtml(recommendation.cta)}</span><span class="lobby-cta-arrow" aria-hidden="true">→</span></button></div></section>`;
@@ -190,7 +190,7 @@ export function renderModeCards(runtime: MainMenuRuntime, maxClearedStage: numbe
   };
   const visibleCards = cards.filter(card => {
     if (card.mode === "online") return PLATFORM.features.online && !runtime.temporaryPractice;
-    return !PLATFORM.features.solo || card.mode === "stage";
+    return PLATFORM.id !== "crazygames" || card.mode === "stage";
   });
   return `<div class="lobby-modes" role="group" aria-label="${escapeHtml(I18nManager.t("lobby.title"))}">${visibleCards.map((card) => `<button type="button"${card.mode === "puzzle" ? ' id="menu-puzzle-btn"' : ""} data-game-mode="${card.mode}" class="lobby-mode" ${card.mode === "puzzle" && !runtime.onOpenPuzzles ? "disabled" : ""}><span class="lobby-mode-icon">${renderHeaderActions(card.icon)}</span><span class="lobby-mode-copy"><span class="lobby-mode-title">${escapeHtml(card.mode === "online" && PLATFORM.id === "crazygames" ? I18nManager.t("online.find_classic") : card.mode === "online" && !member ? uiPolishCopy().friendlyTitle : I18nManager.t(card.label))}</span><small class="lobby-mode-status" data-mode-status="${card.mode}">${escapeHtml(statusByMode[card.mode])}</small></span><span class="lobby-mode-arrow" aria-hidden="true">${renderHeaderActions("chevron")}</span></button>`).join("")}</div>`;
 }

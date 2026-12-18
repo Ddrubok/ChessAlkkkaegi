@@ -143,6 +143,7 @@ export class TutorialManager {
       document.body.dataset.cgGuestQuickIntro = String(progressStorage.owner === null);
     }
     this.renderCoachOverlay();
+    if (!powerPractice) marketingRuntime.tutorial("tutorial_start", this.quickIntro ? "quick" : tutorialType);
   }
 
   public get stepCount(): number { return this.tutorialType === "basic" ? 3 : 5; }
@@ -452,6 +453,7 @@ export class TutorialManager {
       // One real knockout is the quick introduction, not the full three-step
       // basic tutorial. Its existing 100P reward remains attached to that course.
       if (PLATFORM.features.solo) writeSoloIntro(progressStorage.owner, "complete");
+      marketingRuntime.tutorial("tutorial_complete", "quick");
       this.showPracticeChoice(false, openingOutcome);
       return;
     }
@@ -504,7 +506,7 @@ export class TutorialManager {
   public completeTutorial(): void {
     if (!this.isActive) return;
     if (this.powerPractice) { this.showPracticeChoice(true); return; }
-    marketingRuntime.tutorialComplete(this.tutorialType);
+    marketingRuntime.tutorial("tutorial_complete", this.tutorialType);
     const type = this.tutorialType;
     // A fresh profile has only in-memory defaults. Seed it once, never on a retry.
     if (this.metaRuntime && progressStorage.getItem("chessAlkkagi.meta.points") === null &&
@@ -628,6 +630,7 @@ export class TutorialManager {
       if (PLATFORM.id === "itch" && this.itchAuthStarted && !await cancelItchAuth()) { button.disabled = false; return; }
       this.itchAuthStarted = false;
       const quick = this.quickIntro;
+      if (!this.powerPractice) marketingRuntime.tutorial("tutorial_skip", quick ? "quick" : this.tutorialType);
       if (quick && PLATFORM.features.solo) writeSoloIntro(progressStorage.owner, "skipped");
       if (!this.powerPractice && this.tutorialType === "basic" && progressStorage.getItem("has_completed_tutorial") !== "true") {
         progressStorage.setItem("has_completed_tutorial", "skipped");

@@ -146,7 +146,7 @@ export default defineConfig(({ command, isPreview, mode }) => {
       ...Object.keys(loadEnv(mode, PROJECT_ROOT, "VITE_")),
       "VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_METERED_APP_NAME",
       "VITE_METERED_API_KEY", "VITE_WEB_ADS_MODE", "VITE_ADSENSE_CLIENT_ID", "VITE_ADSENSE_SLOT_ID",
-    ])].filter((key) => crazygamesBuild ? !crazygamesNetworkEnv.has(key) : itchBuild ? !/^(?:VITE_SUPABASE_URL|VITE_SUPABASE_ANON_KEY)$/u.test(key) : /^VITE_(?:SUPABASE|METERED|WEB_ADS|ADSENSE)/u.test(key))
+    ])].filter((key) => crazygamesBuild ? !crazygamesNetworkEnv.has(key) : itchBuild ? !/^(?:VITE_SUPABASE_URL|VITE_SUPABASE_ANON_KEY|VITE_PLAY_ANALYTICS_ENABLED|VITE_MARKETING_ENV)$/u.test(key) : /^VITE_(?:SUPABASE|METERED|WEB_ADS|ADSENSE)/u.test(key))
       .map((key) => [`import.meta.env.${key}`, JSON.stringify("")]),
   ) : {};
   if (crazygamesBuild) {

@@ -9,6 +9,7 @@ const event = (id, name, minutes, person = 'a', match = null, extra = {}) => ({
   details: name === 'session_start' ? { first_session: true } : {}, ...extra,
 });
 const report = (rows, minutes = 3000) => reportMarketing(rows, { asOf: t(minutes) });
+assert.equal(report([event(0, 'session_start', 0, 'a', null, { is_play: true })]).events, 0);
 
 // Hotseat is a regular match from one pseudonymous environment. Resignation is separate.
 const resigned = [

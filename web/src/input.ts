@@ -199,6 +199,7 @@ export interface InputPolicy {
   isCameraRotating: () => boolean;
   queueLaunch: (request: LaunchRequest) => LaunchQueueOutcome;
   onModeChanged: (mode: InputMode) => void;
+  onInputIssue?: (issue: "weak" | "rejected" | "cancelled" | "interrupted" | "error", control: InputMode) => void;
   canKingSwap?: (pieceId: string) => boolean;
   onKingSwap?: (kingPieceId: string, targetPieceId: string) => void;
   onKingDefense?: (kingPieceId: string) => void;
@@ -439,6 +440,14 @@ function formatInteractionError(error: unknown): string {
   return error instanceof Error
     ? (error.stack ?? error.message)
     : String(error);
+}
+
+function reportInputIssue(runtime: InputRuntime, issue: "weak" | "rejected" | "cancelled" | "interrupted" | "error"): void {
+  try {
+    runtime.policy.onInputIssue?.(issue, runtime.mode);
+  } catch {
+    // Analytics observers must not change input behavior.
+  }
 }
 
 /**
@@ -1302,12 +1311,14 @@ function commitActiveLaunch(runtime: InputRuntime): void {
     request = buildLaunchRequest(runtime);
   } catch (error: unknown) {
     const reason = formatInteractionError(error);
+    reportInputIssue(runtime, "error");
     cancelInteraction(runtime, false);
     runtime.failureReason = reason;
     showAimError(runtime.aimParametersRuntime, reason);
     return;
   }
   if (request === null) {
+    reportInputIssue(runtime, "weak");
     cancelInteraction(runtime, false);
     return;
   }
@@ -1321,6 +1332,7 @@ function commitActiveLaunch(runtime: InputRuntime): void {
     if (distance > 1e-6) {
       const reason =
         `빨간 점과 실제 적용점이 ${distance}만큼 어긋났습니다.`;
+      reportInputIssue(runtime, "rejected");
       cancelInteraction(runtime, false);
       runtime.failureReason = reason;
       showAimError(runtime.aimParametersRuntime, reason);
@@ -1332,6 +1344,7 @@ function commitActiveLaunch(runtime: InputRuntime): void {
     outcome = runtime.policy.queueLaunch(request);
   } catch (error: unknown) {
     const reason = formatInteractionError(error);
+    reportInputIssue(runtime, "error");
     cancelInteraction(runtime, false);
     runtime.failureReason = reason;
     showAimError(runtime.aimParametersRuntime, reason);
@@ -1344,6 +1357,7 @@ function commitActiveLaunch(runtime: InputRuntime): void {
     return;
   }
   const reason = outcome.reason ?? uiText("launchRejected");
+  reportInputIssue(runtime, "rejected");
   cancelInteraction(runtime, false);
   runtime.failureReason = reason;
   showAimError(runtime.aimParametersRuntime, reason);
@@ -2073,12 +2087,14 @@ function handleCanvasPointerUp(
     )
   ) {
     event.preventDefault();
+    if (gesture.source === "classic-canvas" || gesture.source === "red-dot") reportInputIssue(runtime, "cancelled");
     cancelInteraction(runtime, false);
     return;
   }
   // 캔버스 아래에 배치된 세기·피치·고도와 그 여백도 진행 중인 발사의 release 영역이다.
   // 취소 버튼은 위에서 먼저 처리하고, HUD 옆 배너나 화면 밖까지 영역을 넓히지 않는다.
   if (!isInsideAimReleaseArea(runtime, event)) {
+    if (isArmedPowerDrag(gesture)) reportInputIssue(runtime, "interrupted");
     cancelInteraction(runtime, false);
     if (gesture.source === "classic-canvas" && runtime.cancelFeedback) {
       runtime.cancelFeedback.hidden = false;
@@ -2104,6 +2120,7 @@ function handleCanvasPointerUp(
         refreshBilliardsPreview(runtime);
       } catch (error: unknown) {
         const reason = formatInteractionError(error);
+        reportInputIssue(runtime, "error");
         cancelInteraction(runtime, false);
         runtime.failureReason = reason;
         showAimError(runtime.aimParametersRuntime, reason);
@@ -2111,6 +2128,7 @@ function handleCanvasPointerUp(
       }
       commitActiveLaunch(runtime);
     } else {
+      if (isArmedPowerDrag(gesture)) reportInputIssue(runtime, "weak");
       cancelInteraction(runtime, false);
     }
     return;
@@ -2449,6 +2467,7 @@ export function createInputRuntime(
       runtime.state === "charging" ||
       runtime.activePointerId !== null
     ) {
+      if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") reportInputIssue(runtime, "cancelled");
       cancelInteraction(runtime, false);
     }
   };
@@ -2612,6 +2631,7 @@ export function createInputRuntime(
       (event === undefined ||
         event.pointerId === runtime.activePointerId)
     ) {
+      if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") reportInputIssue(runtime, "interrupted");
       cancelInteraction(runtime, false);
     }
   };
@@ -2619,6 +2639,7 @@ export function createInputRuntime(
   canvas.addEventListener("lostpointercapture", cancelPointer);
   window.addEventListener("touchcancel", () => {
     if (runtime.activePointerId !== null) {
+      if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") reportInputIssue(runtime, "interrupted");
       cancelInteraction(runtime, false);
     }
   });

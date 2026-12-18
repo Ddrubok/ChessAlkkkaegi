@@ -1,0 +1,20 @@
+<ko-KR>
+• 플레이 분석 허용 여부를 선택할 수 있습니다. 거절해도 플레이에는 영향이 없으며 설정에서 언제든 바꿀 수 있습니다.
+• 퍼즐 목표와 힌트, 말 표시를 다듬고 작은 화면의 안내와 가로 화면 배치를 개선했습니다.
+• 고급 튜토리얼의 목표 판정과 로컬 2인 대국의 결과 화면을 개선했습니다.
+</ko-KR>
+<en-US>
+• Play analytics is optional. Declining does not affect play, and you can change your choice in Settings.
+• Puzzle goals, hints and piece markers are clearer. We also improved small screen guidance and landscape layouts.
+• Fixed how the advanced tutorial checks your moves and how you return to the menu after a local two-player match.
+</en-US>
+<ja-JP>
+• プレイ分析は任意です。許可しなくてもプレイに影響はなく、設定からいつでも変更できます。
+• パズルの目標、ヒント、駒の表示を見やすくし、小さい画面の案内と横画面の配置を改善しました。
+• 上級チュートリアルの目標判定とローカル2人対戦の結果画面を改善しました。
+</ja-JP>
+<fr-FR>
+• L'analyse du jeu est facultative. La refuser ne gêne pas le jeu et ce choix peut être modifié dans les paramètres.
+• Les objectifs, indices et repères des pièces des puzzles sont plus lisibles. L'affichage en paysage et les indications sur petit écran ont été améliorés.
+• Correction de certains objectifs du tutoriel avancé et de l'écran de résultat à deux joueurs en local.
+</fr-FR>

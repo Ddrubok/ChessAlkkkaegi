@@ -53,3 +53,35 @@ html[data-high-contrast="true"] dialog[open] :is(button, a, input, select):focus
   .settings-modal-card [role="tablist"] > button { flex-basis: 42% !important; }
   .display-scale-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+#play-consent {
+  box-sizing: border-box;
+  width: min(440px, 94vw);
+  max-height: 92dvh;
+  margin: auto;
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid #465c76;
+  border-radius: 16px;
+  background: #142238;
+  color: #f8fafc;
+  font: 15px/1.5 system-ui, sans-serif;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  user-select: text;
+}
+#play-consent::backdrop { background: rgb(3 9 20 / 76%); }
+#play-consent h2 { font-size: 21px; margin: 0; outline: 0; }
+#play-consent p { margin: 12px 0; color: #d2deed; }
+#play-consent #play-consent-purpose { color: white; font-weight: 600; }
+#play-consent a { color: #ffda91; text-underline-offset: 3px; }
+#play-consent form > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+#play-consent button, #play-consent-settings {
+  flex-shrink: 0; padding: 10px; min-height: 44px; border-radius: 9px;
+  font: inherit; color: #fff; background: #223752; border: 1px solid #56728f; cursor: pointer;
+}
+#play-consent button:hover, #play-consent-settings:hover { border-color: #ffda91; }
+#play-consent :focus-visible:not(h2), #play-consent-settings:focus-visible { outline: 2px solid #ffda91; outline-offset: 2px; }
+@media (max-height: 480px) {
+  #play-consent { width: min(640px, 94vw); padding: 13px 18px; font-size: 14px; }
+  #play-consent p, #play-consent form > div { margin: 7px 0; }
+}
