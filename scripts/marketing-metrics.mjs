@@ -17,7 +17,7 @@ export function reportMarketing(events, { asOf = new Date().toISOString(), envir
   if (!Number.isFinite(now)) throw new Error('Invalid --as-of');
   const seen = new Set();
   let rows = events.filter(e => {
-    if (seen.has(e.event_id)) return false;
+    if (e.is_play === true || seen.has(e.event_id)) return false;
     if (!(e.environment === environment && (!platform || e.platform === platform) &&
       Number.isFinite(Date.parse(e.occurred_at)) && Date.parse(e.occurred_at) <= now &&
       Number.isFinite(Date.parse(e.recorded_at ?? e.occurred_at)) && Date.parse(e.recorded_at ?? e.occurred_at) <= now)) return false;

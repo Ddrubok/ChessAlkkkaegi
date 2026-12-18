@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 // result screen, without booting WebGL or opening an external service.
 const source = await readFile(new URL('../main.ts', import.meta.url), 'utf8');
 const start = source.indexOf('  const showOnlineRecoveryOverlay = ');
-const end = source.indexOf('  const hideDisconnectOverlay = ', start);
+const end = source.indexOf('  const onlineResignButton = ', start);
 assert(start >= 0 && end > start, 'recovery presenter exists');
 const functions = stripTypeScriptTypes(source.slice(start, end));
 const title = { textContent: '' }, heading = { textContent: '' };
@@ -18,12 +18,15 @@ const turn = { phase: 'ready' };
 const match = { hidden: false, overlay: { hidden: false } };
 const input = {};
 let inputLocks = 0;
+const signals = [];
 const presenters = runInNewContext(`${functions}; ({
   disconnected: showDisconnectOverlay,
+  restored: onOnlineRestored,
   protocolError: showProtocolErrorOverlay,
   blocked: () => onlineConnectionBlocked,
 })`, {
   onlineConnectionBlocked: false, turnRuntime: turn, matchRuntime: match,
+  reconnectLobby: null, marketingRuntime: { connection: state => signals.push(state) },
   inputRuntime: input, disconnectOverlay: overlay, reconnectStatus: status,
   reconnectButton: reconnect, abandonButton: abandon,
   getRuntimeText: key => key, uiText: key => key, I18nManager: { t: key => key },
@@ -37,6 +40,10 @@ assert.equal(heading.textContent, 'online.reconnect_overlay_disconnected');
 assert.equal(status.textContent, 'online.reconnect_overlay_prompt');
 assert.equal(reconnect.hidden, false);
 assert.equal(presenters.blocked(), true);
+presenters.restored();
+assert.equal(overlay.hidden, true);
+assert.equal(presenters.blocked(), false);
+assert.deepEqual(signals, ['lost', 'restored']);
 
 // A terminal local simulation must not mask a failed authoritative correction.
 turn.phase = 'match-over';
@@ -44,12 +51,14 @@ overlay.hidden = true;
 match.hidden = false;
 presenters.disconnected();
 assert.equal(overlay.hidden, true, 'ordinary disconnect preserves a completed result');
+assert.equal(signals.length, 2);
 match.overlay.hidden = true;
 presenters.disconnected();
 assert.equal(overlay.hidden, false, 'unconfirmed local terminal state still offers connection recovery');
 overlay.hidden = true;
 match.overlay.hidden = false;
 presenters.protocolError(new Error('failed to verify snapshot'));
+assert.equal(signals.at(-1), 'protocol_error');
 assert.equal(match.hidden, true, 'discard stale result when authority cannot be restored');
 assert.equal(overlay.hidden, false, 'protocol failure remains actionable after local match-over');
 assert.equal(heading.textContent, 'syncFailed');
@@ -65,7 +74,7 @@ assert.equal(reconnect.hidden, true);
 assert.equal(abandon.textContent, 'ingame.menu_btn');
 assert.equal(source.split('onProtocolError: showProtocolErrorOverlay').length - 1, 2,
   'guest-code and member-friendly entry points both wire recovery UI');
-assert.equal(source.split('onReconnected: hideDisconnectOverlay').length - 1, 2,
+assert.equal(source.split('onReconnected: onOnlineRestored').length - 1, 2,
   'both entry points dismiss the blocking dialog after recovery');
 assert.match(source, /isOnlineReady: \(\) => !onlineConnectionBlocked && onlineRuntime\?\.active === true/,
   'a visible recovery dialog suspends the turn clock even if the runtime is active');

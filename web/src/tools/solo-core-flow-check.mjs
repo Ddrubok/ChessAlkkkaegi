@@ -36,6 +36,7 @@ try {
   const { finalCardValues } = await vite.ssrLoadModule('/src/feedback-card-preview.ts');
   const meta=JSON.parse(await readFile(new URL('../../public/assets/chess-set.meta.json',import.meta.url),'utf8'));
   let resets=0, starts=0, settlements=0, displayed=null, pick=null, previews=null, failPrepare=false;
+  const playEvents = [];
   const context = {
     ...model, ...cards, ...stage, PIECE_INSTANCES, finalCardValues, PLATFORM,
     showNextFormation(_runtime,_cards,options){assert.equal(options.stageNumber,context.soloRun.stage+1);},
@@ -61,7 +62,10 @@ try {
     showMatchResult(runtime,_winner,_mode,_stage,_retry,_cards,onPick,_menu,_side,values){runtime.overlay.hidden=false;displayed='card';pick=onPick;previews=values;},
     showSoloRunState(runtime,run){runtime.overlay.hidden=false;displayed=run.phase;},
     hideMatchResult(runtime){runtime.overlay.hidden=true;},
-    gameplay:{enter(){starts++;}},marketingRuntime:{startLocalMatch(){}},
+    gameplay:{enter(){starts++;}},marketingRuntime:{
+      startLocalMatch(mode, n){playEvents.push([mode, n]);},
+      upgrade(n, picked){playEvents.push([picked ? 'pick' : 'offer', n]);},
+    },
     returnToMainMenu(){},countRemainingPieces:()=>({white:0,black:1}),
     loadMetaState:()=>({points:1}),renderMainMenu(){},soloRunText:key=>key,
   };
@@ -86,7 +90,9 @@ try {
   assert.equal(context.soloRun.phase,'preparing-stage');assert.equal(context.soloRun.cards.picksSoFar,1);
   assert.equal(context.soloRun.stage,2);assert.equal(context.soloRun.points.lastClearedStage,1);
   assert.equal(context.matchRuntime.actionStatus.textContent,'prepareFailed');
+  assert.deepEqual(playEvents, [['stage',1], ['offer',1], ['pick',1]], 'a failed load must not count a board start');
   failPrepare=false;await api.prepare();
+  assert.deepEqual(playEvents.at(-1), ['stage',2]);
   assert.equal(context.soloRun.phase,'stage-ready');assert.equal(context.soloRun.cards.picksSoFar,1);
   assert.equal(context.matchRuntime.overlay.hidden,true);
   context.soloRun=model.recordSoloRunResult(context.soloRun,'draw');
@@ -133,14 +139,16 @@ try {
   const stop=source.indexOf('\n  };',start);
   assert(start>=0&&stop>start);
   const tail=stripTypeScriptTypes(source.slice(start,stop));
-  for(const covered of [true,false]) {
+  for(const [covered,solo,restarting,expected] of [
+    [true,true,false,0], [false,true,false,1], [true,false,true,1], [true,false,false,0],
+  ]) {
     let entered=0, matches=0;
     await runInNewContext(`(async()=>{${tail}})()`,{
-      mode:'stage',PLATFORM:{features:{solo:true}},awaitingWeeklyCard:false,
-      ensureGameLoopStarted(){},async resumeSoloRun(){},matchRuntime:{overlay:{hidden:!covered}},
-      marketingRuntime:{startLocalMatch(){matches++;}},gameplay:{enter(){entered++;}},
+      mode:'stage',gameModeRuntime:{stageNumber:3},PLATFORM:{features:{solo}},awaitingWeeklyCard:false,
+      ensureGameLoopStarted(){},async resumeSoloRun(){},matchRuntime:{restarting,overlay:{hidden:!covered}},
+      marketingRuntime:{startLocalMatch(mode,n){assert.equal(mode,'stage');assert.equal(n,3);matches++;}},gameplay:{enter(){entered++;}},
     });
-    assert.equal(entered,covered?0:1);assert.equal(matches,covered?0:1);
+    assert.equal(entered,expected);assert.equal(matches,expected);
   }
   console.log('PASS solo application flow: retry, saved offers, preparation recovery, draw, pending/paid receipt and gameplay gate');
 } finally { await vite.close(); }
