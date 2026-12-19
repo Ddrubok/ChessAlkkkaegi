@@ -388,13 +388,17 @@ try {
       const identity = document.querySelector('.piece-identity'), card = rect(identity), panel = rect(document.querySelector('.strike-point-panel'));
       if (!card || !identity.open) return [`${state}: piece details are not open`];
       const out = [];
+      const board = rect(document.querySelector('#app > .game-canvas'));
+      if (matchMedia('(max-aspect-ratio: 13/10) and (orientation: landscape)').matches && board && hit(card, board)) {
+        out.push(`${state}: details ${span(card)} cover the board ${span(board)}`);
+      }
       const others = [...document.querySelectorAll('.match-seat')].map(e => ['seat', e]).concat([['shot readout', '.aim-parameters'], ['mode toggle', '.input-mode-toggle'], ['action bar', '.strike-action-bar'], ['cancel control', '.classic-cancel-control']].map(([n, s]) => [n, document.querySelector(s)]));
       for (const [name, e] of others) { const r = rect(e); if (r && hit(card, r)) out.push(`${state}: details ${span(card)} cover the ${name} ${span(r)}`); }
       if (card.top < 0 || card.bottom > innerHeight) out.push(`${state}: details leave the viewport`);
       if (card.width < 100 || identity.scrollWidth > identity.clientWidth + 1) out.push(`${state}: details ${span(card)} are ${Math.round(card.width)}px wide, ${identity.scrollWidth - identity.clientWidth}px of text cut off`);
       const text = identity.querySelector('p');
       const lines = text ? Math.floor((Math.min(card.bottom - identity.clientTop, text.getBoundingClientRect().bottom) - text.getBoundingClientRect().top) / parseFloat(getComputedStyle(text).lineHeight)) : 0;
-      // At 550x424 only one line fits between the seats and the readout before Strike; the rest scrolls.
+      // Long translations may scroll, but the first line must be visible.
       if (lines < 1) out.push(`${state}: details show no line of text`);
       if (panel) {
         if (hit(card, panel)) out.push(`${state}: details cover the strike panel`);

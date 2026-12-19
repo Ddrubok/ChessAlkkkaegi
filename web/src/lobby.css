@@ -1299,6 +1299,9 @@ html[data-high-contrast="true"] .local-pause-panel { border-color:#fff2c5; backg
   .lobby-fit:not([data-portal]) .lobby-hero-title { margin: 3px 0; font-size: calc(25px * var(--ui-scale, 1)); }
   .lobby-fit:not([data-portal]) .lobby-hero-sub { font-size: calc(13px * var(--ui-scale, 1)); }
   .lobby-fit:not([data-portal]) .lobby-cta { min-height: 44px; padding: 5px 14px; }
+}
+/* 좁은 가로 화면에서는 긴 모드 이름이 아이콘 옆에서 여러 줄로 쪼개지지 않도록 공간을 확보한다. */
+@media (min-width: 701px) and (max-height: 620px), (701px <= width <= 960px) and (max-height: 720px) {
   .lobby-fit:not([data-portal]) .lobby-mode { padding: 9px; gap: 7px; min-height: 66px; }
   .lobby-fit:not([data-portal]) .lobby-mode-icon { width: 31px; height: 31px; flex: 0 0 31px; }
   .lobby-fit:not([data-portal]) .lobby-mode-title { font-size: calc(14px * var(--ui-scale, 1)); }
@@ -1356,6 +1359,10 @@ html:lang(ko) .lobby-fit:not([data-portal]) :is(.lobby-mode-title, .lobby-mode-s
   .lobby-fit:not([data-portal]) .lobby-fit-body { gap: 9px; }
   .lobby-fit:not([data-portal]) .lobby-hero { min-height: 150px; }
   .lobby-fit:not([data-portal]) .lobby-mode { padding: 14px; }
+}
+@media (701px <= width <= 960px) and (621px <= height <= 720px) {
+  .lobby-fit:not([data-portal]) .lobby-hero-content { padding: 24px 32px; gap: 20px; }
+  .lobby-fit:not([data-portal]) .lobby-fit-nav button { min-height: 44px; }
 }
 
 /* 주소창을 뺀 짧은 세로 화면에서도 하단 메뉴가 첫 화면에 남도록 히어로가 내용 높이까지 줄어든다. */

@@ -1,0 +1,20 @@
+<ko-KR>
+• 2인 대전에서 좁은 가로 화면으로 플레이할 때 기물 설명을 펼쳐도 보드와 말이 보입니다.
+• 클래식 조작에서 화면을 줄인 뒤 폰을 누르면 설명 카드가 열리던 문제를 고쳤습니다.
+• 메뉴 이름이 긴 언어에서도 하단 메뉴를 쉽게 찾도록 첫 방문 로비의 배치를 바꿨습니다.
+</ko-KR>
+<en-US>
+• In local two-player games, piece details now stay clear of the board on narrow landscape screens.
+• Fixed a Classic mode issue where tapping a pawn after resizing the screen opened the piece details instead.
+• Adjusted the first-time lobby so the bottom menu stays in view even with longer translations.
+</en-US>
+<ja-JP>
+• 端末を共有する2人対戦で、横向きの画面の幅が狭くても、駒の説明が盤面に重ならないようにしました。
+• クラシック操作で画面を小さくした後、ポーンをタップすると駒の説明が開く不具合を修正しました。
+• 初回のロビーで、メニュー名が長い言語でも画面下のボタンが見やすくなりました。
+</ja-JP>
+<fr-FR>
+• En mode deux joueurs sur un même appareil, la fiche des pièces ne masque plus l’échiquier sur les écrans étroits en mode paysage.
+• En mode classique, toucher un pion après avoir réduit la fenêtre n’ouvre plus la fiche par erreur.
+• À la première visite, le menu du bas du salon reste visible même avec des traductions longues.
+</fr-FR>

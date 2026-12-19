@@ -306,26 +306,25 @@ body[data-match-layout="true"] #app:has(.piece-identity:not([hidden])) .match-ge
 }
 .player-banners:not([hidden]) > .match-seat:first-child { anchor-name: --match-seat-start; }
 .player-banners:not([hidden]) > .match-seat:last-child { anchor-name: --match-seat-end; }
-#app .strike-point-panel { anchor-name: --strike-panel; }
-/* Near-square landscape: the dock is one row, and a readout that is not fixed lets the fixed card stop above it. */
+/* Near-square landscape: reserve the middle of the seat row for the piece card, away from board taps. */
 @media (max-aspect-ratio: 13/10) and (orientation: landscape) {
   body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters { position: absolute; }
-  /* The board below the seats is only a few rows tall: the card keeps to its far edge, clear of the pieces in play. */
-  body[data-match-layout=true] #app:has(.player-banners:not([hidden])) > .piece-identity {
-    position: fixed; top: max(var(--game-board-top), calc(anchor(--match-seats bottom, 0px) + 6px)); bottom: auto;
+  body[data-match-layout=true]:not([data-tutorial]) #app:has(> .game-canvas) {
+    --seat-width: min(27vw, 235px);
   }
-  body[data-match-layout=true] #app:has(.player-banners:not([hidden])):not(:has(.strike-action-bar:not([hidden]))) > .piece-identity[open] {
-    bottom: calc(anchor(--match-dock top, 0px) + 6px); max-height: max-content; overflow-y: auto;
+  body[data-match-layout=true] #app .player-banners:not([hidden]) { justify-content: space-between; }
+  body[data-match-layout=true] #app:has(.player-banners:not([hidden])) > .piece-identity:not([hidden]) {
+    position: fixed; top: calc(var(--match-top) + var(--match-head) + 9px); bottom: auto;
+    left: calc(var(--match-left) + var(--seat-width) + 8px); right: calc(var(--match-right) + var(--seat-width) + 8px);
+    transform: none; width: auto; max-width: 360px; margin-inline: auto;
+    max-height: calc(var(--seat-width) / 3 + 48px); overflow-y: auto;
   }
-  /* As in wider landscape, the open panel takes the first seat's place; the card uses the rest of it. */
+  body[data-match-layout=true] #app .piece-identity:not([open]) summary { min-height: 44px; align-content: center; }
+  /* As in wider landscape, the open panel takes the first seat's place. */
   body[data-match-layout=true] #app:has(.strike-point-panel:not([hidden])) .player-banners > .match-seat:first-child { visibility: hidden; }
   body[data-match-layout=true] #app:has(.player-banners:not([hidden])) .strike-point-panel {
     top: anchor(--match-seats top, calc(var(--game-board-top) + 6px)); bottom: calc(anchor(--aim-readout top, 0px) + 6px);
     height: auto; max-height: none;
-  }
-  body[data-match-layout=true] #app:has(.player-banners:not([hidden])):has(.strike-point-panel:not([hidden])) > .piece-identity {
-    top: anchor(--match-seats top); left: calc(anchor(--strike-panel right) + 8px); right: anchor(--match-seat-start right);
-    transform: none; width: auto; max-width: none;
   }
 }
 @media (max-width: 365px) {

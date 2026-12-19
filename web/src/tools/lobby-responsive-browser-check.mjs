@@ -38,7 +38,7 @@ try {
       await result.first().waitFor({timeout:15000});await result.last().click();
     }
     await page.locator('.main-menu-panel.lobby-fit').waitFor();
-    const sizes=portal?[[821,462],[800,450],[844,390],[390,844]]:[[844,390],[390,844],[360,800],[907,510],[1280,720],[360,740],[768,1024],[820,1180],[834,1194],[1024,768],[360,640],[375,667],[1024,600],[1024,640],[1024,700],[1024,701],[1024,720],[800,720],[900,700],[1280,800]];
+    const sizes=portal?[[821,462],[800,450],[844,390],[390,844]]:[[844,390],[390,844],[360,800],[907,510],[1280,720],[360,740],[768,1024],[820,1180],[834,1194],[1024,768],[360,640],[375,667],[1024,600],[1024,640],[1024,700],[1024,701],[1024,720],[800,640],[800,720],[900,700],[1280,800]];
     // The stage hero hides the stage card, so the web lobby is checked with both four and three mode cards.
     // Settings → Display text sizes are applied the way applyDisplaySettings does; large text may scroll, but text must stay in its card.
     const scaled=portal||flows?[]:[[1280,800],[1024,768],[1280,720]].flatMap(size=>[1.25,1.5,2].map(scale=>[...size,null,scale]));

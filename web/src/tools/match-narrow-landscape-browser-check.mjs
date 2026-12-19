@@ -20,12 +20,14 @@ const server = await createServer({ root: webRoot, mode: 'staging', logLevel: 'e
     const marker = '  policy.onModeChanged(initialMode);';
     assert.ok(code.includes(marker), 'Input runtime observation marker changed');
     return code.replace(marker, `${marker}
+window.__matchSelectedPiece = () => runtime.aimRuntime.selectedPieceId;
 window.__matchNarrowQA = prefix => [...sceneRuntime.pieceMeshes].filter(([id, m]) => m.visible && id.startsWith(prefix)).map(([id, m]) => {
   const v = sceneRuntime.renderer.domElement.getBoundingClientRect();
   m.geometry.computeBoundingBox();
   const q = m.geometry.boundingBox.getCenter(m.position.clone()).applyMatrix4(m.matrixWorld).project(sceneRuntime.camera);
-  const x = v.left + (q.x + 1) * v.width / 2, y = v.top + (1 - q.y) * v.height / 2;
-  for (const dy of [0, -6, -12, -18, -24, -30, -36, -42, 6]) if (raycastNearestPiece(runtime, { clientX: x, clientY: y + dy }) === id) return { id, x, y: y + dy };
+  // Check the same whole CSS pixel the browser will receive on touch.
+  const x = Math.round(v.left + (q.x + 1) * v.width / 2), y = Math.round(v.top + (1 - q.y) * v.height / 2);
+  for (const dy of [0, -3, 3, -6, 6, -12, -18, -24, -30, -36, -42]) if (raycastNearestPiece(runtime, { clientX: x, clientY: y + dy }) === id) return { id, x, y: y + dy };
   return null;
 }).filter(Boolean);`);
   } }],
@@ -212,6 +214,28 @@ try {
       assert.ok(pawns.length > 0, 'No white pawn on the board');
       const covered = pawns.filter(p => !p.endsWith('tappable'));
       assert.deepEqual(covered, [], `Pawns are covered: ${covered.join(', ')}`);
+
+      // A direct resize keeps the card visible. Touch can snap to its summary even when elementFromPoint sees the board.
+      await page.setViewportSize({ width: 600, height: 450 });
+      await page.waitForTimeout(800);
+      const last = await page.evaluate(() => window.__matchNarrowQA('white-pawn').at(-1));
+      await page.touchscreen.tap(last.x, last.y);
+      await page.locator('.piece-identity:not([open])').waitFor();
+      assert.equal(await page.evaluate(() => window.__matchSelectedPiece()), last.id);
+      await page.setViewportSize({ width: 550, height: 424 });
+      await page.waitForTimeout(800);
+      await settle();
+      const targets = await page.evaluate(() => window.__matchNarrowQA('white-pawn'));
+      assert.equal(targets.length, 8, 'Expected eight white pawn hit points');
+      for (const input of ['touch', 'mouse']) {
+        for (const target of targets) {
+          if (input === 'touch') await page.touchscreen.tap(target.x, target.y);
+          else await page.mouse.click(target.x, target.y);
+          await settle();
+          assert.equal(await page.evaluate(() => window.__matchSelectedPiece()), target.id, `${input} missed ${target.id}`);
+          assert.equal(await page.locator('.piece-identity').evaluate(e => e.open), false, `${input} opened the piece card`);
+        }
+      }
       console.log(`PASS ${id}`);
     } catch (error) {
       failures.push(`${id}: ${error.message.split('\n')[0]}`);
