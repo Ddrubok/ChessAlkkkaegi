@@ -9,12 +9,12 @@ const giantPawn = {
   giantPawn: true, proneStart: false, picksSoFar: 1,
 };
 
-for (const platform of ["web", "itch", "crazygames"]) {
+for (const platform of ["web", "itch", "poki", "crazygames"]) {
   const portal = platform === "crazygames";
   const vite = await createServer({
     root, configFile: false, logLevel: "error", appType: "custom",
     server: { middlewareMode: true },
-    define: { __CRAZYGAMES_BUILD__: JSON.stringify(portal), __ITCH_BUILD__: JSON.stringify(platform === "itch"), __POKI_BUILD__: "false" },
+    define: { __CRAZYGAMES_BUILD__: JSON.stringify(portal), __ITCH_BUILD__: JSON.stringify(platform === "itch"), __POKI_BUILD__: JSON.stringify(platform === "poki") },
   });
   try {
     const { PIECE_INSTANCES } = await vite.ssrLoadModule("/src/layout.ts");
@@ -34,7 +34,7 @@ for (const platform of ["web", "itch", "crazygames"]) {
       if (stageNumber === 1) {
         assert.deepEqual(opening.map(piece => piece.id), [
           "white-pawn-c2", "white-pawn-d2", "white-pawn-f2",
-          ...(portal ? ["black-pawn-c8", "black-pawn-d6", "black-pawn-d8"] : ["black-pawn-c7", "black-pawn-d7", "black-pawn-f7"]),
+          "black-pawn-c8", "black-pawn-d6", "black-pawn-d8",
         ]);
       }
       const selected = selectStageSpawnInstances(PIECE_INSTANCES, options);

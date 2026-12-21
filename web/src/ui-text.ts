@@ -1,6 +1,7 @@
 ﻿import { I18nManager, type LanguageCode } from "./i18n";
 const languages: LanguageCode[] = ["ko", "en", "ja", "zh-CN", "de", "fr", "es", "ru", "pt-BR"];
 export const UI_COPY = {
+ openingDrag: ["당기기 {arrow}","Drag {arrow}","引く {arrow}","拖动 {arrow}","Ziehen {arrow}","Tirez {arrow}","Arrastra {arrow}","Тяните {arrow}","Puxe {arrow}"],
  openingPower: ["추천 {power}%","Try {power}%","目安 {power}%","试试 {power}%","Tipp {power}%","Essai {power}%","Prueba {power}%","Ориентир {power}%","Teste {power}%"],
  openingAngle: ["대각선 조준","Aim diagonally","斜めに狙う","斜着瞄准","Schräg zielen","Visez en biais","Apunta en diagonal","Цельтесь наискось","Mire na diagonal"],
  retryDefense: ["상대가 내 마지막 말을 밀어냈어요. 다음엔 가장자리에서 벗어나 보세요.","Your rival knocked out your last piece. Try staying away from the edge.","相手に最後の駒を落とされました。次は端を避けましょう。","对手击出了你最后的棋子。下次试着远离边缘。","Der Gegner hat deine letzte Figur verdrängt. Meide den Rand.","Votre adversaire a éjecté votre dernière pièce. Évitez le bord.","Tu rival sacó tu última pieza. Intenta alejarte del borde.","Соперник выбил вашу последнюю фигуру. Держитесь подальше от края.","O rival tirou sua última peça. Tente ficar longe da borda."],

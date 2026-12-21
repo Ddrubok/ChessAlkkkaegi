@@ -66,7 +66,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "breakableWall": "이 벽은 새 접촉이 두 번 발생하면 부서집니다. 첫 접촉 후 균열이 생깁니다. 낮은 벽은 뛰어넘을 수 있습니다.",
       "pocketWall": "이 단계의 벽은 부서지지 않습니다. 모서리 출구를 이용하세요.",
       "stageOpening": "내 폰 3개 · 상대 폰 3개. 한 발 제한이 아닙니다. 약하게 쏘며 위치를 잡아도 됩니다.",
-      "stageOneOpeningCue": "왼쪽 폰 하나를 노릴까, 가운데 한 줄로 선 둘을 노릴까?",
+      "stageOneOpeningCue": "가운데 폰으로 한 번에 둘, 왼쪽 폰으로 하나를 노려 보세요.",
       "rookChoice": "폰과 룩을 골라 보세요. 룩의 중앙 타격은 최대 150%지만, 세게 치면 내 말도 떨어질 수 있습니다.",
       "bishopLane": "중앙 구멍 옆 빈 길로 비숍을 쏴 보세요.",
       "knightChoice": "폰의 지상 공격과 나이트의 도약을 비교해 보세요. 낮은 벽은 넘을 수 있지만, 착지 위치는 세기에 따라 달라집니다. 이 벽은 새 접촉 두 번에 부서집니다."
@@ -518,7 +518,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "breakableWall": "These walls break after two new contacts. The first contact leaves a crack. Low walls can be jumped over.",
       "pocketWall": "These walls do not break. Use the corner exits.",
       "stageOpening": "Three pawns on each side. This is not a one-shot challenge. Softer shots can help you position your pieces.",
-      "stageOneOpeningCue": "Aim for the pawn on the left, or line up the two in the middle?",
+      "stageOneOpeningCue": "Go for two with the middle pawn, or one with the left.",
       "rookChoice": "Choose a Pawn or Rook. A central Rook strike allows 150% power, but a strong shot can send your own piece off too.",
       "bishopLane": "Send your Bishop down the open lane beside the hole.",
       "knightChoice": "Compare a Pawn's ground shot with a Knight's jump. It can clear low walls; power changes where it lands. These walls break after two new contacts."
@@ -969,7 +969,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "searchingEmpty": "現在{mode}で検索中の他のプレイヤーはいません。そのまま待つか、キャンセルして友達を招待できます。", "separateQueues": "クラシックとストラテジーは別々のマッチング待機列です。",
       "breakableWall": "この壁は新たに2回接触すると壊れます。最初の接触でひびが入ります。低い壁は飛び越えられます。", "pocketWall": "このステージの壁は壊れません。角の出口を使ってください。",
       "stageOpening": "双方にポーンが3個ずつあります。1打で決める必要はありません。弱く打って駒の位置を整えることもできます。",
-      "stageOneOpeningCue": "左のポーン1個を狙う？ それとも中央に並んだ2個を狙う？",
+      "stageOneOpeningCue": "中央のポーンで一度に2個、左のポーンで1個を狙おう。",
       "rookChoice": "ポーンかルークを選んでください。ルークの中央ヒットは最大150%ですが、強く打つと自分の駒も落ちることがあります。",
       "bishopLane": "中央の穴の横にある空いた道をビショップで狙おう。",
       "knightChoice": "ポーンの地上ショットとナイトのジャンプを比べてください。低い壁を越えられますが、着地点はパワーで変わります。この壁は新たに2回接触すると壊れます。"
@@ -1420,7 +1420,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "searchingEmpty": "目前没有其他玩家在{mode}中搜索。你可以继续等待，或取消后邀请朋友。", "separateQueues": "经典和策略模式使用不同的匹配队列。",
       "breakableWall": "这些墙在发生两次新的碰撞后会破碎。第一次碰撞会留下裂痕。矮墙可以跳过。", "pocketWall": "本关的墙不会破碎。请使用角落出口。",
       "stageOpening": "双方各有3个兵。这不是一击挑战。轻击也能帮助你调整棋子位置。",
-      "stageOneOpeningCue": "瞄准左边的一个兵，还是瞄准中间排成一线的两个兵？",
+      "stageOneOpeningCue": "用中间的兵一次撞出两个，或用左边的兵撞出一个。",
       "rookChoice": "选择兵或车。车从中心击中时力度最高可达150%，但猛击也可能把自己的棋子打出场外。",
       "bishopLane": "试试让象从中央洞口旁的空道冲过去。",
       "knightChoice": "比较兵的地面攻击与马的跳跃。马能越过矮墙；力度会改变落点。这些墙在发生两次新的碰撞后会破碎。"
@@ -1871,7 +1871,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "searchingEmpty": "Derzeit sucht niemand sonst in {mode}. Du kannst weiter warten oder abbrechen und einen Freund einladen.", "separateQueues": "Klassik und Strategie haben getrennte Matchmaking-Warteschlangen.",
       "breakableWall": "Diese Wände zerbrechen nach zwei neuen Kontakten. Beim ersten Kontakt entsteht ein Riss. Niedrige Wände können übersprungen werden.", "pocketWall": "Die Wände dieser Stufe zerbrechen nicht. Nutze die Ausgänge an den Ecken.",
       "stageOpening": "Drei Bauern auf jeder Seite. Du musst die Aufgabe nicht mit einem Stoß lösen. Schwächere Stöße helfen dir, deine Figuren zu positionieren.",
-      "stageOneOpeningCue": "Den einzelnen Bauern links anvisieren oder die zwei in einer Reihe in der Mitte?",
+      "stageOneOpeningCue": "Ziele mit dem mittleren Bauern auf zwei oder mit dem linken auf einen.",
       "rookChoice": "Wähle einen Bauern oder Turm. Ein mittiger Treffer mit dem Turm erlaubt bis zu 150 % Kraft, doch ein starker Stoß kann auch deine eigene Figur vom Brett befördern.",
       "bishopLane": "Spiele den Läufer durch die freie Bahn neben dem Loch.",
       "knightChoice": "Vergleiche den Bodenstoß eines Bauern mit dem Sprung eines Springers. Er kann niedrige Wände überspringen; die Kraft bestimmt den Landeplatz. Diese Wände zerbrechen nach zwei neuen Kontakten."
@@ -2322,7 +2322,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "searchingEmpty": "Personne d'autre ne cherche de partie en mode {mode} pour le moment. Vous pouvez attendre ou annuler et inviter un ami.", "separateQueues": "Les modes Classique et Stratégie ont des files d'attente distinctes.",
       "breakableWall": "Ces murs se brisent après deux nouveaux contacts. Le premier contact crée une fissure. Il est possible de sauter par-dessus les murs bas.", "pocketWall": "Les murs de ce niveau ne se brisent pas. Utilisez les sorties dans les coins.",
       "stageOpening": "Trois pions de chaque côté. Il n'est pas nécessaire de gagner en un seul tir. Des coups plus doux peuvent vous aider à placer vos pièces.",
-      "stageOneOpeningCue": "Viser le pion à gauche ou les deux alignés au centre ?",
+      "stageOneOpeningCue": "Vise deux pions avec celui du milieu ou un avec celui de gauche.",
       "rookChoice": "Choisissez un pion ou une tour. Un coup centré de la tour permet jusqu'à 150 % de puissance, mais un tir puissant peut aussi éjecter votre propre pièce.",
       "bishopLane": "Lancez le fou dans le couloir libre à côté du trou.",
       "knightChoice": "Comparez le tir au sol du pion au saut du cavalier. Il peut franchir les murs bas ; sa puissance change son point d'atterrissage. Ces murs se brisent après deux nouveaux contacts."
@@ -2773,7 +2773,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "searchingEmpty": "Ahora mismo no hay otros jugadores buscando en {mode}. Puedes seguir esperando o cancelar e invitar a un amigo.", "separateQueues": "Clásico y Estrategia tienen colas de emparejamiento separadas.",
       "breakableWall": "Estas paredes se rompen tras dos contactos nuevos. El primero deja una grieta. Puedes saltar las paredes bajas.", "pocketWall": "Las paredes de este nivel no se rompen. Usa las salidas de las esquinas.",
       "stageOpening": "Tres peones por lado. No tienes que resolverlo de un solo tiro. Los tiros suaves pueden ayudarte a colocar las piezas.",
-      "stageOneOpeningCue": "¿Apuntar al peón de la izquierda o a los dos alineados en el centro?",
+      "stageOneOpeningCue": "Apunta a dos con el peón central o a uno con el izquierdo.",
       "rookChoice": "Elige un peón o una torre. Un golpe centrado de la torre permite hasta un 150 % de potencia, pero uno fuerte también puede sacar tu propia pieza del tablero.",
       "bishopLane": "Lanza el alfil por el paso libre junto al agujero.",
       "knightChoice": "Compara el tiro a ras de suelo del peón con el salto del caballo. Puede superar paredes bajas; la potencia cambia dónde aterriza. Estas paredes se rompen tras dos contactos nuevos."
@@ -3224,7 +3224,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "searchingEmpty": "Сейчас в режиме {mode} больше никто не ищет матч. Можно подождать или отменить поиск и пригласить друга.", "separateQueues": "У классического и стратегического режимов отдельные очереди поиска.",
       "breakableWall": "Эти стены разрушаются после двух новых столкновений. Первое оставляет трещину. Низкие стены можно перепрыгнуть.", "pocketWall": "Стены этого этапа не разрушаются. Используйте выходы по углам.",
       "stageOpening": "По три пешки с каждой стороны. Необязательно решить задачу одним ударом. Слабые удары помогут расставить фигуры.",
-      "stageOneOpeningCue": "Прицелиться в одну пешку слева или в две, стоящие в ряд по центру?",
+      "stageOneOpeningCue": "Попробуй выбить две пешки центральной или одну левой.",
       "rookChoice": "Выберите пешку или ладью. Удар ладьи по центру допускает силу до 150 %, но сильный удар может выбить и вашу фигуру.",
       "bishopLane": "Направьте слона по свободной линии рядом с ямой.",
       "knightChoice": "Сравните наземный удар пешки и прыжок коня. Конь перепрыгивает низкие стены; сила влияет на место приземления. Эти стены разрушаются после двух новых столкновений."
@@ -3675,7 +3675,7 @@ export const LOCALES: Record<LanguageCode, Record<string, Record<string, string>
       "searchingEmpty": "Ninguém mais está buscando uma partida em {mode} agora. Você pode continuar esperando ou cancelar e convidar um amigo.", "separateQueues": "Clássico e Estratégia têm filas de pareamento separadas.",
       "breakableWall": "Essas paredes se quebram após dois novos contatos. O primeiro deixa uma rachadura. É possível saltar sobre paredes baixas.", "pocketWall": "As paredes desta fase não se quebram. Use as saídas nos cantos.",
       "stageOpening": "Três peões de cada lado. Você não precisa resolver tudo em uma jogada. Jogadas mais leves podem ajudar a posicionar suas peças.",
-      "stageOneOpeningCue": "Mirar no peão à esquerda ou nos dois alinhados no centro?",
+      "stageOneOpeningCue": "Mire em dois com o peão do meio ou em um com o da esquerda.",
       "rookChoice": "Escolha um peão ou uma torre. Uma batida central da torre permite até 150% de força, mas uma jogada forte também pode derrubar sua própria peça.",
       "bishopLane": "Lance o bispo pelo caminho livre ao lado do buraco.",
       "knightChoice": "Compare a jogada rasteira do peão com o salto do cavalo. Ele pode passar por paredes baixas; a força muda onde ele cai. Essas paredes se quebram após dois novos contatos."

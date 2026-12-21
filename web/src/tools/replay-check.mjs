@@ -48,6 +48,7 @@ async function createRecordingRuntime(
   modules,
   meta,
   source,
+  instances = modules.layout.PIECE_INSTANCES,
 ) {
   const stageOptions =
     source.gameMode === "stage"
@@ -64,7 +65,7 @@ async function createRecordingRuntime(
   const physicsRuntime =
     await modules.physics.createPhysicsRuntime(
       meta,
-      modules.layout.PIECE_INSTANCES,
+      instances,
       modules.config.deriveBoardHalfExtent(meta.cellSize),
       stageOptions,
     );
@@ -620,6 +621,21 @@ try {
   console.log(
     `[통과 a] hotseat 10턴 기록→재생: hashes=10/10, settleSteps=${hotseat.settleSteps.join(",")}`,
   );
+
+  for (const legacy of [true, false]) {
+    const source = { gameMode: "stage", initialSide: "white", stageNumber: 1,
+      runCards: cards.createRunCardState(), permanentUpgrades: metaModule.createDefaultPermanentUpgrades() };
+    const oldIds = ["white-pawn-c2", "white-pawn-d2", "white-pawn-f2", "black-pawn-c7", "black-pawn-d7", "black-pawn-f7"];
+    const runtime = await createRecordingRuntime(modules, meta, source,
+      legacy ? layout.PIECE_INSTANCES.filter(piece => oldIds.includes(piece.id)) : undefined);
+    await recordScriptedTurn(modules, runtime, 0);
+    await recordScriptedTurn(modules, runtime, 1);
+    const recording = await replay.readReplayRecording(runtime.recorder);
+    if (legacy) delete recording.header.stage.opening;
+    const result = await replay.replayRecording(meta, recording);
+    assertCondition(result.matched && result.turns.length === 2, `Stage 1 replay mismatch (legacy=${legacy})`);
+  }
+  console.log("PASS stage 1 replay with both original and paired openings");
 
   const runCards = cards.createRunCardState();
   cards.applyCardPick(runCards, "force");

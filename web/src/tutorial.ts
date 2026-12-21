@@ -664,8 +664,17 @@ export class TutorialManager {
   }
 
   /** A non-interactive cue follows the real piece; input, menus and scene exits hide it. */
-  public updateInputGuide(input: InputRuntime): void {
-    if (!this.isActive) return;
+  public updateInputGuide(input: InputRuntime, stagePower = 0): void {
+    if (!this.isActive) {
+      if (stagePower) {
+        this.drawGesture(input, input.aimRuntime.selectedPieceId ?? "white-pawn-d2",
+          true, input.cameraTransition === null, stagePower / 100);
+      } else if (this.gestureElement) {
+        this.gestureElement.remove();
+        this.gestureElement = null;
+      }
+      return;
+    }
     if (this.powerPractice) this.updatePracticeMeter(input);
     if (document.body.dataset.firstShotPracticeTarget) this.updateFirstShotPracticeTarget(input);
     const canGuide = !this.isTransitioning && !input.policy.isInputBlocked() && input.cameraTransition === null;
@@ -685,8 +694,14 @@ export class TutorialManager {
     const knockoutOpening = firstShot && this.quickIntro;
     const showPull = firstShot || (king && this.kingSwapped && input.mode === "billiards" && input.aimRuntime.selectedPieceId !== null && !input.strikeMode);
     const pieceId = firstShot ? this.powerPractice ? "white-pawn-d4" : "white-pawn-d6" : bishop && input.aimRuntime.selectedPieceId === null ? "white-bishop-d2" : king && !this.kingSwapped ? (input.kingSwapMode ? "white-pawn-f6" : input.aimRuntime.selectedPieceId === null ? "white-king-d2" : null) : null;
+    this.drawGesture(input, pieceId, showPull, canGuide,
+      knockoutOpening ? (document.body.dataset.firstShotPracticeTarget ? 0.2 : OPENING_POWER) : 0);
+  }
+
+  private drawGesture(input: InputRuntime, pieceId: string | null, showPull: boolean, canGuide: boolean, targetPower: number): void {
+    const idle = canGuide && input.activePointerId === null;
     const mesh = pieceId ? input.sceneRuntime.pieceMeshes.get(pieceId) : showPull ? input.aimParametersRuntime.redDot : undefined;
-    const heldFirstPawn = knockoutOpening && canGuide && input.state === "aiming" &&
+    const heldFirstPawn = targetPower > 0 && canGuide && input.state === "aiming" &&
       input.gesture?.source === "classic-canvas" && input.gesture.candidatePieceId === pieceId;
     if ((!idle && !heldFirstPawn) || !mesh || !mesh.visible || (pieceId && !input.policy.canSelectPiece(pieceId))) {
       if (this.gestureElement) this.gestureElement.style.display = "none";
@@ -695,9 +710,11 @@ export class TutorialManager {
     if (!this.gestureElement) {
       this.gestureElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       this.gestureElement.classList.add("tutorial-gesture");
-      if (knockoutOpening) this.gestureElement.classList.add("tutorial-soft-opening");
+      if (targetPower) this.gestureElement.classList.add(this.isActive ? "tutorial-soft-opening" : "stage-opening-pull");
       this.gestureElement.setAttribute("aria-hidden", "true");
-      this.gestureElement.innerHTML = '<circle r="16"/><path/><circle class="tutorial-target-ring" r="17"/>' + (this.quickIntro ? '<circle class="tutorial-pull-dot" r="4"/>' : '');
+      this.gestureElement.innerHTML = '<circle r="16"/><path/>' + (targetPower ?
+        '<circle class="tutorial-target-ring" data-target="black-pawn-d8" r="17"/><circle class="tutorial-pull-dot" r="4"/>' +
+        (this.isActive ? '' : '<circle class="tutorial-target-ring" data-target="black-pawn-d6"/>') : '');
       document.body.append(this.gestureElement);
     }
     const canvas = input.sceneRuntime.renderer.domElement.getBoundingClientRect();
@@ -706,25 +723,26 @@ export class TutorialManager {
     const x = drag?.startX ?? canvas.left + (this.guidePoint.x + 1) * canvas.width / 2;
     const y = drag?.startY ?? canvas.top + (1 - this.guidePoint.y) * canvas.height / 2;
     const guideDepth = this.guidePoint.z;
-    const target = this.quickIntro && firstShot ? input.sceneRuntime.pieceMeshes.get("black-pawn-d8") : undefined;
-    const targetRing = this.gestureElement.querySelector<SVGCircleElement>(".tutorial-target-ring");
-    if (targetRing) {
-      targetRing.style.display = target?.visible && idle ? "block" : "none";
-      if (target?.visible && idle) {
+    for (const ring of this.gestureElement.querySelectorAll<SVGCircleElement>("[data-target]")) {
+      const target = idle ? input.sceneRuntime.pieceMeshes.get(ring.dataset.target!) : undefined;
+      ring.style.display = target?.visible ? "block" : "none";
+      if (target?.visible) {
         target.getWorldPosition(this.guidePoint).project(input.sceneRuntime.camera);
-        targetRing.setAttribute("cx", String(canvas.left + (this.guidePoint.x + 1) * canvas.width / 2));
-        targetRing.setAttribute("cy", String(canvas.top + (1 - this.guidePoint.y) * canvas.height / 2));
+        ring.setAttribute("cx", String(canvas.left + (this.guidePoint.x + 1) * canvas.width / 2));
+        ring.setAttribute("cy", String(canvas.top + (1 - this.guidePoint.y) * canvas.height / 2));
+        if (!this.isActive) ring.setAttribute("r", String(Math.min(canvas.width, canvas.height) * .024));
       }
     }
     const isTouch = drag ? drag.pointerType === "touch" : isCoarsePointerEnvironment();
     const guideDistance = drag?.maxDragPixels ?? computeEffectiveMaxDragPixels(
       { pointerType: isTouch ? "touch" : "mouse" }, canvas.height, canvas.width,
     );
-    let guidePower = knockoutOpening ? (document.body.dataset.firstShotPracticeTarget ? 0.2 : OPENING_POWER) : 0.4;
-    if (knockoutOpening && !isTouch) {
-      // Invert the linear soft-shot segment for players using a longer mouse preset.
-      const upper = adjustClassicMousePower(0.36, getMousePowerDistance(), guideDistance);
-      guidePower = 0.1 + (guidePower - 0.1) * 0.26 / (upper - 0.1);
+    let guidePower = targetPower || 0.4;
+    if (targetPower && !isTouch) {
+      // Invert both linear segments of the long mouse presets around the 36% bend.
+      const bend = adjustClassicMousePower(0.36, getMousePowerDistance(), guideDistance);
+      guidePower = targetPower <= bend ? 0.1 + (targetPower - 0.1) * 0.26 / (bend - 0.1)
+        : 0.36 + (targetPower - bend) * 0.12 / (0.48 - bend);
     }
     const pullDistance = pullDistanceForPower(guidePower, guideDistance, isTouch ? 1 : MOUSE_POWER_EXPONENT);
     const end = Math.min(y + pullDistance, canvas.bottom - 12);

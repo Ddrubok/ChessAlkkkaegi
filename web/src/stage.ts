@@ -29,7 +29,6 @@ import {
   type ChessRank,
   type PieceInstance,
 } from "./layout";
-import { PLATFORM } from "./platform";
 import {
   computePermanentSizeFraction,
   computePermanentWeightFraction,
@@ -50,10 +49,8 @@ export function usesSoloOpeningBoard(mode: GameMode, stage: number): boolean {
 const CRAZYGAMES_OPENING_SQUARES: Readonly<Record<number, Readonly<Record<PieceInstance["side"], readonly OpeningSquare[]>>>> = {
   1: {
     white: [["Pawn", "c", 2], ["Pawn", "d", 2], ["Pawn", "f", 2]],
-    // On CrazyGames the c-file offers a clean knockout, while the d-file offers a two-for-one trade.
-    black: PLATFORM.id === "crazygames"
-      ? [["Pawn", "c", 8], ["Pawn", "d", 6], ["Pawn", "d", 8]]
-      : [["Pawn", "c", 7], ["Pawn", "d", 7], ["Pawn", "f", 7]],
+    // A single target on the c-file and a pair on the d-file.
+    black: [["Pawn", "c", 8], ["Pawn", "d", 6], ["Pawn", "d", 8]],
   },
   2: {
     white: [["Pawn", "c", 2], ["Pawn", "d", 3], ["Pawn", "f", 2], ["Rook", "e", 1]],

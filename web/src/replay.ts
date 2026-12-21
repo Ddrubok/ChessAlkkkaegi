@@ -49,6 +49,8 @@ export type ReplayGameMode = GameMode | "online";
 export interface ReplayStageHeader {
   // 실제 스폰 버프와 폰 등급을 재구성할 현재 스테이지다.
   stageNumber: number;
+  // Earlier stage 1 recordings used three separate lanes.
+  opening?: "paired";
   // 일반 카드 등급을 동일 id 반복으로 보존하고 특수 카드는 한 번만 담는 활성 카드 목록이다.
   activeCardIds: CardId[];
   // 여섯 말 종류의 힘·중량 영구 레벨 전체다.
@@ -239,6 +241,7 @@ export function createReplayHeader(
     initialSide: source.initialSide,
     stage: {
       stageNumber: source.stageNumber,
+      ...(source.stageNumber === 1 && { opening: "paired" as const }),
       activeCardIds: collectActiveCardIds(source.runCards),
       permanentUpgrades: clonePermanentUpgrades(
         source.permanentUpgrades,
@@ -332,6 +335,7 @@ export function deserializeRecording(json: string): MatchRecording {
       typeof stageSource.stageNumber !== "number" ||
       !Number.isInteger(stageSource.stageNumber) ||
       stageSource.stageNumber < 1 ||
+      (stageSource.opening !== undefined && (stageSource.stageNumber !== 1 || stageSource.opening !== "paired")) ||
       !Array.isArray(stageSource.activeCardIds)
     ) {
       throw new Error("스테이지 번호 또는 활성 카드 목록이 유효하지 않습니다.");
@@ -348,6 +352,7 @@ export function deserializeRecording(json: string): MatchRecording {
     restoreRunCards(activeCardIds);
     stage = {
       stageNumber: stageSource.stageNumber,
+      ...(stageSource.opening === "paired" && { opening: "paired" as const }),
       activeCardIds,
       permanentUpgrades: parsePermanentUpgrades(
         stageSource.permanentUpgrades,
@@ -530,9 +535,13 @@ async function createReplayWorld(
           gameMode: "hotseat" as const,
           stageNumber: 1,
         };
+  // A custom list bypasses the current opening without changing the live stage rules.
+  const pieces = header.stage?.stageNumber === 1 && !header.stage.opening
+    ? PIECE_INSTANCES.filter(piece => piece.type === "Pawn" && "cdf".includes(piece.startingSquare.file))
+    : PIECE_INSTANCES;
   const physicsRuntime = await createPhysicsRuntime(
     meta,
-    PIECE_INSTANCES,
+    pieces,
     computeStageBoardHalfExtent(
       meta.cellSize,
       header.gameMode,

@@ -483,7 +483,11 @@ async function bootstrap(): Promise<void> {
   }
   let tutorialInputModeBeforeStart: InputMode | null = null;
   let launchPowerPractice = false;
-  const clearStageTip = () => app.querySelector(".feedback-stage-tip")?.remove();
+  let showOpeningPair = false;
+  const clearStageTip = () => {
+    showOpeningPair = false;
+    app.querySelector(".feedback-stage-tip")?.remove();
+  };
   const stageOneCueSeenThisSession = new Set<string>();
   let activeOnlineMatchMode: "classic" | "strategy" = "classic";
   let selectedHotseatMapId = DEFAULT_HOTSEAT_MAP_ID;
@@ -1412,10 +1416,11 @@ async function bootstrap(): Promise<void> {
   guide.className = "opening-strength";
   let firstPull = false;
   let guideValue = "";
-  const showFirstPull = (value: string) => {
-    if (guideValue === value) return;
-    guideValue = value;
-    guide.textContent = !value ? "" : value === "angle" ? uiText("openingAngle") : uiText("openingPower", { power: value });
+  const showFirstPull = (value: string, arrow = "") => {
+    if (guideValue === value + arrow) return;
+    guideValue = value + arrow;
+    guide.textContent = arrow ? uiText("openingDrag", { arrow }) :
+      !value ? "" : value === "angle" ? uiText("openingAngle") : uiText("openingPower", { power: value });
     guide.style.setProperty("--opening-mark", value && value !== "angle" ? value + "%" : "0%");
     guide.classList.toggle("with-mark", !!value && value !== "angle");
   };
@@ -1985,20 +1990,19 @@ async function bootstrap(): Promise<void> {
           ) < 1e-9,
       });
     }
-    if (stageOptions.gameMode === "stage" && (stageOptions.stageNumber === 5 ||
-        (stageOptions.stageNumber === 1 && PLATFORM.features.solo) ||
+    if (stageOptions.gameMode === "stage" && ([1, 5].includes(stageOptions.stageNumber) ||
         ([2, 3, 7].includes(stageOptions.stageNumber) &&
           (PLATFORM.features.solo || getMaxClearedStage(metaRuntime.storage) < stageOptions.stageNumber)))) {
       const copy = feedbackCopy();
       const stageOneBest = stageOptions.stageNumber === 1 ? getStageOneSurvivorsBest(progressStorage.owner) : null;
-      const cueKey = `ca_cg_stage1_opening_cue_v1:${progressStorage.owner === null ? "guest" : `account:${encodeURIComponent(progressStorage.owner)}`}`;
+      const platform = PLATFORM.id === "crazygames" ? "cg" : PLATFORM.id;
+      const cueKey = `ca_${platform}_stage1_opening_cue_v1:${progressStorage.owner === null ? "guest" : `account:${encodeURIComponent(progressStorage.owner)}`}`;
       let showOpeningCue = false;
-      if (PLATFORM.id === "crazygames" && stageOptions.stageNumber === 1 && stageOneBest === null &&
-          getMaxClearedStage(metaRuntime.storage) === 0 && !stageOneCueSeenThisSession.has(cueKey)) {
+      if (firstPull && stageOneBest === null && !stageOneCueSeenThisSession.has(cueKey)) {
         try { showOpeningCue = localStorage.getItem(cueKey) !== "seen"; }
         catch { showOpeningCue = true; }
       }
-      if (PLATFORM.id !== "crazygames" || stageOptions.stageNumber !== 1 || stageOneBest !== null || showOpeningCue) {
+      if (stageOptions.stageNumber !== 1 || stageOneBest !== null || showOpeningCue) {
         const tip = document.createElement("aside"); tip.className = "feedback-stage-tip";
         tip.setAttribute("aria-label", I18nManager.t("lobby.mode_stage"));
         const close = document.createElement("button"); close.textContent = "×";
@@ -2011,6 +2015,7 @@ async function bootstrap(): Promise<void> {
           : stageOptions.stageNumber === 5 ? copy.bishopLane : copy.pocketWall;
         tip.append(close, text); turnHud.element.append(tip);
         if (showOpeningCue) {
+          showOpeningPair = true;
           stageOneCueSeenThisSession.add(cueKey);
           try { localStorage.setItem(cueKey, "seen"); } catch { /* Session still suppresses retries. */ }
         }
@@ -2867,21 +2872,33 @@ async function bootstrap(): Promise<void> {
         marketingRuntime.frame?.(now, frameDelta > 0 && !minSizeNotice.shown && !document.hidden && !onlineConnectionBlocked &&
           !isMenuBlocking(menuRuntime) && !gameModeRuntime?.switching && matchRuntime.overlay.hidden && !isAdActive());
         turnHud.update(now, frameDelta);
-        tutorialManager.updateInputGuide(inputRuntime);
-        const selectedBinding = inputRuntime.policy.isInputBlocked() || turnRuntime.phase !== "ready"
-          ? undefined : physicsRuntime.pieces.get(aimRuntime.selectedPieceId ?? "");
+        const ready = !inputRuntime.policy.isInputBlocked() && turnRuntime.phase === "ready";
+        const selectedBinding = ready ? physicsRuntime.pieces.get(aimRuntime.selectedPieceId ?? "") : undefined;
         if (selectedBinding) clearStageTip();
+        let openingPower = 0;
         if (firstPull) {
           const aim = aimRuntime.activeAim;
           const piece = selectedBinding?.instance;
           const straight = !aim?.normalizedPower || aim.direction.z > .9998;
-          // Only the starting lanes were measured. A mark is a suggestion, never an input snap.
-          const show = piece?.side === "white" && !prompt.hidden && turnRuntime.turnNumber === 0 &&
-            inputRuntime.mode === "classic" && !inputRuntime.soloRetryPowerReminder && straight;
+          // A vertical pull no longer follows the file after the player orbits the board.
+          const show = ready && !prompt.hidden && turnRuntime.turnNumber === 0 &&
+            inputRuntime.mode === "classic" && !inputRuntime.soloRetryPowerReminder &&
+            !inputRuntime.isPointerOverCancel && Math.cos(sceneRuntime.controls.getAzimuthalAngle()) < -.9998;
           const file = piece?.startingSquare.file;
-          showFirstPull(!show ? "" : PLATFORM.id !== "crazygames" || file === "c" ? "22" :
-            file === "d" ? "38" : "angle");
+          if (!show || piece?.side !== "white" || !aim) {
+            if (show && showOpeningPair) openingPower = 38;
+            showFirstPull("");
+          } else if (file !== "c" && file !== "d") {
+            showFirstPull(straight ? "angle" : "");
+          } else {
+            openingPower = file === "c" ? 22 : 38;
+            // Classic launches opposite the horizontal pull. The arrow moves the hand, never the shot.
+            const arrow = straight ? "" : aim.direction.z <= 0 ? "↓" :
+              aim.direction.dot(aim.basis.right) > 0 ? "→" : "←";
+            showFirstPull(String(openingPower), arrow);
+          }
         }
+        tutorialManager.updateInputGuide(inputRuntime, openingPower);
         pieceIdentity.update(selectedBinding?.instance.type ?? null, gameModeRuntime!.mode,
           aimParametersRuntime.strikePointOverride !== null,
           selectedBinding ? turnRuntime.kingSpecialUsed[selectedBinding.instance.side] : false,

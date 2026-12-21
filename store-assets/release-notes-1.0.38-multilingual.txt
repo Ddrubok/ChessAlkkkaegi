@@ -1,0 +1,16 @@
+<ko-KR>
+• 1단계에서 가운데 폰으로 상대 폰 두 개를 한 번에 노려 보세요. 왼쪽 폰으로는 하나를 노릴 수 있어요.
+• 첫 도전에서 조준이 빗나가면 화살표가 손가락을 옮길 방향을 알려 줍니다. 곧게 당기면 가운데 폰은 38%, 왼쪽 폰은 22%를 추천합니다.
+</ko-KR>
+<en-US>
+• In Stage 1, try knocking out two pawns at once with your middle pawn, or go for one with your left pawn.
+• On your first try, an arrow shows which way to move your finger if your aim drifts. Pull straight back to see the suggested power of 38% for the middle pawn or 22% for the left.
+</en-US>
+<ja-JP>
+• ステージ1では、中央のポーンで相手のポーンを一度に2個、左のポーンで1個狙えます。
+• 初めての挑戦では、狙いがずれると指を動かす方向を矢印で案内します。まっすぐ引くと、中央は38%、左は22%と力の目安が表示されます。
+</ja-JP>
+<fr-FR>
+• Au premier niveau, essayez d’éjecter deux pions à la fois avec le pion du milieu ou un seul avec celui de gauche.
+• Lors du premier essai, une flèche vous indique où déplacer le doigt pour corriger votre visée. Tirez bien droit pour voir la puissance conseillée, 38 % au milieu ou 22 % à gauche.
+</fr-FR>

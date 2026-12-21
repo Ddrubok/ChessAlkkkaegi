@@ -17,8 +17,8 @@ try {
     [138, 16, ""],
     [138, 24, ""],
   ]) {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    await page.route("**/*", route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+    await page.route("**/*", route => new URL(route.request().url()).origin === new URL(origin).origin ? route.continue() : route.abort());
     await page.routeWebSocket("**/*", socket => socket.close());
     await page.addInitScript(() => localStorage.setItem("app_language", "ko"));
     await page.goto(origin);
@@ -26,7 +26,7 @@ try {
     await page.locator(".tutorial-skip-button").tap();
     const openingTip = page.locator(".feedback-stage-tip");
     await openingTip.waitFor();
-    assert.equal(await openingTip.locator("span").innerText(), "왼쪽 폰 하나를 노릴까, 가운데 한 줄로 선 둘을 노릴까?");
+    assert.equal(await openingTip.locator("span").innerText(), "가운데 폰으로 한 번에 둘, 왼쪽 폰으로 하나를 노려 보세요.");
     const result = page.locator("[data-shot-result]");
     await page.evaluate(() => {
       const el = document.querySelector("[data-shot-result]");
@@ -38,12 +38,14 @@ try {
     assert(await openingTip.evaluate(tip => [...document.querySelectorAll(".match-seat")].every(
       seat => seat.getBoundingClientRect().bottom <= tip.getBoundingClientRect().top)));
     const y = 512;
-    const move = dy => touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + dy }] });
+    const move = (dy, dx = 0) => touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y: y + dy }] });
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
     await openingTip.waitFor({ state: "detached", timeout: 2500 });
-    await move(20);
     const guide = page.locator(".opening-strength");
-    await guide.waitFor({ state: "visible", timeout: 2500 });
+    await move(20, 4);
+    await guide.filter({ hasText: "←" }).waitFor({ timeout: 2500 });
+    await move(20);
+    await guide.filter({ hasText: "추천" }).waitFor({ timeout: 2500 });
     assert.equal(await guide.innerText(), x === 176 ? "추천 38%" : "추천 22%");
     await move(release);
     if (release === 27 || release === 16) {
