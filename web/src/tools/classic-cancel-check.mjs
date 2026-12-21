@@ -75,7 +75,7 @@ const vite = await createServer({
     name: 'classic-cancel-check-plugin',
     transform(code, id) {
       if (id.replaceAll('\\', '/').endsWith('/src/input.ts')) {
-        return code + '\nexport { handleCanvasPointerDown as pointerDown, handleCanvasPointerMove as pointerMove, handleCanvasPointerUp as pointerUp, cancelInteraction as internalCancel, createStrategies as testCreateStrategies };';
+        return code + '\nexport { bindBoardPointerEvents, handleCanvasPointerDown as pointerDown, handleCanvasPointerMove as pointerMove, handleCanvasPointerUp as pointerUp, cancelInteraction as internalCancel, createStrategies as testCreateStrategies };';
       }
     }
   }],
@@ -84,6 +84,7 @@ const vite = await createServer({
 try {
   const {
     pointerDown,
+    bindBoardPointerEvents,
     pointerMove,
     pointerUp,
     internalCancel,
@@ -170,6 +171,7 @@ try {
       add: (cls) => classListSet.add(cls),
       remove: (cls) => classListSet.delete(cls),
       contains: (cls) => classListSet.has(cls),
+      toggle: (cls, active) => active ? classListSet.add(cls) : classListSet.delete(cls),
     },
     getBoundingClientRect: () => ({ left: 300, top: 10, right: 390, bottom: 60, width: 90, height: 50 }),
     setAttribute: () => {},
@@ -432,6 +434,44 @@ try {
     });
     assert.equal(launchQueueCalls.length, 1, 'Repeated pointerup must not queue another launch');
     console.log('  -> 일반 조준 후 정상 릴리스 시 1회 발사 커밋 정상 동작');
+  }
+
+  // Android WebView can deliver contextmenu while the finger still owns the drag.
+  {
+    const runtime = createTestRuntime('classic');
+    const canvas = new EventTarget();
+    const original = mockCanvas.addEventListener;
+    mockCanvas.addEventListener = canvas.addEventListener.bind(canvas);
+    bindBoardPointerEvents(runtime);
+    mockCanvas.addEventListener = original;
+    const send = (type, options = {}) => canvas.dispatchEvent(Object.assign(
+      new Event(type, { cancelable: true }),
+      { pointerId: 12, pointerType: 'touch', button: 0, clientX: 200, clientY: 200, ...options },
+    ));
+    send('pointerdown');
+    assert.equal(send('touchstart'), false, 'Board suppresses Android text selection');
+    assert.equal(send('contextmenu'), false);
+    send('pointercancel', { pointerId: 13 });
+    window.dispatchEvent(Object.assign(new Event('touchcancel'), { touches: [{}] }));
+    assert.equal(runtime.activePointerId, 12, 'Unrelated cancellations keep the aiming finger');
+    send('pointermove', { clientY: 230 });
+    assert.equal(runtime.aimRuntime.groundGuide.visible, true);
+    const arrows = runtime.aimRuntime.groundGuide.children.filter(mesh => mesh.isInstancedMesh);
+    assert.equal(arrows.length, 4);
+    assert.ok(arrows.every(mesh => mesh.count === 5 && mesh.material.forceSinglePass));
+    send('pointerup', { clientY: 230 });
+    assert.equal(launchQueueCalls.length, 1, 'Long touch launches once on release');
+    assert.equal(runtime.aimRuntime.groundGuide.visible, false);
+    for (const type of ['pointercancel', 'lostpointercapture', 'touchcancel', 'contextmenu']) {
+      const pointerType = type === 'contextmenu' ? 'mouse' : 'touch';
+      send('pointerdown', { pointerType });
+      assert.equal(runtime.activePointerId, 12);
+      if (type === 'touchcancel') window.dispatchEvent(Object.assign(new Event(type), { touches: [] }));
+      else send(type, { pointerType });
+      send('pointerup', { pointerType, clientY: 230 });
+      assert.equal(runtime.activePointerId, null, type);
+      assert.equal(launchQueueCalls.length, 1, type + ' must not fire');
+    }
   }
 
   // The final pointerup coordinates win if an earlier move hovered the cancel zone.

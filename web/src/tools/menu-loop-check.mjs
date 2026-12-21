@@ -13,7 +13,7 @@ const mocks = {
   './scene': 'export function synchronizePieceMeshes() { return 0; }',
   './sound': 'export function capturePreStepImpactState() {} export function flushLiveImpactSounds() { return []; } export function playLaunchSound() {} export function resetPieceHitSoundTracking() {} export function scanLivePieceHitSounds() {}',
   './tuning': 'export function verifyTuningAfterStep() {}',
-  './turn': 'export function applyPendingLaunchBeforeStep() { return false; } export function collectGroundedPieceIds() { return new Set(); } export function countRemainingPieces() { return { white: 0, black: 0 }; } export function updateTurnAfterStep() {} export function updateTurnCamera() {} export function wakeAllTurnPieces() {}',
+  './turn': 'export function applyPendingLaunchBeforeStep() { return false; } export function collectGroundedPieceIds() { throw Error("Hidden overlay must not scan contacts"); } export function countRemainingPieces() { return { white: 0, black: 0 }; } export function updateTurnAfterStep() {} export function updateTurnCamera() {} export function wakeAllTurnPieces() {}',
 };
 const vite = await createServer({
   root: fileURLToPath(new URL('../..', import.meta.url)), configFile: false, logLevel: 'error',

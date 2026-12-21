@@ -1,0 +1,20 @@
+<ko-KR>
+• Android에서 말을 길게 누르면 글자 선택 메뉴가 뜨면서 조준이 풀리던 문제를 고쳤습니다.
+• 조준 중 다른 손가락의 터치가 취소돼도 조준이 유지됩니다.
+• 방향 화살표와 세기 표시를 더 효율적으로 그려 조준할 때 화면 끊김을 줄였습니다.
+</ko-KR>
+<en-US>
+• Fixed an Android issue where pressing and holding a piece could open the text selection menu and interrupt your aim.
+• If a second touch is canceled, you can keep aiming with your first finger.
+• Reduced stutter while aiming by drawing the direction arrows and power gauge more efficiently.
+</en-US>
+<ja-JP>
+• Androidで駒を長押しすると、テキスト選択メニューが開いて狙いが解除される不具合を修正しました。
+• 別の指のタッチがキャンセルされても、最初の指で狙いを定め続けられるようになりました。
+• 方向を示す矢印とパワーゲージの描画を軽くし、狙いを定める際のカクつきを抑えました。
+</ja-JP>
+<fr-FR>
+• Sur Android, un appui prolongé sur une pièce pouvait ouvrir le menu de sélection de texte et interrompre la visée. Ce problème est corrigé.
+• Si le contact d’un autre doigt est annulé, vous pouvez continuer à viser avec le premier.
+• Le rendu des flèches de direction et de la jauge de puissance a été optimisé pour réduire les saccades pendant la visée.
+</fr-FR>

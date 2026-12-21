@@ -37,7 +37,7 @@ try {
     applicationPoint: new Vector3(), selectedPieceId: 'rook', marker: decoration(),
     bowstring: line(), faintBowstring: line(), bowPullMarker: decoration(), faintBowPullMarker: decoration(),
     groundRibbon: decoration(), faintGroundRibbon: decoration(), elevationRibbon: decoration(), faintElevationRibbon: decoration(),
-    groundChevrons: [], faintGroundChevrons: [], groundChevronOutlines: [], faintGroundChevronOutlines: [],
+    groundGuide: decoration(),
     powerReadout: { style: {}, hidden: false }, elevationGauge: { hidden: false },
     pendingLaunchFeedback: null, launchRestore: null, pulses: new Map(),
   };

@@ -173,6 +173,7 @@ try {
       add: (cls) => classListSet.add(cls),
       remove: (cls) => classListSet.delete(cls),
       contains: (cls) => classListSet.has(cls),
+      toggle: (cls, active) => active ? classListSet.add(cls) : classListSet.delete(cls),
     },
     getBoundingClientRect: () => ({ left: 300, top: 10, right: 390, bottom: 60, width: 90, height: 50 }),
     setAttribute: () => {},

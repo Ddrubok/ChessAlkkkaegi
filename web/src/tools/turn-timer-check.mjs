@@ -131,7 +131,11 @@ try {
   options.hasTurnTimeLimit = () => false;
   hud.update(0, 120);
   assert.equal(timeoutCount, 0, 'Untimed opening does not auto-fire after two minutes');
-  assert.equal(findDescendantByClass(hud.element, 'turn-hud-timer-wrap').style.display, 'none');
+  const timerWrap = findDescendantByClass(hud.element, 'turn-hud-timer-wrap');
+  assert.equal(timerWrap.style.display, 'none');
+  const hiddenWrites = timerWrap.writes.style;
+  for (let i = 1; i <= 120; ++i) hud.update(i * 16, 0.016);
+  assert.equal(timerWrap.writes.style, hiddenWrites, 'Untimed turns must not show and hide the clock every frame');
   options.hasTurnTimeLimit = () => true;
   hud.reset();
 
@@ -231,7 +235,6 @@ try {
   hud.update(0, 8);
   assert.equal(timerTextEl.textContent, '4s');
   assert.equal(timerTextEl.style.animation, 'none');
-  const timerWrap = findDescendantByClass(hud.element, 'turn-hud-timer-wrap');
   assert.equal(timerWrap.style.display, 'none');
   const side = findDescendantByClass(hud.element, 'turn-hud-side');
   const { uiText } = await vite.ssrLoadModule('/src/ui-text.ts');

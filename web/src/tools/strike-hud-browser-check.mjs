@@ -20,14 +20,20 @@ const server = await createServer({ root: webRoot, logLevel: 'error',
     const marker = '  policy.onModeChanged(initialMode);';
     assert.ok(code.includes(marker), 'Input runtime observation marker changed');
     return code.replace(marker, `${marker}
-window.__strikeHudQA = { runtime, project: mesh => {
+window.__strikeHudQA = { runtime, project: (mesh, instance) => {
   const viewport = sceneRuntime.renderer.domElement.getBoundingClientRect();
   mesh.geometry.computeBoundingBox();
-  mesh.updateMatrixWorld(true);
+  mesh.updateWorldMatrix(true, false);
+  const world = mesh.matrixWorld.clone();
+  if (instance !== undefined) {
+    const local = world.clone();
+    mesh.getMatrixAt(instance, local);
+    world.multiply(local);
+  }
   const box = mesh.geometry.boundingBox;
   const points = [];
   for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
-    const p = mesh.position.clone().set(x,y,z).applyMatrix4(mesh.matrixWorld).project(sceneRuntime.camera);
+    const p = mesh.position.clone().set(x,y,z).applyMatrix4(world).project(sceneRuntime.camera);
     points.push({x: viewport.left + (p.x+1)*viewport.width/2, y: viewport.top + (1-p.y)*viewport.height/2});
   }
   const center = mesh.getWorldPosition(mesh.position.clone()).project(sceneRuntime.camera);
@@ -61,6 +67,7 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await context.routeWebSocket('**/*', socket => socket.close());
     await context.route('**/*', r => {
       const u = new URL(r.request().url());
       return ['localhost', '127.0.0.1'].includes(u.hostname) || ['data:', 'blob:'].includes(u.protocol) ? r.continue() : r.abort();
@@ -94,7 +101,9 @@ try {
         panel: !r.strikePointPanel.root.hidden, bar: !r.actionBar.hidden,
         hud: rect('.strike-action-bar'), marker: r.strikePointPanel.marker?.getAttribute('style') ?? document.querySelector('.strike-point-panel-marker').getAttribute('style'),
         pieces: [...r.sceneRuntime.pieceMeshes].filter(([, m]) => m.visible).map(([id, mesh]) => ({ id, ...project(mesh) })).filter(p => p.pieceRect),
-        arrows: r.aimRuntime.groundChevrons.filter(m => m.visible).map(m => project(m)?.pieceRect).filter(Boolean),
+        arrows: r.aimRuntime.groundGuide.visible
+          ? Array.from({ length: r.aimRuntime.groundChevrons.count }, (_, i) => project(r.aimRuntime.groundChevrons, i).pieceRect)
+          : [],
         dotHit: dot ? { left: dot.x - radius, top: dot.y - radius, right: dot.x + radius, bottom: dot.y + radius } : null,
         turn: document.querySelector('.turn-hud-side').textContent,
         active: r.activePointerId, orbit: r.orbitTouchPointerIds.size,
@@ -105,7 +114,7 @@ try {
       const point = await page.evaluate(({ width, height, touch }) => {
         const { pick, fallback } = window.__strikeHudQA;
         // Chromium may retarget coarse taps near a button. Use clearly empty game space.
-        const uiRects = [...document.querySelectorAll('button, .strike-point-panel, .player-banner, .aim-parameters, .aim-elevation')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+        const uiRects = [...document.querySelectorAll('button, .strike-point-panel, .player-banner, .match-seat, .piece-identity, .aim-parameters, .aim-elevation')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
         for (let y = 40; y < height - 16; y += 24) for (let x = 64; x < width - 16; x += 24) {
           if (uiRects.some(r => x >= r.left - 24 && x <= r.right + 24 && y >= r.top - 24 && y <= r.bottom + 24)) continue;
           if (document.elementFromPoint(x, y)?.classList.contains('game-canvas') && pick(x, y) === null && (!touch || fallback(x, y) === null)) return { x, y };
@@ -231,6 +240,7 @@ try {
     };
     const restart = async () => {
       await control('.return-menu-button');
+      if (await page.locator('[data-pause-return]').isVisible()) await control('[data-pause-return]');
       if (await page.locator('[data-menu-confirm]').isVisible()) await control('[data-menu-confirm]');
       await control('[data-game-mode="hotseat"]');
       await control('[data-map-action="start"]');
@@ -290,8 +300,14 @@ try {
       await restart();
     };
     await page.goto('http://127.0.0.1:5208/');
+    const decline = page.locator('#play-consent button[value="no"]');
+    await decline.or(page.locator('.tutorial-skip-button, #btn-guest-submit')).filter({visible:true}).first().waitFor();
+    if (await decline.isVisible()) await decline.click();
     await page.locator('.tutorial-skip-button, #btn-guest-submit').first().waitFor();
-    if (await page.locator('.tutorial-skip-button').isVisible()) await control('.tutorial-skip-button');
+    if (await page.locator('.tutorial-skip-button').isVisible()) {
+      await page.locator('.tutorial-skip-button').click();
+      await page.locator('.tutorial-skip-button').waitFor({state:'hidden'});
+    }
     else await control('#btn-guest-submit');
     await page.waitForTimeout(350);
     await page.reload();

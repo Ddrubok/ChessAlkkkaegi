@@ -83,9 +83,28 @@ export async function checkStrikeSurfaceDrag({ page, cdp, touch, width, height, 
   };
   await clickAction('launch');
   const aimView=await state();
+  // A pawn near the edge can move the aim camera's target to board center.
+  // Compare zoom using the same piece-centered framing as the strike camera.
+  const strikeRatio = async (aim, strike) => {
+    if (aim.target.every((v,i) => Math.abs(v-strike.target[i]) < 1e-8)) return strike.radius / aim.radius;
+    const fit = await page.evaluate(async () => {
+      const { computeAdaptiveCloseDistance, getSelectedTarget } = await import('/src/input.ts');
+      const r = window.__strikeHudQA.runtime;
+      const { camera, controls, pieceMeshes, boardHalfExtent } = r.sceneRuntime;
+      const target = getSelectedTarget(r);
+      const delta = camera.position.clone().sub(target);
+      const distance = computeAdaptiveCloseDistance(camera, pieceMeshes.get(r.aimRuntime.selectedPieceId),
+        target, r.aimParametersRuntime.currentSolution.applicationPoint, boardHalfExtent,
+        Math.acos(delta.y / delta.length()), Math.atan2(delta.x, delta.z));
+      return { distance, offset: target.distanceTo(controls.target) };
+    });
+    assert.ok(fit.offset < 1e-6, 'Strike view must be centered on the selected piece');
+    return strike.radius / fit.distance;
+  };
   await clickAction('strike');
   const strikeView=await state();
-  assert.ok(Math.abs(strikeView.radius/aimView.radius-.6)<.03,'Strike entry is not 0.6 of aim radius');
+  const entryRatio=await strikeRatio(aimView,strikeView);
+  assert.ok(Math.abs(entryRatio-.6)<.03,'Strike entry is not 0.6 of the piece-centered fit');
   const panelPoint=await page.evaluate(async()=>{
     const {pickStrikePointFromPanel}=await import('/src/strike-panel.ts');
     const r=window.__strikeHudQA.runtime;
@@ -111,7 +130,7 @@ export async function checkStrikeSurfaceDrag({ page, cdp, touch, width, height, 
   await clickAction('strike');
   const reentry=await state();
   assert.deepEqual(reentry.override,savedOverride,'Strike re-entry cleared override');
-  assert.ok(Math.abs(reentry.radius/restoredAim.radius-.6)<.03,'Existing override prevents strike zoom');
+  assert.ok(Math.abs(await strikeRatio(restoredAim,reentry)-.6)<.03,'Existing override prevents strike zoom');
 
   if(touch) {
     const pinch=await page.evaluate(()=>{
@@ -140,7 +159,7 @@ export async function checkStrikeSurfaceDrag({ page, cdp, touch, width, height, 
   assert.ok(Math.abs(afterManualPick.radius-manual.radius)<1e-6,'Surface pick discarded manual zoom');
   assert.ok(Math.abs(afterManualPick.pitch-manual.pitch)<1e-9,'Manual zoom pick reset pitch');
   sameVector(afterManualPick.target,manual.target,'Manual zoom pick reset target');
-  console.log(`PASS strike zoom ${caseName}: entryRatio=${(strikeView.radius/aimView.radius).toFixed(3)}, panel pick/re-entry, ${touch?'pinch':'wheel'} preserved (${manual.radius.toFixed(4)} -> ${afterManualPick.radius.toFixed(4)}), aim restore`);
+  console.log(`PASS strike zoom ${caseName}: entryRatio=${entryRatio.toFixed(3)}, panel pick/re-entry, ${touch?'pinch':'wheel'} preserved (${manual.radius.toFixed(4)} -> ${afterManualPick.radius.toFixed(4)}), aim restore`);
   await restartMatch();
   await prepare();pts=await points();
 

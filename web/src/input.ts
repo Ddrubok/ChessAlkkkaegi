@@ -495,6 +495,7 @@ function showPieceHover(runtime: InputRuntime, event: Pick<PointerEvent, "client
 }
 
 function hidePieceHover(runtime: InputRuntime): void {
+  if (runtime.hoveredPieceId == null) return;
   runtime.hoveredPieceId = null;
   runtime.pieceHover?.hide();
 }
@@ -585,9 +586,14 @@ function updateReachability(runtime: InputRuntime, event: PointerEvent): number 
   // Keep the last two pixels inside the release area. If even a practice shot
   // cannot fit, retain the warning instead of making a tap a full-power shot.
   const limit = gesture.pointerType === "touch" && available >= 44 ? available - 2 : undefined;
-  message.hidden = limit !== undefined || available + 0.01 >= pullDistanceForPower(maxPower, gesture.maxDragPixels, gesture.powerExponent ?? 1) ||
+  const hidden = limit !== undefined || available + 0.01 >= pullDistanceForPower(maxPower, gesture.maxDragPixels, gesture.powerExponent ?? 1) ||
     (gesture.source === "classic-canvas" && event.clientX === gesture.startX && event.clientY === gesture.startY);
-  message.textContent = gesture.source === "red-dot" ? powerControlsCopy().redDotUnavailable : powerControlsCopy().unavailable;
+  if (message.hidden !== hidden) message.hidden = hidden;
+  if (!hidden) {
+    const copy = powerControlsCopy();
+    const warning = gesture.source === "red-dot" ? copy.redDotUnavailable : copy.unavailable;
+    if (message.textContent !== warning) message.textContent = warning;
+  }
   return limit;
 }
 
@@ -1966,16 +1972,13 @@ function handleCanvasPointerMove(
     const outsideRelease = !overCancel && !isInsideAimReleaseArea(runtime, event);
     if (runtime.cancelControlHint) {
       const copy = inputCancelCopy();
-      runtime.cancelControlHint.textContent = outsideRelease ? copy.outsideHint
+      const hint = outsideRelease ? copy.outsideHint
         : isCoarsePointerEnvironment() ? copy.cancelHintMobile : copy.cancelHintDesktop;
+      if (runtime.cancelControlHint.textContent !== hint) runtime.cancelControlHint.textContent = hint;
     }
     runtime.isPointerOverCancel = overCancel;
     runtime.sceneRuntime.renderer.domElement.classList?.toggle("is-outside-aim-release", outsideRelease);
-    if (overCancel || outsideRelease) {
-      runtime.cancelControl?.classList.add("is-hovered");
-    } else {
-      runtime.cancelControl?.classList.remove("is-hovered");
-    }
+    runtime.cancelControl?.classList.toggle("is-hovered", overCancel || outsideRelease);
     updateAimPointer(
       runtime.aimRuntime,
       event.clientX,
@@ -1993,11 +1996,7 @@ function handleCanvasPointerMove(
       event.clientY,
     );
     runtime.isPointerOverCancel = overCancel;
-    if (overCancel) {
-      runtime.cancelControl?.classList.add("is-hovered");
-    } else {
-      runtime.cancelControl?.classList.remove("is-hovered");
-    }
+    runtime.cancelControl?.classList.toggle("is-hovered", overCancel);
     const selectedPieceId = runtime.aimRuntime.selectedPieceId;
     const isRook =
       selectedPieceId !== null &&
@@ -2596,53 +2595,7 @@ export function createInputRuntime(
       updateActionBar(runtime);
     });
   }
-  const canvas = sceneRuntime.renderer.domElement;
-  canvas.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    if (
-      runtime.state === "aiming" ||
-      runtime.state === "charging" ||
-      runtime.activePointerId !== null
-    ) {
-      cancelInteraction(runtime, false);
-    }
-  });
-  canvas.addEventListener(
-    "pointerdown",
-    (event) => handleCanvasPointerDown(runtime, event),
-    { capture: true },
-  );
-  canvas.addEventListener("pointermove", (event) =>
-    handleCanvasPointerMove(runtime, event),
-  );
-  canvas.addEventListener("pointerup", (event) =>
-    handleCanvasPointerUp(runtime, event),
-  );
-  canvas.addEventListener("pointerleave", () => hidePieceHover(runtime));
-  const cancelPointer = (event?: PointerEvent): void => {
-    if (
-      event !== undefined &&
-      isTouchPointerEvent(event)
-    ) {
-      runtime.orbitTouchPointerIds.delete(event.pointerId);
-    }
-    if (
-      runtime.activePointerId !== null &&
-      (event === undefined ||
-        event.pointerId === runtime.activePointerId)
-    ) {
-      if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") reportInputIssue(runtime, "interrupted");
-      cancelInteraction(runtime, false);
-    }
-  };
-  canvas.addEventListener("pointercancel", cancelPointer);
-  canvas.addEventListener("lostpointercapture", cancelPointer);
-  window.addEventListener("touchcancel", () => {
-    if (runtime.activePointerId !== null) {
-      if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") reportInputIssue(runtime, "interrupted");
-      cancelInteraction(runtime, false);
-    }
-  });
+  bindBoardPointerEvents(runtime);
 
   window.addEventListener("keydown", (event) => {
     if (isTextInputTarget(event.target)) {
@@ -2697,6 +2650,60 @@ export function createInputRuntime(
   policy.onModeChanged(initialMode);
   beginCameraRestore(runtime, runtime.strategy.cameraPolicy);
   return runtime;
+}
+
+function bindBoardPointerEvents(runtime: InputRuntime): void {
+  const canvas = runtime.sceneRuntime.renderer.domElement;
+  // Android WebView can start text selection on a long press even with
+  // touch-action:none. The board uses Pointer Events for both aim and orbit.
+  canvas.addEventListener("touchstart", (event) => {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    if (runtime.gesture?.pointerType === "touch") return;
+    if (
+      runtime.state === "aiming" ||
+      runtime.state === "charging" ||
+      runtime.activePointerId !== null
+    ) {
+      cancelInteraction(runtime, false);
+    }
+  });
+  canvas.addEventListener(
+    "pointerdown",
+    (event) => handleCanvasPointerDown(runtime, event),
+    { capture: true },
+  );
+  canvas.addEventListener("pointermove", (event) =>
+    handleCanvasPointerMove(runtime, event),
+  );
+  canvas.addEventListener("pointerup", (event) =>
+    handleCanvasPointerUp(runtime, event),
+  );
+  canvas.addEventListener("pointerleave", () => hidePieceHover(runtime));
+  const cancelPointer = (event?: PointerEvent): void => {
+    if (
+      event !== undefined &&
+      isTouchPointerEvent(event)
+    ) {
+      runtime.orbitTouchPointerIds.delete(event.pointerId);
+    }
+    if (
+      runtime.activePointerId !== null &&
+      (event === undefined ||
+        event.pointerId === runtime.activePointerId)
+    ) {
+      if (runtime.gesture?.source === "classic-canvas" || runtime.gesture?.source === "red-dot") reportInputIssue(runtime, "interrupted");
+      cancelInteraction(runtime, false);
+    }
+  };
+  canvas.addEventListener("pointercancel", cancelPointer);
+  canvas.addEventListener("lostpointercapture", cancelPointer);
+  window.addEventListener("touchcancel", (event) => {
+    // pointercancel identifies the lost finger. Fall back only if all touches ended.
+    if (event.touches.length === 0 && runtime.gesture?.pointerType === "touch") cancelPointer();
+  });
 }
 
 /**

@@ -6,6 +6,8 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  Group,
+  InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -178,10 +180,9 @@ export interface AimRuntime {
   elevationRibbon: Mesh<BufferGeometry, MeshBasicMaterial>;
   faintElevationRibbon: Mesh<BufferGeometry, MeshBasicMaterial>;
   // 띠 위에서 전진 방향을 크게 알리는 화살표와, 밝고 어두운 칸 모두에서 실루엣을 분리하는 외곽선이다.
-  groundChevrons: Array<Mesh<ShapeGeometry, MeshBasicMaterial>>;
-  faintGroundChevrons: Array<Mesh<ShapeGeometry, MeshBasicMaterial>>;
-  groundChevronOutlines: Array<Mesh<ShapeGeometry, MeshBasicMaterial>>;
-  faintGroundChevronOutlines: Array<Mesh<ShapeGeometry, MeshBasicMaterial>>;
+  groundGuide: Group;
+  groundChevrons: InstancedMesh<ShapeGeometry, MeshBasicMaterial>;
+  faintGroundChevrons: InstancedMesh<ShapeGeometry, MeshBasicMaterial>;
   // 충전 세기만 뒤쪽 V 형태로 보여 주는 깊이 판정 활줄과 희미한 보조 패스다.
   bowstring: Line2;
   faintBowstring: Line2;
@@ -679,29 +680,33 @@ function createGroundChevronGeometry(): ShapeGeometry {
  * 바닥 진행 방향을 표시할 평면 화살표들을 같은 재질 규칙으로 준비한다.
  */
 function createGroundChevrons(
-  namePrefix: string,
+  name: string,
   geometry: ShapeGeometry,
   color: number,
   depthTest: boolean,
   opacity: number,
   renderOrder: number,
-): Array<Mesh<ShapeGeometry, MeshBasicMaterial>> {
-  return Array.from({ length: GROUND_CHEVRON_COUNT }, (_, index) => {
-    const material = new MeshBasicMaterial({
-      color,
-      side: DoubleSide,
-      depthTest,
-      depthWrite: false,
-      transparent: true,
-      opacity,
-    });
-    const chevron = new Mesh(geometry, material);
-    chevron.name = `${namePrefix}${index + 1}`;
-    chevron.visible = false;
-    chevron.renderOrder = renderOrder;
-    chevron.frustumCulled = false;
-    return chevron;
+  outline = false,
+): InstancedMesh<ShapeGeometry, MeshBasicMaterial> {
+  const material = new MeshBasicMaterial({
+    color, side: DoubleSide, depthTest, depthWrite: false, transparent: true, opacity,
   });
+  // The arrows are flat. Drawing their back and front separately doubles submissions.
+  material.forceSinglePass = true;
+  const arrows = new InstancedMesh(geometry, material, GROUND_CHEVRON_COUNT);
+  arrows.name = name;
+  arrows.renderOrder = renderOrder;
+  const matrix = new Matrix4();
+  for (let i = 0; i < arrows.count; i++) {
+    const progress = (i + 1) / (arrows.count + 1);
+    const width = GROUND_RIBBON_NEAR_WIDTH + (GROUND_RIBBON_FAR_WIDTH - GROUND_RIBBON_NEAR_WIDTH) * progress;
+    const scale = width / GROUND_CHEVRON_BASE_WIDTH * (outline ? GROUND_CHEVRON_OUTLINE_SCALE : 1);
+    matrix.makeScale(scale, scale, scale).setPosition(
+      0, outline ? GROUND_CHEVRON_OUTLINE_Y : GROUND_CHEVRON_FILL_Y, -GROUND_LANE_LENGTH * progress,
+    );
+    arrows.setMatrixAt(i, matrix);
+  }
+  return arrows;
 }
 
 /**
@@ -776,55 +781,26 @@ function createRibbonGeometry(pointCount: number): BufferGeometry {
   return geometry;
 }
 
-/**
- * 고도와 세기 어디에도 반응하지 않도록 말 바깥에서 시작하는 고정 길이 바닥 띠의 두 끝점을 만든다.
- */
-function computeGroundLane(
-  direction: Vector3,
-  exclusionSphere: Sphere,
-): { start: Vector3; end: Vector3; forward: Vector3 } {
+/** The lane is rigid. Build the strip once in local coordinates facing -Z. */
+function createGroundRibbonGeometry(): BufferGeometry {
+  const geometry = createRibbonGeometry(2);
+  const position = geometry.getAttribute("position");
+  position.setXYZ(0, GROUND_RIBBON_NEAR_WIDTH / 2, GUIDE_GROUND_Y, 0);
+  position.setXYZ(1, -GROUND_RIBBON_NEAR_WIDTH / 2, GUIDE_GROUND_Y, 0);
+  position.setXYZ(2, GROUND_RIBBON_FAR_WIDTH / 2, GUIDE_GROUND_Y, -GROUND_LANE_LENGTH);
+  position.setXYZ(3, -GROUND_RIBBON_FAR_WIDTH / 2, GUIDE_GROUND_Y, -GROUND_LANE_LENGTH);
+  return geometry;
+}
+
+function positionGroundGuide(guide: Group, direction: Vector3, sphere: Sphere): void {
   const forward = new Vector3(direction.x, 0, direction.z);
+  assertFiniteGuideVector("바닥 띠 진행 방향", forward);
   if (forward.lengthSq() < 1e-12) {
     throw new Error("조준 방향의 수평 성분이 없어 바닥 띠를 만들 수 없습니다.");
   }
   forward.normalize();
-  const start = new Vector3(
-    exclusionSphere.center.x,
-    GUIDE_GROUND_Y,
-    exclusionSphere.center.z,
-  ).addScaledVector(forward, exclusionSphere.radius);
-  const end = start.clone().addScaledVector(forward, GROUND_LANE_LENGTH);
-  return { start, end, forward };
-}
-
-/**
- * 보드 면에 깔린 사다리꼴 띠의 좌우 정점만 갱신해 시선과 비스듬히 만나는 원근을 유지한다.
- */
-function setGroundRibbonGeometry(
-  geometry: BufferGeometry,
-  start: Vector3,
-  end: Vector3,
-  forward: Vector3,
-): void {
-  assertFiniteGuideVector("바닥 띠 시작점", start);
-  assertFiniteGuideVector("바닥 띠 끝점", end);
-  assertFiniteGuideVector("바닥 띠 진행 방향", forward);
-  const side = new Vector3(-forward.z, 0, forward.x);
-  const position = geometry.getAttribute("position");
-  const startHalfWidth = GROUND_RIBBON_NEAR_WIDTH / 2;
-  const endHalfWidth = GROUND_RIBBON_FAR_WIDTH / 2;
-  const vertices = [
-    start.clone().addScaledVector(side, startHalfWidth),
-    start.clone().addScaledVector(side, -startHalfWidth),
-    end.clone().addScaledVector(side, endHalfWidth),
-    end.clone().addScaledVector(side, -endHalfWidth),
-  ];
-  vertices.forEach((vertex, index) => {
-    assertFiniteGuideVector(`바닥 띠 ${index}번 꼭짓점`, vertex);
-    position.setXYZ(index, vertex.x, GUIDE_GROUND_Y, vertex.z);
-  });
-  position.needsUpdate = true;
-  geometry.computeBoundingSphere();
+  guide.position.set(sphere.center.x, 0, sphere.center.z).addScaledVector(forward, sphere.radius);
+  guide.quaternion.setFromUnitVectors(GUIDE_GROUND_FORWARD, forward);
 }
 
 /**
@@ -898,36 +874,6 @@ function setElevationRibbonGeometry(
 }
 
 /**
- * 띠 안의 큰 화살표를 균등 배치하고 끝으로 갈수록 띠 폭에 맞춰 줄인다.
- */
-function setGroundChevronTransforms(
-  chevrons: readonly Mesh<ShapeGeometry, MeshBasicMaterial>[],
-  start: Vector3,
-  end: Vector3,
-  forward: Vector3,
-  y: number,
-  outlineScale = 1,
-): void {
-  const orientation = new Quaternion().setFromUnitVectors(
-    GUIDE_GROUND_FORWARD,
-    forward,
-  );
-  chevrons.forEach((chevron, index) => {
-    const progress = (index + 1) / (GROUND_CHEVRON_COUNT + 1);
-    const width =
-      GROUND_RIBBON_NEAR_WIDTH +
-      (GROUND_RIBBON_FAR_WIDTH - GROUND_RIBBON_NEAR_WIDTH) *
-        progress;
-    const scale =
-      (width / GROUND_CHEVRON_BASE_WIDTH) * outlineScale;
-    chevron.position.lerpVectors(start, end, progress);
-    chevron.position.y = y;
-    chevron.quaternion.copy(orientation);
-    chevron.scale.setScalar(scale);
-  });
-}
-
-/**
  * 활줄 양끝과 뒤쪽 당김점을 하나의 V자 선으로 갱신한다.
  */
 function setBowstringPoints(
@@ -960,23 +906,9 @@ function setAimGuidesVisible(
   visible: boolean,
 ): void {
   const isKnight = runtime.activeAim?.isKnight === true;
-  const showGround = visible && !isKnight;
-  runtime.groundRibbon.visible = showGround;
-  runtime.faintGroundRibbon.visible = showGround;
+  runtime.groundGuide.visible = visible && !isKnight;
   runtime.elevationRibbon.visible = visible;
   runtime.faintElevationRibbon.visible = visible;
-  runtime.groundChevrons.forEach((chevron) => {
-    chevron.visible = showGround;
-  });
-  runtime.faintGroundChevrons.forEach((chevron) => {
-    chevron.visible = showGround;
-  });
-  runtime.groundChevronOutlines.forEach((outline) => {
-    outline.visible = showGround;
-  });
-  runtime.faintGroundChevronOutlines.forEach((outline) => {
-    outline.visible = showGround;
-  });
 }
 
 /**
@@ -1012,10 +944,8 @@ function setAimGuideColor(
     runtime.elevationRibbon.material.color.copy(color);
     runtime.faintElevationRibbon.material.color.copy(color);
   }
-  runtime.groundChevrons.forEach((chevron, index) => {
-    chevron.material.color.copy(color);
-    runtime.faintGroundChevrons[index].material.color.copy(color);
-  });
+  runtime.groundChevrons.material.color.copy(color);
+  runtime.faintGroundChevrons.material.color.copy(color);
   runtime.bowstring.material.color.copy(color);
   runtime.faintBowstring.material.color.copy(color);
   runtime.bowPullMarker.material.color.copy(color);
@@ -1116,7 +1046,7 @@ export function createAimRuntime(
   marker.visible = false;
   sceneRuntime.scene.add(marker);
 
-  const groundRibbonGeometry = createRibbonGeometry(2);
+  const groundRibbonGeometry = createGroundRibbonGeometry();
   const groundRibbon = createRibbonPass(
     "AimGroundRibbon",
     groundRibbonGeometry,
@@ -1150,47 +1080,25 @@ export function createAimRuntime(
   );
   const groundChevronGeometry = createGroundChevronGeometry();
   const groundChevrons = createGroundChevrons(
-    "AimGroundChevron",
-    groundChevronGeometry,
-    0xffffff,
-    true,
-    1,
-    20,
+    "AimGroundChevron", groundChevronGeometry, 0xffffff, true, 1, 20.2,
   );
   const faintGroundChevrons = createGroundChevrons(
-    "AimGroundChevronFaint",
-    groundChevronGeometry,
-    0xffffff,
-    false,
-    FAINT_GUIDE_OPACITY,
-    19,
+    "AimGroundChevronFaint", groundChevronGeometry, 0xffffff, false, FAINT_GUIDE_OPACITY, 19.2,
   );
   const groundChevronOutlines = createGroundChevrons(
-    "AimGroundChevronOutline",
-    groundChevronGeometry,
-    GROUND_CHEVRON_OUTLINE_COLOR,
-    true,
-    1,
-    20,
+    "AimGroundChevronOutline", groundChevronGeometry, GROUND_CHEVRON_OUTLINE_COLOR, true, 1, 20.1, true,
   );
   const faintGroundChevronOutlines = createGroundChevrons(
-    "AimGroundChevronOutlineFaint",
-    groundChevronGeometry,
-    GROUND_CHEVRON_OUTLINE_COLOR,
-    false,
-    FAINT_GUIDE_OPACITY,
-    19,
+    "AimGroundChevronOutlineFaint", groundChevronGeometry, GROUND_CHEVRON_OUTLINE_COLOR, false, FAINT_GUIDE_OPACITY, 19.1, true,
   );
-  sceneRuntime.scene.add(
-    groundRibbon,
-    faintGroundRibbon,
-    elevationRibbon,
-    faintElevationRibbon,
-    ...groundChevrons,
-    ...faintGroundChevrons,
-    ...groundChevronOutlines,
-    ...faintGroundChevronOutlines,
-  );
+  // Keep each pass in strip → outline → fill order regardless of camera angle.
+  const groundGuide = new Group();
+  groundGuide.visible = false;
+  groundRibbon.visible = faintGroundRibbon.visible = true;
+  groundRibbon.material.forceSinglePass = faintGroundRibbon.material.forceSinglePass = true;
+  groundGuide.add(groundRibbon, faintGroundRibbon, groundChevronOutlines, faintGroundChevronOutlines,
+    groundChevrons, faintGroundChevrons);
+  sceneRuntime.scene.add(groundGuide, elevationRibbon, faintElevationRibbon);
 
   const bowstring = createBowstring(
     "AimBowstring",
@@ -1255,8 +1163,7 @@ export function createAimRuntime(
     faintElevationRibbon,
     groundChevrons,
     faintGroundChevrons,
-    groundChevronOutlines,
-    faintGroundChevronOutlines,
+    groundGuide,
     bowstring,
     faintBowstring,
     bowPullMarker,
@@ -1336,16 +1243,17 @@ export function applyPowerReadoutVisuals(
   powerReadout.style.color = color.getStyle();
   powerReadout.style.textShadow = "";
   powerReadout.style.transform = "translateX(-50%)";
-  if (isBishopSpin) {
-    powerReadout.textContent = `${percent}% [${uiText("spin")}]`;
-  } else if (normalizedPower > 1.0) {
-    powerReadout.textContent = `${percent}% [${uiText("overdrive")}]`;
-  } else {
-    powerReadout.textContent = `${percent}%`;
-  }
-  powerReadout.dataset.maxPower = `${Math.round(maxPower * 100)}%`;
-  powerReadout.dataset.powerTicks = maxPower > 1 ? "25  ·  50  ·  75  ·  100  ·  150%" : "25  ·  50  ·  75  ·  100%";
-  powerReadout.dataset.baseReached = normalizedPower >= 1 ? "true" : "false";
+  const suffix = isBishopSpin ? ` [${uiText("spin")}]`
+    : normalizedPower > 1 ? ` [${uiText("overdrive")}]` : "";
+  const label = `${percent}%${suffix}`;
+  if (powerReadout.textContent !== label) powerReadout.textContent = label;
+  const data = powerReadout.dataset;
+  const cap = `${Math.round(maxPower * 100)}%`;
+  const ticks = maxPower > 1 ? "25  ·  50  ·  75  ·  100  ·  150%" : "25  ·  50  ·  75  ·  100%";
+  const reached = String(normalizedPower >= 1);
+  if (data.maxPower !== cap) data.maxPower = cap;
+  if (data.powerTicks !== ticks) data.powerTicks = ticks;
+  if (data.baseReached !== reached) data.baseReached = reached;
 }
 
 /**
@@ -1797,20 +1705,7 @@ export function updateAimVisuals(
 
         if (isKnight) {
           // 나이트는 지면을 슬라이딩하지 않고 공중 포물선으로만 도약하므로 바닥 띠는 숨깁니다.
-          runtime.groundRibbon.visible = false;
-          runtime.faintGroundRibbon.visible = false;
-          runtime.groundChevrons.forEach((chevron) => {
-            chevron.visible = false;
-          });
-          runtime.faintGroundChevrons.forEach((chevron) => {
-            chevron.visible = false;
-          });
-          runtime.groundChevronOutlines.forEach((outline) => {
-            outline.visible = false;
-          });
-          runtime.faintGroundChevronOutlines.forEach((outline) => {
-            outline.visible = false;
-          });
+          runtime.groundGuide.visible = false;
 
           // 실제 세기(파워)와 중력에 기반한 물리 탄도 궤적을 실시간 계산하여 공중 띠로 표시합니다.
           const points = computeKnightTrajectoryPoints(
@@ -1825,52 +1720,10 @@ export function updateAimVisuals(
             points,
             runtime.sceneRuntime.camera,
           );
-          setElevationRibbonGeometry(
-            runtime.faintElevationRibbon.geometry,
-            points,
-            runtime.sceneRuntime.camera,
-          );
           runtime.elevationRibbon.visible = true;
           runtime.faintElevationRibbon.visible = true;
         } else {
-          // 바닥 띠는 고정 길이라 곡선과 무관하게 수평 방향과 말 크기만으로 정해진다.
-          const lane = computeGroundLane(activeAim.direction, pieceSphere);
-          setGroundRibbonGeometry(
-            runtime.groundRibbon.geometry,
-            lane.start,
-            lane.end,
-            lane.forward,
-          );
-          setGroundChevronTransforms(
-            runtime.groundChevrons,
-            lane.start,
-            lane.end,
-            lane.forward,
-            GROUND_CHEVRON_FILL_Y,
-          );
-          setGroundChevronTransforms(
-            runtime.faintGroundChevrons,
-            lane.start,
-            lane.end,
-            lane.forward,
-            GROUND_CHEVRON_FILL_Y,
-          );
-          setGroundChevronTransforms(
-            runtime.groundChevronOutlines,
-            lane.start,
-            lane.end,
-            lane.forward,
-            GROUND_CHEVRON_OUTLINE_Y,
-            GROUND_CHEVRON_OUTLINE_SCALE,
-          );
-          setGroundChevronTransforms(
-            runtime.faintGroundChevronOutlines,
-            lane.start,
-            lane.end,
-            lane.forward,
-            GROUND_CHEVRON_OUTLINE_Y,
-            GROUND_CHEVRON_OUTLINE_SCALE,
-          );
+          positionGroundGuide(runtime.groundGuide, activeAim.direction, pieceSphere);
 
           // 공중 띠는 말을 벗어난 지점부터 보드 상면에 닿는 순간까지만 남겨 판 아래 잔상을 없앤다.
           const guideCurve = computeGuideCurve(

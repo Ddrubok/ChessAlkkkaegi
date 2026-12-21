@@ -55,7 +55,6 @@ interface RuntimeMetrics {
   airborneCount: number;
   outsideBoardCount: number;
   maxRenderSyncError: number;
-  numericallyHealthy: boolean;
 }
 
 export interface OnlineLoopDebugStatus {
@@ -122,7 +121,6 @@ function collectMetrics(
   let maxAngularSpeed = 0;
   let minBodyOriginY = Number.POSITIVE_INFINITY;
   let outsideBoardCount = 0;
-  let numericallyHealthy = true;
   const worldBounds = new Box3();
   const groundedPieceIds = collectGroundedPieceIds(turnRuntime);
 
@@ -162,8 +160,6 @@ function collectMetrics(
       ),
     );
     minBodyOriginY = Math.min(minBodyOriginY, translation.y);
-    numericallyHealthy =
-      numericallyHealthy && isBodyNumericallyHealthy(binding);
 
     const mesh = sceneRuntime.pieceMeshes.get(binding.instance.id);
     const localBounds = mesh?.geometry.boundingBox;
@@ -199,7 +195,6 @@ function collectMetrics(
     airborneCount: physicsRuntime.pieces.size - groundedPieceIds.size,
     outsideBoardCount,
     maxRenderSyncError,
-    numericallyHealthy,
   };
 }
 
@@ -240,18 +235,15 @@ export function startGameLoop(
 ): void {
   const impactFeedback = createImpactFeedback(sceneRuntime);
   let feedbackSerial = turnRuntime.feedbackResetSerial;
-  const overlay = PLATFORM.features.debugTools ? document.createElement("pre") : null;
+  const overlay = PLATFORM.features.debugTools && new URLSearchParams(window.location.search).get("tune") === "1"
+    ? document.createElement("pre") : null;
   if (overlay) {
     overlay.className = "debug-overlay";
     overlay.setAttribute("aria-live", "polite");
     overlay.setAttribute("role", "button");
     overlay.setAttribute("aria-expanded", "false");
     overlay.tabIndex = 0;
-    // 계측 표시는 ?tune=1 개발 세션에서만 화면에 붙인다. 일반 플레이 화면에는 나타나지 않는다.
-    if (new URLSearchParams(window.location.search).get("tune") === "1") {
-      sceneRuntime.renderer.domElement.parentElement?.append(overlay);
-    }
-
+    sceneRuntime.renderer.domElement.parentElement?.append(overlay);
   }
   let lastFrameTime: number | null = null;
   let menuPaused = false;
@@ -280,7 +272,7 @@ export function startGameLoop(
   let overlayExpanded = false;
   let overlaySummaryText = "계측 준비 중 · 눌러서 상세 보기";
   let overlayFullText = overlaySummaryText;
-  const massText = PLATFORM.features.debugTools ? formatMassProperties(physicsRuntime) : "";
+  const massText = overlay ? formatMassProperties(physicsRuntime) : "";
 
   /**
    * 접힌 한 줄과 전체 계측을 같은 요소에서 전환해 모바일 판 영역을 보존한다.
@@ -398,7 +390,7 @@ export function startGameLoop(
       feedbackSerial = turnRuntime.feedbackResetSerial;
     }
     if (lastFrameTime === null) {
-      const maxRenderSyncError = synchronizePieceMeshes(
+      synchronizePieceMeshes(
         sceneRuntime,
         physicsRuntime,
       );
@@ -415,13 +407,6 @@ export function startGameLoop(
       updateAimVisuals(
         aimRuntime, physicsRuntime.pieces, now,
         knightPreviewLaunch(),
-      );
-      collectMetrics(
-        sceneRuntime,
-        physicsRuntime,
-        turnRuntime,
-        sceneRuntime.boardHalfExtent,
-        maxRenderSyncError,
       );
       sceneRuntime.renderer.render(
         sceneRuntime.scene,
@@ -539,13 +524,14 @@ export function startGameLoop(
       aimRuntime, physicsRuntime.pieces, now,
       knightPreviewLaunch(),
     );
-    const metrics = collectMetrics(
-      sceneRuntime,
-      physicsRuntime,
-      turnRuntime,
-      sceneRuntime.boardHalfExtent,
-      maxRenderSyncError,
-    );
+    // Keep the live safety check independent of the optional diagnostics overlay.
+    let numericallyHealthy = true;
+    for (const binding of physicsRuntime.pieces.values()) {
+      if (!isBodyNumericallyHealthy(binding)) {
+        numericallyHealthy = false;
+        break;
+      }
+    }
     impactFeedback.render(now, feedbackActive && turnRuntime.phase === "settling" && aimRuntime.activeAim === null);
 
     fpsFrameCount += 1;
@@ -557,14 +543,15 @@ export function startGameLoop(
       fpsWindowStart = now;
     }
 
-    if (!metrics.numericallyHealthy && !numericalFailureLogged) {
+    if (!numericallyHealthy && !numericalFailureLogged) {
       numericalFailureLogged = true;
       console.error(
         "물리 바디에서 유한하지 않은 위치·회전·속도를 감지했습니다.",
       );
     }
 
-    if (PLATFORM.features.debugTools && now - lastOverlayUpdate >= 100) {
+    if (overlay && now - lastOverlayUpdate >= 100) {
+      const metrics = collectMetrics(sceneRuntime, physicsRuntime, turnRuntime, sceneRuntime.boardHalfExtent, maxRenderSyncError);
       const remaining = countRemainingPieces(turnRuntime);
       const selectedId = aimRuntime.selectedPieceId ?? "없음";
       const turnLabel =
@@ -609,7 +596,7 @@ export function startGameLoop(
         `최근 W 재수면: ${waitingForSettle && initialSettleDuration !== null ? "측정 중" : latestResettleDuration === null ? "기록 없음" : `${latestResettleDuration.toFixed(3)}초`}`,
         `판 밖 AABB: ${metrics.outsideBoardCount}`,
         `렌더 동기화 오차: ${metrics.maxRenderSyncError.toExponential(2)}`,
-        `수치 건전성: ${metrics.numericallyHealthy ? "정상" : "오류"}`,
+        `수치 건전성: ${numericallyHealthy ? "정상" : "오류"}`,
         ...(onlineDebug === null
           ? []
           : [

@@ -216,25 +216,24 @@ export function createTurnHud(
     // 새 턴·재연결의 첫 표본이 오기 전에는 지난 시간을 잠깐 보여 주지 않는다.
     const timerVisibility = !isMyTurn && waitingForOpponentClock ? "hidden" : "";
     if (timerWrapper.style.visibility !== timerVisibility) timerWrapper.style.visibility = timerVisibility;
+    const untimedTutorial = isTutorial && (tutorialManager.tutorialType === "basic" || !tutorialManager.isMatchStep);
+    const timerDisplay = timed && turnRuntime.phase !== "settling" && !untimedTutorial ? "flex" : "none";
+    if (timerWrapper.style.display !== timerDisplay) timerWrapper.style.display = timerDisplay;
 
     if (turnRuntime.phase === "settling") {
       setSide(uiText("settling"));
-      if (timerWrapper.style.display !== "none") timerWrapper.style.display = "none";
       setBorderColor("rgba(148, 163, 184, 0.3)");
     } else if (isTutorial) {
-      if (tutorialManager.tutorialType === "basic" || !tutorialManager.isMatchStep) {
-        if (timerWrapper.style.display !== "none") timerWrapper.style.display = "none";
+      if (untimedTutorial) {
         setSide(I18nManager.t(tutorialManager.isMatchStep
           ? currentSide === "white" ? "ingame.my_turn" : "ingame.opponent_turn"
           : "ingame.unlimited_time"));
         setBorderColor("rgba(56, 189, 248, 0.3)");
       } else {
-        if (timerWrapper.style.display !== "flex") timerWrapper.style.display = "flex";
         setSide(`<span style="color:#22c55e;">${I18nManager.t("ingame.time_limited")}</span>`, true);
         setBorderColor("rgba(34, 197, 94, 0.4)");
       }
     } else if (isOnline || gameMode === "stage" || gameMode === "weekly") {
-      if (timerWrapper.style.display !== "flex") timerWrapper.style.display = "flex";
       if (isOnline ? isMyTurn : currentSide === "white") {
         setSide(`<span style="color:#22c55e;">${I18nManager.t("ingame.my_turn")}</span> <span style="color:#94a3b8; font-size:12px;">(${currentSide === "white" ? "W" : "B"})</span>`, true);
         setBorderColor("rgba(34, 197, 94, 0.4)");
@@ -243,14 +242,12 @@ export function createTurnHud(
         setBorderColor("rgba(56, 189, 248, 0.3)");
       }
     } else {
-      if (timerWrapper.style.display !== "flex") timerWrapper.style.display = "flex";
       const sideName = currentSide === "white" ? I18nManager.t("ingame.turn_white") : I18nManager.t("ingame.turn_black");
       setSide(`<span style="color:${currentSide === "white" ? "#f8fafc" : "#94a3b8"};">${sideName}</span>`, true);
       setBorderColor(currentSide === "white" ? "rgba(248, 250, 252, 0.3)" : "rgba(148, 163, 184, 0.3)");
     }
 
     // 기초는 시간 압박 없이, 심화 마지막 대전에서 기존 제한 시간을 사용한다.
-    if (!timed) timerWrapper.style.display = "none";
     if (timed && turnRuntime.phase === "ready" && (!isTutorial || (tutorialManager.tutorialType === "advanced" && tutorialManager.isMatchStep))) {
       remainingSeconds = Math.max(0, remainingSeconds - frameDelta);
 
