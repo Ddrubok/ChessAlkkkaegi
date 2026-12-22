@@ -157,7 +157,11 @@ export function createPlayerBanners(parent: HTMLElement, options: {
       const showLoss = performance.now() < removed.until;
       view.card.classList.toggle('piece-loss', showLoss);
       const delta = showLoss ? `−${removed.count}` : '';
-      if (view.count.dataset.loss !== delta) view.count.dataset.loss = delta;
+      if (view.count.dataset.loss !== delta) {
+        view.count.dataset.loss = delta;
+        view.count.classList.toggle('chain-loss', showLoss && removed.count >= 2 &&
+          state.mode === 'stage' && state.currentSide === 'white' && model.side === 'black');
+      }
     }
     if (element.hidden) {
       lookup = '';

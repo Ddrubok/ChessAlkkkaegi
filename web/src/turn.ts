@@ -137,6 +137,7 @@ export interface TurnRuntime {
   // 타점 패널에서 기본 중심이 아닌 커스텀 타점으로 발사되었는지 여부
   lastLaunchHasCustomStrike: boolean;
   lastLaunchHitOpponent: boolean;
+  trackOpeningContact?: boolean;
   // 비숍 스핀 리코셰가 같은 기물에 중복 적용되지 않도록 이번 턴에서 충돌 처리된 기물 id 집합이다.
   bishopRicochetedPieceIds: Set<string>;
   // 발사 강도와 라이브 물리값을 재생성 없이 참조하는 런타임 설정이다.
@@ -1171,7 +1172,9 @@ export function updateTurnAfterStep(
   );
   applyBishopSpinRicochet(runtime);
   if (runtime.gameMode === "puzzle") runtime.onPuzzlePhysicsStep?.(runtime.physicsStepNumber);
-  if (runtime.gameMode === "tutorial" && runtime.phase === "settling" &&
+  if ((runtime.gameMode === "tutorial" ||
+      (runtime.gameMode === "stage" && runtime.trackOpeningContact && runtime.turnNumber === 0)) &&
+      runtime.phase === "settling" &&
       runtime.pendingTurnChange && !runtime.lastLaunchHitOpponent) {
     const pieces = [...runtime.physicsRuntime.pieces.values()];
     runtime.lastLaunchHitOpponent = pieces.some(first =>

@@ -469,13 +469,15 @@ function playTone(from: number, to: number, peak: number, seconds: number, delay
 }
 
 /** Count comes from confirmed removals of this side during the current shot. */
-export function playRingOutSound(isOwn: boolean, count = 1): void {
+export function playRingOutSound(isOwn: boolean, count = 1, humanSoloEnemyChain = false): void {
   const voices = soundRuntime?.ringOutVoices;
   const side = isOwn ? "own" : "other";
   if (!voices || voices[side] >= (isOwn ? 1 : 2)) return;
   const step = Math.min(3, Math.max(0, count - 1));
-  const played = playTone(isOwn ? 330 : 420 + 55 * step, isOwn ? 245 : 525 + 85 * step,
-    isOwn ? .055 : step ? .06 : .075, .19, 0, () => { voices[side]--; });
+  const accent = humanSoloEnemyChain && !isOwn && count === 2;
+  const played = playTone(isOwn ? 330 : accent ? 500 : 420 + 55 * step,
+    isOwn ? 245 : accent ? 740 : 525 + 85 * step,
+    isOwn ? .055 : accent ? .09 : step ? .06 : .075, accent ? .16 : .19, 0, () => { voices[side]--; });
   if (played) voices[side]++;
 }
 

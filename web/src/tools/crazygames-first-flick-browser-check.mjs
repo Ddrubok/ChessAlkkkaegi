@@ -54,7 +54,7 @@ try {
     const hint = page.locator('.opening-strength');
     await page.mouse.move(middle.x, middle.y);
     await page.mouse.down();
-    for (const [offset, arrow] of [[-4, '→'], [4, '←']]) {
+    for (const [offset, arrow] of [[-8, '→'], [8, '←']]) {
       await page.mouse.move(middle.x + offset, middle.end);
       await hint.filter({hasText: arrow}).waitFor();
       assert.ok(await hint.evaluate(el => el.classList.contains('with-mark')));
@@ -67,12 +67,17 @@ try {
       await page.mouse.move(middle.x, middle.y);
       await page.mouse.down();
     }
-    await page.mouse.move(middle.x, middle.end);
+    // The same 38% pull used to eject the shooter at −4px or win outright at +1px.
+    const drift = width === 1077 ? -4 : width === 907 ? 1 : width === 1216 ? 4 : 0;
+    await page.mouse.move(middle.x + drift, middle.end);
     await hint.filter({hasText: '38%'}).waitFor();
     assert.equal(await meter.innerText(), '38%');
     await page.mouse.up();
     await pair.waitFor({state: 'detached'});
-    await page.locator('[data-shot-result]').waitFor();
+    const result = page.locator('[data-shot-result="clean"]');
+    await result.waitFor();
+    assert.equal(await result.evaluate(el => getComputedStyle(el).animationName),
+      width === 907 ? 'none' : 'chain-confirm');
     assert.equal(await page.locator('.match-seat[data-side="white"] .seat-score b').innerText(), '3');
     assert.equal(await page.locator('.match-seat[data-side="black"] .seat-score b').innerText(), '1');
     console.log('PASS first flick, correction and double knockout', width, height);

@@ -196,6 +196,7 @@ export interface InputPolicy {
   isExternalAimActive: () => boolean;
   canSelectPiece: (pieceId: string) => boolean;
   isPieceHoverEnabled?: () => boolean;
+  canStraightenOpeningPull?: (pieceId: string) => boolean;
   isCameraRotating: () => boolean;
   queueLaunch: (request: LaunchRequest) => LaunchQueueOutcome;
   onModeChanged: (mode: InputMode) => void;
@@ -1979,9 +1980,12 @@ function handleCanvasPointerMove(
     runtime.isPointerOverCancel = overCancel;
     runtime.sceneRuntime.renderer.domElement.classList?.toggle("is-outside-aim-release", outsideRelease);
     runtime.cancelControl?.classList.toggle("is-hovered", overCancel || outsideRelease);
+    // Preview and release share a 4 CSS pixel tolerance, narrowed for short pulls (about 9°).
+    const straight = Math.abs(event.clientX - gesture.startX) <= Math.min(4, dy * .16) &&
+      gesture.candidatePieceId !== null && runtime.policy.canStraightenOpeningPull?.(gesture.candidatePieceId);
     updateAimPointer(
       runtime.aimRuntime,
-      event.clientX,
+      straight ? gesture.startX : event.clientX,
       event.clientY,
       gesture.maxDragPixels,
       gesture.powerExponent ?? 1,

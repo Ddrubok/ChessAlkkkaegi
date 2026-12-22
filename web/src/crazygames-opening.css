@@ -45,12 +45,18 @@ body[data-solo-opening="true"] #app .mastery-hud-objective {
   text-align: center;
   pointer-events: none;
 }
+[data-shot-result="clean"]:not(:empty) {
+  color: #ffdc86;
+  font-weight: 800;
+  background: linear-gradient(90deg, transparent, #e99f302b, transparent) center / 100% 100% no-repeat;
+}
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.ui-motion-reduced) [data-shot-result]:not(:empty) {
-    animation: chain-confirm .32s ease-out;
+  html:not(.ui-motion-reduced) [data-shot-result="clean"]:not(:empty) {
+    animation: chain-confirm .4s ease-out;
   }
   @keyframes chain-confirm {
-    from { color: white; text-shadow: 0 0 9px #ffc460; transform: scale(.94); }
+    from { background-size: 0% 100%; transform: scale(.9); }
+    32% { color: white; text-shadow: 0 0 8px #ffc460; transform: scale(1.06); }
   }
 }
 body:has(.game-canvas-crazygames) .tutorial-coach-card {

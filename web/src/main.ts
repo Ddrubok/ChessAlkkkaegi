@@ -1077,6 +1077,18 @@ async function bootstrap(): Promise<void> {
   const stageProgress = document.createElement("strong");
   stageProgress.className = "match-progress";
   turnHud.element.prepend(stageProgress);
+  const showStageTip = (message: string) => {
+    clearStageTip();
+    const tip = document.createElement("aside");
+    tip.className = "feedback-stage-tip";
+    tip.setAttribute("aria-label", I18nManager.t("lobby.mode_stage"));
+    const close = document.createElement("button"); close.textContent = "×";
+    close.setAttribute("aria-label", I18nManager.t("common.close")); close.onclick = clearStageTip;
+    const text = document.createElement("span");
+    text.setAttribute("role", "status");
+    tip.append(close, text); turnHud.element.append(tip);
+    text.textContent = message;
+  };
   const weeklyHud = createWeeklyChallengeHud(app);
   const shotResult = document.createElement("span");
   shotResult.dataset.shotResult = "";
@@ -1262,6 +1274,7 @@ async function bootstrap(): Promise<void> {
       isPieceHoverEnabled: () =>
         gameModeRuntime?.mode === "stage" &&
         turnRuntime.phase === "ready" && turnRuntime.currentSide === "white",
+      canStraightenOpeningPull: (pieceId): boolean => openingGuideActive() && openingPowerFor(pieceId) > 0,
       canSelectPiece: (pieceId) =>
         gameModeRuntime?.mode === "online"
           ? localBalancePreview && onlineRuntime === null
@@ -1415,6 +1428,11 @@ async function bootstrap(): Promise<void> {
   const guide = document.createElement("span");
   guide.className = "opening-strength";
   let firstPull = false;
+  const openingPowerFor = (id: string) => id === "white-pawn-c2" ? 22 : id === "white-pawn-d2" ? 38 : 0;
+  const openingGuideActive = (): boolean =>
+    firstPull && !prompt.hidden && turnRuntime.turnNumber === 0 && gameModeRuntime?.mode === "stage" &&
+    inputRuntime.mode === "classic" && !inputRuntime.soloRetryPowerReminder &&
+    !inputRuntime.isPointerOverCancel && Math.cos(sceneRuntime.controls.getAzimuthalAngle()) < -.9998;
   let guideValue = "";
   const showFirstPull = (value: string, arrow = "") => {
     if (guideValue === value + arrow) return;
@@ -1772,6 +1790,7 @@ async function bootstrap(): Promise<void> {
     resetPieceHitSoundTracking();
     synchronizePieceMeshes(sceneRuntime, physicsRuntime);
     resetTurnRuntime(turnRuntime);
+    turnRuntime.trackOpeningContact = firstPull;
     turnHud.reset();
     playerBanners.resetFeedback();
     const runId = PLATFORM.features.solo && stageOptions.gameMode === "stage" && soloRun
@@ -2003,17 +2022,11 @@ async function bootstrap(): Promise<void> {
         catch { showOpeningCue = true; }
       }
       if (stageOptions.stageNumber !== 1 || stageOneBest !== null || showOpeningCue) {
-        const tip = document.createElement("aside"); tip.className = "feedback-stage-tip";
-        tip.setAttribute("aria-label", I18nManager.t("lobby.mode_stage"));
-        const close = document.createElement("button"); close.textContent = "×";
-        close.setAttribute("aria-label", I18nManager.t("common.close")); close.onclick = clearStageTip;
-        const text = document.createElement("span");
-        text.textContent = stageOptions.stageNumber === 1
+        showStageTip(stageOptions.stageNumber === 1
           ? showOpeningCue ? copy.stageOneOpeningCue : formatStageOneSurvivorsGoal(stageOneBest) ?? copy.stageOpening
           : stageOptions.stageNumber === 2 ? copy.rookChoice
           : stageOptions.stageNumber === 3 ? copy.knightChoice
-          : stageOptions.stageNumber === 5 ? copy.bishopLane : copy.pocketWall;
-        tip.append(close, text); turnHud.element.append(tip);
+          : stageOptions.stageNumber === 5 ? copy.bishopLane : copy.pocketWall);
         if (showOpeningCue) {
           showOpeningPair = true;
           stageOneCueSeenThisSession.add(cueKey);
@@ -2287,10 +2300,15 @@ async function bootstrap(): Promise<void> {
         recordStage(recap, progressStorage.owner, stage, { stage, piece: soloPendingHumanShot.piece,
           power: soloPendingHumanShot.power, enemyOut: soloLastShot.enemyOut, ownOut: soloLastShot.ownOut });
       }
+      if (firstPull && turnRuntime.turnNumber === 0 && !soloLastShot.byAI && soloPendingHumanShot &&
+          !evidence.forced && soloLastShot.ownOut && !soloLastShot.enemyOut) {
+        showStageTip(uiText(turnRuntime.lastLaunchHitOpponent ? "openingHitOut" : "openingMiss"));
+      }
       if (!soloLastShot.byAI && soloPendingHumanShot && soloLastShot.enemyOut >= 2) {
         clearShotResult();
         const { enemyOut, ownOut } = soloLastShot;
         const copy = feedbackCopy();
+        shotResult.dataset.shotResult = ownOut ? "trade" : "clean";
         shotResult.textContent = ownOut ? copy.multiOutTrade(enemyOut, ownOut) : copy.multiOutClean(enemyOut);
         shotResultTimer = window.setTimeout(() => {
           // Keep the result buttons in place if the winning shot ended the match.
@@ -2874,25 +2892,23 @@ async function bootstrap(): Promise<void> {
         turnHud.update(now, frameDelta);
         const ready = !inputRuntime.policy.isInputBlocked() && turnRuntime.phase === "ready";
         const selectedBinding = ready ? physicsRuntime.pieces.get(aimRuntime.selectedPieceId ?? "") : undefined;
-        if (selectedBinding) clearStageTip();
+        if (selectedBinding?.instance.side === "white") clearStageTip();
         let openingPower = 0;
         if (firstPull) {
           const aim = aimRuntime.activeAim;
           const piece = selectedBinding?.instance;
           const straight = !aim?.normalizedPower || aim.direction.z > .9998;
           // A vertical pull no longer follows the file after the player orbits the board.
-          const show = ready && !prompt.hidden && turnRuntime.turnNumber === 0 &&
-            inputRuntime.mode === "classic" && !inputRuntime.soloRetryPowerReminder &&
-            !inputRuntime.isPointerOverCancel && Math.cos(sceneRuntime.controls.getAzimuthalAngle()) < -.9998;
-          const file = piece?.startingSquare.file;
+          const show = ready && openingGuideActive();
+          const targetPower = piece && openingPowerFor(piece.id);
           if (!show || piece?.side !== "white" || !aim) {
             if (show && showOpeningPair) openingPower = 38;
             showFirstPull("");
-          } else if (file !== "c" && file !== "d") {
+          } else if (!targetPower) {
             showFirstPull(straight ? "angle" : "");
           } else {
-            openingPower = file === "c" ? 22 : 38;
-            // Classic launches opposite the horizontal pull. The arrow moves the hand, never the shot.
+            openingPower = targetPower;
+            // Outside the straight pull, point the hand back toward the file.
             const arrow = straight ? "" : aim.direction.z <= 0 ? "↓" :
               aim.direction.dot(aim.basis.right) > 0 ? "→" : "←";
             showFirstPull(String(openingPower), arrow);
@@ -2972,7 +2988,7 @@ async function bootstrap(): Promise<void> {
             gameModeRuntime?.mode === "hotseat" ? turnRuntime.currentSide : "white";
           // The turn already records each live removal before this callback and resets on launch.
           const lost = turnRuntime.settlementRemovedPieces.filter(piece => piece.side === side).length;
-          playRingOutSound(side === mine, lost);
+          playRingOutSound(side === mine, lost, gameModeRuntime?.mode === "stage" && !!soloPendingHumanShot);
           playerBanners.pieceRemoved(side, lost);
         },
       },

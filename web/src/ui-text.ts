@@ -1,6 +1,28 @@
 ﻿import { I18nManager, type LanguageCode } from "./i18n";
 const languages: LanguageCode[] = ["ko", "en", "ja", "zh-CN", "de", "fr", "es", "ru", "pt-BR"];
 export const UI_COPY = {
+ openingMiss: [
+   "빗나가서 내 말만 나갔어요. 다음엔 상대 말 정면을 노려 보세요.",
+   "Your piece missed and fell off. Aim for the center of a rival piece.",
+   "空振りで自分の駒だけが落ちました。次は相手の駒の中心を狙いましょう。",
+   "没打中，只有己方棋子出界了。下次瞄准对方棋子的中心。",
+   "Vorbei und ins Aus. Ziele beim nächsten Mal auf die Mitte der gegnerischen Figur.",
+   "Tir manqué, votre pièce est sortie. Visez le centre d’une pièce adverse au prochain tir.",
+   "Fallaste y tu pieza salió. Apunta al centro de una pieza rival en el próximo tiro.",
+   "Промах! Ваша фигура вылетела. В следующий раз цельтесь в центр фигуры соперника.",
+   "Você errou e sua peça saiu. Na próxima, mire no centro de uma peça rival."
+ ],
+ openingHitOut: [
+   "맞혔지만 내 말만 나갔어요. 다음엔 약하게 쏴 보세요.",
+   "You hit, but only your piece went off. Try less power next time.",
+   "当たっても自分の駒だけが落ちました。次は少し弱めに打ちましょう。",
+   "打中了，但只有己方棋子出界了。下次试着轻一点。",
+   "Getroffen, aber nur deine Figur ist raus. Versuche es mit weniger Kraft.",
+   "Touché, mais seule votre pièce est sortie. Essayez de tirer moins fort.",
+   "Acertaste, pero solo salió tu pieza. Prueba con menos fuerza.",
+   "Попадание, но вылетела только ваша фигура. Попробуйте ударить слабее.",
+   "Você acertou, mas só sua peça saiu. Tente usar menos força."
+ ],
  openingDrag: ["당기기 {arrow}","Drag {arrow}","引く {arrow}","拖动 {arrow}","Ziehen {arrow}","Tirez {arrow}","Arrastra {arrow}","Тяните {arrow}","Puxe {arrow}"],
  openingPower: ["추천 {power}%","Try {power}%","目安 {power}%","试试 {power}%","Tipp {power}%","Essai {power}%","Prueba {power}%","Ориентир {power}%","Teste {power}%"],
  openingAngle: ["대각선 조준","Aim diagonally","斜めに狙う","斜着瞄准","Schräg zielen","Visez en biais","Apunta en diagonal","Цельтесь наискось","Mire na diagonal"],

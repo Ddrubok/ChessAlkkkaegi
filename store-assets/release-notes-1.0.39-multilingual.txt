@@ -1,0 +1,20 @@
+<ko-KR>
+• 1단계 첫 도전에서 가운데나 왼쪽 폰을 곧게 당길 때 손끝이 조금 흔들려도 똑바로 쏠 수 있어요.
+• 첫 샷에 내 말만 떨어지면 상대 말을 맞혔는지에 따라 조준이나 세기 조절 팁이 나옵니다.
+• 스테이지에서 상대 말 두 개를 한 번에 밀어내면 두 번째 장외음이 더 높게 울리고 상대 점수판에 금색 ‘−2’가 표시됩니다.
+</ko-KR>
+<en-US>
+• On your first try at Stage 1, a slight wobble won’t spoil a straight shot with the middle or left pawn.
+• If only your piece falls off on the opening shot, you’ll get a tip on aim or power based on whether you hit the target.
+• Knock out two opposing pieces in one shot in Stage mode to hear a higher note on the second knockout and see a gold “−2” on your opponent’s scoreboard.
+</en-US>
+<ja-JP>
+• ステージ1の初挑戦では、中央か左のポーンをまっすぐ引くと、指先が少しぶれてもまっすぐ飛びます。
+• 初手で自分の駒だけが落ちると、相手の駒に当たったかどうかに応じて、狙い方や力加減のヒントが出ます。
+• ステージで相手の駒を一度に2個落とすと、2個目の効果音が高くなり、相手のスコア欄に金色の「−2」が表示されます。
+</ja-JP>
+<fr-FR>
+• Lors de votre premier essai à l’étape 1, un léger tremblement du doigt ne dévie plus un tir droit avec le pion du milieu ou de gauche.
+• Si seule votre pièce tombe au premier tir, un conseil sur la visée ou la puissance apparaît selon que vous avez touché la cible ou non.
+• En mode Étapes, éjectez deux pièces adverses en un tir pour entendre un son plus aigu à la seconde éjection et voir un « −2 » doré au tableau de score adverse.
+</fr-FR>

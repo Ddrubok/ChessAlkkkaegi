@@ -15,7 +15,7 @@ class Context extends EventTarget {
   suspend() { return this.transition('suspended'); }
   decodeAudioData() { return Promise.resolve({}); }
   currentTime = 0;
-  createGain() { return { gain: { value: 1, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; }, exponentialRampToValueAtTime(value) { this.value = value; } }, connect() {}, disconnect() {} }; }
+  createGain() { return { gain: { value: 1, peak: 0, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; }, exponentialRampToValueAtTime(value) { this.value = value; this.peak = Math.max(this.peak, value); } }, connect() {}, disconnect() {} }; }
   createOscillator() { const tone = { frequency: { value: 0, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; }, exponentialRampToValueAtTime(value) { this.value = value; } }, connect(gain) { tone.gain = gain; }, disconnect() {}, start(time) { tone.startTime = time; tones.push(tone); }, stop(time) { tone.stopTime = time; if (autoEndOscillators) this.onended?.(); } }; return tone; }
   createBufferSource() { return { playbackRate: { value: 1 }, connect(gain) { this.gain = gain; }, disconnect() {}, start() { starts++; samples.push({ gain: this.gain.gain.value, pitch: this.playbackRate.value }); }, stop() { stops++; this.onended?.(); } }; }
 }
@@ -76,6 +76,12 @@ try {
   const ringStart = tones.length;
   s.playRingOutSound(false, 1); s.playRingOutSound(false, 2); s.playRingOutSound(false, 9); s.playRingOutSound(true, 2);
   assert.deepEqual(tones.slice(ringStart).map(tone => tone.frequency.value), [525, 610, 780, 245]);
+  const chainStart = tones.length;
+  s.playRingOutSound(false, 1, true); s.playRingOutSound(false, 2, true);
+  s.playRingOutSound(false, 3, true); s.playRingOutSound(true, 2, true);
+  assert.deepEqual(tones.slice(chainStart).map(tone => tone.frequency.value), [525, 740, 695, 245]);
+  assert.ok(tones[chainStart + 1].gain.gain.peak > tones[chainStart].gain.gain.peak);
+  assert.ok(tones[chainStart + 1].stopTime < tones[chainStart].stopTime);
   autoEndOscillators = false;
   const cappedStart = tones.length;
   s.playRingOutSound(false, 1); s.playRingOutSound(false, 2); s.playRingOutSound(false, 3); s.playRingOutSound(true);

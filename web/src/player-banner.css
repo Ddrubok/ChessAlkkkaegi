@@ -202,6 +202,18 @@
   padding: .05em .32em; border-radius: .35em; background: #633326;
   font-size: .76em; color: #ffdcbb; white-space: nowrap;
 }
+.seat-score b.chain-loss[data-loss]:not([data-loss=""])::after {
+  background: #ffda86; color: #251907;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ui-motion-reduced) .seat-score b.chain-loss::after {
+    animation: chain-loss .28s ease-out;
+  }
+  @keyframes chain-loss {
+    from { transform: scale(.82); }
+    35% { transform: scale(1.16); box-shadow: 0 0 8px #ffc46099; }
+  }
+}
 .seat-turn { flex: 1 0 100%; text-align: right; font-size: .93em; color: #bbcee8; overflow-wrap: anywhere; }
 .match-seat[data-active="true"] .seat-turn { color: #ffd788; }
 .match-seat[data-active="true"] .seat-turn::before { content: "◆"; font-size: .72em; margin-right: .48em; }
