@@ -1,5 +1,5 @@
 /** Keyboard and gamepad navigation for visible menu surfaces. Gameplay input remains untouched. */
-const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
+const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]';
 const DIALOG = '[aria-modal="true"], [role="dialog"], dialog[open]';
 let installed = false;
 
@@ -69,7 +69,7 @@ function navigate(surface: HTMLElement, direction: 'up' | 'down' | 'left' | 'rig
 
 function closeTopDialog(dialog: HTMLElement): boolean {
   const button = dialog.querySelector<HTMLButtonElement>(
-    '#settings-modal-close, [data-pause-close], [data-menu-cancel], .shop-back, .shop-confirm-buttons button:first-child, [data-close], [data-modal-close], [data-lobby-sheet-close], [aria-label="Close"], [aria-label="닫기"], [id$="close-btn"], [id$="close"]'
+    '#settings-modal-close, [data-pause-close], [data-menu-cancel], .shop-back, .shop-confirm-buttons button:first-child, [data-close], [data-modal-close], [data-lobby-sheet-close], [data-quest-close], [data-weekly-action="close"], [aria-label="Close"], [aria-label="닫기"], [id$="close-btn"], [id$="close"]'
   );
   if (!button || button.disabled || !visible(button)) return false;
   button.click();

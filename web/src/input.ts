@@ -198,6 +198,7 @@ export interface InputPolicy {
   isPieceHoverEnabled?: () => boolean;
   canStraightenOpeningPull?: (pieceId: string) => boolean;
   isCameraRotating: () => boolean;
+  launchSpeedMultiplier: (pieceId: string) => number;
   queueLaunch: (request: LaunchRequest) => LaunchQueueOutcome;
   onModeChanged: (mode: InputMode) => void;
   onInputIssue?: (issue: "weak" | "rejected" | "cancelled" | "interrupted" | "error", control: InputMode) => void;

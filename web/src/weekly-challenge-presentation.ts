@@ -28,7 +28,7 @@ export function canResumePractice(
 ): boolean {
   return !!run && !!selected &&
     definitionIdentity(run.definition) === definitionIdentity(selected) &&
-    (run.status === 'ready-for-stage' || run.status === 'awaiting-card');
+    (run.status === 'awaiting-card' || (run.status === 'ready-for-stage' && run.stage > 1));
 }
 
 export function deriveWeeklyPresentation(

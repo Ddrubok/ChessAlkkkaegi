@@ -125,6 +125,15 @@ html[data-large-text=true] .shop-name:lang(ko) { word-break: keep-all; }
 html[data-large-text=true] .shop-item { gap: 5px; }
 html[data-large-text=true] .shop-item .shop-thumb { max-width: 188px; }
 html[data-large-text=true] .shop-action-row button { flex: auto; }
+.cosmetic-shop, .shop-confirm {
+  inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow:auto;
+}
+.cosmetic-shop { width:min(1100px,calc(100vw - 30px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))); }
+.shop-confirm { width:min(420px,calc(100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))); overflow-wrap:anywhere; }
+@media (max-width:700px) { .cosmetic-shop { width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)); } }
+.shop-confirm-buttons button { min-width:0; padding:8px; overflow-wrap:anywhere; }
 @media (max-width: 550px) {
   html[data-large-text=true] .shop-preview-top strong { font-size: .93em; }
   html[data-large-text=true] .shop-grid .shop-item {

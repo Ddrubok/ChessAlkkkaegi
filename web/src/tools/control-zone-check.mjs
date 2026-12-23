@@ -11,7 +11,7 @@ document.createElement = tag => tag !== 'canvas' ? originalCreateElement(tag) : 
 };
 const vite = await createServer({ root: fileURLToPath(new URL('../..', import.meta.url)), configFile: false,
   logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false } });
-const worlds = [];
+const runtimes = [];
 try {
   const [physics, maps, zone, definitions, config, tuning, turn, layout, i18n, display, rapier] = await Promise.all([
     'physics', 'maps/hotseat-map-runtime', 'maps/control-zone', 'maps/g08', 'config', 'tuning', 'turn', 'layout', 'i18n', 'maps/control-zone-display',
@@ -35,7 +35,7 @@ try {
     return p;
   }
   async function create(positions = [], map = definition) {
-    const runtime = await physics.createPhysicsRuntime(meta, instances, H, options); worlds.push(runtime.world);
+    const runtime = await physics.createPhysicsRuntime(meta, instances, H, options); runtimes.push(runtime);
     const scene = sceneFor(runtime); maps.installHotseatMap(runtime, scene, map, meta);
     const f = { runtime, scene };
     physics.preSettlePhysics(runtime);
@@ -197,4 +197,4 @@ try {
     assert.equal(display.CONTROL_ZONE_COPY[language].length, 5); i18n.I18nManager.setLanguage(language);
   }
   console.log('PASS MAP04/05/ZONE02: 20 reset cycles keep bodies/colliders/joints/meshes; default and five other modes clean and preserve real launch speed; other map cleanup; nine-locale status');
-} finally { for (const world of worlds) world.free(); await vite.close(); }
+} finally { for (const runtime of runtimes) runtime.world.free(); await vite.close(); }

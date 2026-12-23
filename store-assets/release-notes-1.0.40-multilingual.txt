@@ -1,0 +1,24 @@
+<ko-KR>
+• 1단계에 홀로 남은 상대 폰이 가까운 내 말을 노려 반격합니다.
+• 나이트 조준선에 힘 강화가 반영됩니다. 승급한 말의 충돌 크기와 중량 강화도 바로잡았습니다.
+• 주간 도전에서 패배하거나 비긴 뒤 복구 화면이 뜨던 문제와 킹 기술 저장 중 자동 발사가 빠지던 문제를 고쳤습니다.
+• 퀘스트의 남은 목표와 인장 보상을 더 쉽게 확인할 수 있습니다. 작은 화면과 큰 글씨 설정에 맞춰 메뉴 배치도 다듬었습니다.
+</ko-KR>
+<en-US>
+• The last enemy pawn in Stage 1 now aims for your nearest piece.
+• The Knight’s jump guide reflects power upgrades. Promoted pieces now use the correct collision size and weight bonuses.
+• Fixed a recovery screen after a saved Weekly Challenge loss or draw, and missed timeout shots while saving a King ability.
+• Quest goals and seal rewards are easier to check. Menus fit small screens and larger text better.
+</en-US>
+<ja-JP>
+• ステージ1で最後に残った相手のポーンが、最も近いあなたの駒を狙って反撃します。
+• ナイトの軌道表示にパワー強化が反映されます。昇格後の駒の当たり判定と重さの強化も修正しました。
+• ウィークリーチャレンジで敗北や引き分けの記録後に復旧画面が出る問題と、キングの能力を保存中に時間切れになると自動発射されない問題を修正しました。
+• クエストの残りの目標と印章の報酬を確認しやすくしました。小さな画面や大きな文字に合わせてメニューの配置も調整しました。
+</ja-JP>
+<fr-FR>
+• Au niveau 1, le dernier pion adverse vise votre pièce la plus proche.
+• La trajectoire du cavalier tient compte des bonus de puissance. La zone de collision et les bonus de poids après promotion ont été corrigés.
+• Dans le défi hebdomadaire, une défaite ou un nul enregistré n’ouvre plus l’écran de récupération. Le tir de fin de tour fonctionne aussi quand le roi utilise un pouvoir.
+• Les objectifs et les gains en sceaux sont plus lisibles, même sur petit écran.
+</fr-FR>

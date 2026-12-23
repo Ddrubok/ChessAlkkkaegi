@@ -21,8 +21,8 @@ try {
   ].map(name => vite.ssrLoadModule(`/src/${name}.ts`)));
   const meta = JSON.parse(await readFile(new URL("../../public/assets/chess-set.meta.json", import.meta.url), "utf8"));
   const map = definition.C03_MAP;
-  const H = stage.computeStageBoardHalfExtent(meta.cellSize, "stage", 2);
   const options = { gameMode: "hotseat", stageNumber: 1 };
+  const H = stage.computeStageBoardHalfExtent(meta.cellSize, options.gameMode, options.stageNumber) * map.boardScale;
   const results = { mapId: map.id, revision: map.revision, H };
   function sceneFor(runtime) {
     const scene = new Scene();
@@ -86,7 +86,7 @@ try {
   console.log("PASS C03: 16 real hull spawns, fixed objects/render match, 10 second idle");
   close(initial);
 
-  async function launchShot({ pieceId = "white-pawn-center", x = 1.1, z = 1, power = .45, steps = 1200 }) {
+  async function launchShot({ pieceId, x, z = 1, power, steps = 1200 }) {
     const fixture = await create();
     const { runtime, scene } = fixture;
     physics.preSettlePhysics(runtime);
@@ -143,7 +143,8 @@ try {
   results.combination = [];
   for (const side of ["white", "black"]) {
     const sign = side === "white" ? 1 : -1;
-    const shot = await launchShot({ pieceId: `${side}-pawn-center`, x: sign * 1.1, z: sign, power: .45 });
+    // With the current Pawn hull, 45% hits the side. At 47% both colors catch the top edge in flight.
+    const shot = await launchShot({ pieceId: `${side}-pawn-center`, x: sign * 1.1, z: sign, power: .47 });
     assert(shot.rampStep !== null && shot.airborneStep > shot.rampStep && shot.padStep > shot.airborneStep && shot.reflected,
       `${side} ramp→airborne→pad reflection failed: ${JSON.stringify(shot)}`);
     assert(shot.padAirborne && Math.abs(shot.padNormal.y) > .5, "Expected airborne contact on the bumper upper corner");

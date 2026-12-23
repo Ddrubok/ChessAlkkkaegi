@@ -4,7 +4,7 @@ import { getPlayerCosmetics } from './banner-theme';
 import { createCosmeticCardElements, updateCosmeticCard } from './cosmetics-view';
 import { getShop, buyShop, equipShop, paintShop, type ShopState } from './shop-state';
 import { shopName } from './shop-labels';
-import { shopCopy, shopText } from './shop-copy';
+import { QUEST_SEALS, shopCopy, shopText } from './shop-copy';
 import './shop.css';
 
 const ITEMS = [
@@ -172,7 +172,7 @@ export function openCosmeticShop(parent: HTMLElement, nickname: string, onLogin:
       earn.addEventListener('click', () => { close(); quests.click(); });
       footer.append(earn);
     }
-    footer.append(element('span', '', `${c.balance} · ${c.daily} / ${c.weekly}`));
+    footer.append(element('span', '', shopText(c.questRewards, QUEST_SEALS)));
     shell.append(header, contents, footer);
     dialog.append(shell);
   }

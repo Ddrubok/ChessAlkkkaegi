@@ -43,8 +43,8 @@ import { isQuestPieceType, isQuestPuzzleId } from "./quest-model";
 import { appendQuestResult, captureQuestResultBaseline, openQuestBook, type QuestResultBaseline } from "./quest-ui";
 import { weeklyChallengeStorage } from "./weekly-challenge-storage";
 import { appendWeeklyChallengeResult, appendWeeklyRecoveryControls, openWeeklyChallenge, updateWeeklyChallengeSummaries, weeklyChallengeCopy, type WeeklyChallengeUiActions } from "./weekly-challenge-ui";
-import { countWeeklySettledTurn, finishWeeklyStage, pickWeeklyCard } from "./weekly-challenge-run";
-import type { WeeklyChallengeActionKind, WeeklyChallengeEvent, WeeklyChallengePracticeRun } from "./weekly-challenge-model";
+import { countWeeklySettledTurn, finishWeeklyStage, matchesWeeklyFinish, pickWeeklyCard, type PendingWeeklyResult } from "./weekly-challenge-run";
+import type { WeeklyChallengeActionKind, WeeklyChallengeAttemptWire, WeeklyChallengeEvent, WeeklyChallengePracticeRun } from "./weekly-challenge-model";
 import { getTier } from "./tier";
 import { formatTier, formatTierProgress } from "./tier-view";
 import { I18nManager } from "./i18n";
@@ -639,9 +639,9 @@ async function bootstrap(): Promise<void> {
   let weeklyAccountAttempt = false;
   let weeklyActionPendingCount = 0;
   let weeklyResidentRuntime = false;
-  let weeklyPendingAction: { actionId: string; kind: WeeklyChallengeActionKind; playerTurn: number | null } | null = null;
+  let weeklyPendingAction: { actionId: string; kind: WeeklyChallengeActionKind; playerTurn: number | null; forced: boolean } | null = null;
   let weeklyPendingAckEvent: WeeklyChallengeEvent | null = null;
-  let weeklyPendingLaunchForced = false;
+  let weeklyPendingResult: PendingWeeklyResult | null = null;
   let weeklySettlementAck: Promise<boolean> | null = null;
   let weeklyRunGeneration = 0;
   let weeklyRecoveryVisible = false;
@@ -820,6 +820,7 @@ async function bootstrap(): Promise<void> {
     kind: WeeklyChallengeActionKind,
     playerTurn: number | null,
     execute: () => boolean,
+    forced = false,
   ): boolean => {
     if (gameModeRuntime?.mode !== "weekly" || weeklyRun === null || weeklyActionPendingCount > 0) return false;
     if (!weeklyAccountAttempt) {
@@ -839,7 +840,7 @@ async function bootstrap(): Promise<void> {
     const executeAcknowledgedAction = (): boolean => {
       const current = weeklyChallengeStorage.view().snapshot?.activeAttempt;
       if (weeklyRunGeneration !== runGeneration || weeklyChallengeStorage.owner !== owner || weeklyChallengeStorage.clientSessionId !== sessionId || gameModeRuntime?.mode !== "weekly" || !weeklyRun || !current || current.attemptId !== attemptId || current.currentStage !== stage || current.ownerFence !== ownerFence || current.ownerSessionId !== sessionId) return false;
-      weeklyPendingAction = { actionId, kind, playerTurn };
+      weeklyPendingAction = { actionId, kind, playerTurn, forced };
       if (execute()) {
         weeklyRun.status = "playing";
         if (kind !== "launch") void acknowledgeWeeklyAction(null);
@@ -896,8 +897,10 @@ async function bootstrap(): Promise<void> {
     weeklySavePending = view.pending.length > 0 || view.pendingCommands.length > 0;
     weeklySaveError = ["offline", "missing-server", "error", "blocked"].includes(view.syncState);
     if (weeklyAccountAttempt && weeklyResidentRuntime) {
-      const attempt = weeklyChallengeStorage.view().snapshot?.activeAttempt;
-      if (weeklyChallengeStorage.owner !== weeklyRunOwner || !attempt || attempt.ownerSessionId !== weeklyChallengeStorage.clientSessionId) {
+      const attempt = view.snapshot?.activeAttempt;
+      if (view.owner === weeklyRunOwner && view.syncState === "synced" && attempt && matchesWeeklyFinish(attempt, weeklyPendingResult)) {
+        weeklyResidentRuntime = false;
+      } else if (view.owner !== weeklyRunOwner || !attempt || attempt.ownerSessionId !== view.sessionId) {
         weeklyRunGeneration += 1; weeklyResidentRuntime = false; lockInputForMatchOver(inputRuntime);
         showWeeklyRecovery(async () => false, async () => {});
       }
@@ -1025,8 +1028,8 @@ async function bootstrap(): Promise<void> {
 
     if (masteryRun) { masteryRun.activePlayerLaunchId = null; masteryRun.automaticLaunchActive = true; masteryRun.banner.eligible = false; }
     if (gameModeRuntime?.mode === "weekly" && turnRuntime.currentSide === "white") {
-      weeklyPendingLaunchForced = true;
-      gateWeeklyAction("launch", (weeklyRun?.stageOwnTurns ?? 0) + 1, () => queueTurnLaunch(turnRuntime, timeoutLaunchRequest).accepted);
+      gateWeeklyAction("launch", (weeklyRun?.stageOwnTurns ?? 0) + 1,
+        () => queueTurnLaunch(turnRuntime, timeoutLaunchRequest).accepted, true);
     } else if (gameModeRuntime?.mode === "online" && onlineRuntime) {
       onlineRuntime.queueLocalLaunch(timeoutLaunchRequest, "timeout");
     } else {
@@ -1067,6 +1070,7 @@ async function bootstrap(): Promise<void> {
     isMenuVisible: () => !menuRuntime.overlay.hidden || (gameModeRuntime?.mode !== "online" && menuRuntime.confirming),
     isOnlineReady: () => !onlineConnectionBlocked && onlineRuntime?.active === true,
     onTimeoutLaunch: handleTurnTimeout,
+    isTimeoutDeferred: () => gameModeRuntime?.mode === "weekly" && (weeklyActionPendingCount > 0 || weeklyRecoveryVisible),
     hasTurnTimeLimit: () => !gameModeRuntime || !usesSoloOpeningBoard(gameModeRuntime.mode, gameModeRuntime.stageNumber),
     getTrackedObjective: () => {
       if (gameModeRuntime?.mode !== "stage") return trackedMasteryText(progressStorage);
@@ -1086,7 +1090,8 @@ async function bootstrap(): Promise<void> {
     close.setAttribute("aria-label", I18nManager.t("common.close")); close.onclick = clearStageTip;
     const text = document.createElement("span");
     text.setAttribute("role", "status");
-    tip.append(close, text); turnHud.element.append(tip);
+    tip.append(close, text);
+    dock.prepend(tip);
     text.textContent = message;
   };
   const weeklyHud = createWeeklyChallengeHud(app);
@@ -1248,6 +1253,22 @@ async function bootstrap(): Promise<void> {
     if (resumed && minSizeResumeVersion !== null) gameplay.enter("min-size-resume", minSizeResumeVersion);
     minSizeResumeVersion = null;
   });
+  const launchSpeedMultiplier = (pieceId: string): number => {
+    const piece = physicsRuntime.pieces.get(pieceId)?.instance;
+    const mode = gameModeRuntime?.mode;
+    if (!piece) return 1;
+    if (mode === "online" && onlineRuntime) {
+      const deck = piece.side === "white" ? onlineRuntime.whiteStrategyDeck : onlineRuntime.blackStrategyDeck;
+      return 1 + (deck?.[piece.type]?.force ?? 0) * STRATEGY_STAT_STEP;
+    }
+    if (piece.side !== "white" || (mode !== "stage" && mode !== "weekly")) return 1;
+    return computePlayerLaunchSpeedMultiplier(
+      "stage", runCardState,
+      mode === "stage" ? computePermanentForceBonus(metaRuntime.state.upgrades, piece.type) : 0,
+      appliedCardEffectScale,
+      createCardEffectTuning(mode === "weekly" ? cardTuningRuntime.defaultSettings : cardTuningRuntime.settings),
+    );
+  };
   const inputRuntime = createInputRuntime(
     sceneRuntime,
     physicsRuntime,
@@ -1261,6 +1282,7 @@ async function bootstrap(): Promise<void> {
         puzzleInputBlocked ||
         puzzleUI?.blocking === true ||
         weeklyActionPendingCount > 0 ||
+        (gameModeRuntime?.mode === "weekly" && turnHud.remainingSeconds === 0) ||
         onlineConnectionBlocked ||
         gameModeRuntime?.switching === true ||
         isMenuBlocking(menuRuntime) ||
@@ -1336,37 +1358,11 @@ async function bootstrap(): Promise<void> {
         if (gameModeRuntime?.mode === "weekly") gateWeeklyAction("king-defense", null, apply);
         else apply();
       },
+      launchSpeedMultiplier,
       queueLaunch: (request) => {
         const binding = physicsRuntime.pieces.get(request.pieceId);
         const gameMode = gameModeRuntime?.mode ?? "hotseat";
-        let speedMultiplier = 1;
-        if (gameMode === "stage" || gameMode === "weekly") {
-          const permanentForceBonus =
-            binding?.instance.side === "white"
-              && gameMode === "stage" ? computePermanentForceBonus(
-                  metaRuntime.state.upgrades,
-                  binding.instance.type,
-                )
-              : 0;
-          speedMultiplier = computePlayerLaunchSpeedMultiplier(
-            binding?.instance.side === "white" ? "stage" : "online",
-            runCardState,
-            permanentForceBonus,
-            appliedCardEffectScale,
-            createCardEffectTuning(gameMode === "weekly" ? cardTuningRuntime.defaultSettings : cardTuningRuntime.settings),
-          );
-        } else if (gameMode === "online" && onlineRuntime && binding) {
-          const deck =
-            binding.instance.side === "white"
-              ? onlineRuntime.whiteStrategyDeck
-              : onlineRuntime.blackStrategyDeck;
-          const forceStat = deck ? deck[binding.instance.type]?.force ?? 0 : 0;
-          speedMultiplier = 1 + forceStat * STRATEGY_STAT_STEP;
-        }
-        const launchRequest = {
-          ...request,
-          speedMultiplier,
-        };
+        const launchRequest = { ...request, speedMultiplier: launchSpeedMultiplier(request.pieceId) };
         const accepted = gameMode === "weekly"
           ? { accepted: gateWeeklyAction("launch", (weeklyRun?.stageOwnTurns ?? 0) + 1, () => queueTurnLaunch(turnRuntime, launchRequest).accepted), reason: null }
           : gameMode === "online" &&
@@ -1482,12 +1478,8 @@ async function bootstrap(): Promise<void> {
     openPromotionModal(pieceId, side, onSelect, app);
   };
   turnRuntime.onPiecePromoted = (pieceId, newType) => {
-    promotePieceBody(physicsRuntime, pieceId, newType, assets.meta);
-    const stageOptions = {
-      gameMode: gameModeRuntime?.mode ?? "hotseat",
-      stageNumber: gameModeRuntime?.stageNumber ?? 1,
-    };
-    promotePieceMesh(sceneRuntime, assets, pieceId, newType, stageOptions);
+    const promoted = promotePieceBody(physicsRuntime, pieceId, newType, assets.meta);
+    promotePieceMesh(sceneRuntime, assets, pieceId, newType, promoted.uniformScale);
     playSoundEffect("power90");
   };
   const aiRuntime = createAiRuntime(
@@ -2352,8 +2344,7 @@ async function bootstrap(): Promise<void> {
     if (settled && gameModeRuntime?.mode === "weekly" && weeklyRun) {
       countWeeklySettledTurn(weeklyRun, settled.finishedSide);
       if (settled.finishedSide === "white" && weeklyPendingAction?.kind === "launch") {
-        weeklySettlementAck = acknowledgeWeeklyAction(settled.forced || weeklyPendingLaunchForced);
-        weeklyPendingLaunchForced = false;
+        weeklySettlementAck = acknowledgeWeeklyAction(settled.forced || weeklyPendingAction.forced);
       }
     }
     if (gameModeRuntime?.mode === "tutorial") {
@@ -2599,26 +2590,54 @@ async function bootstrap(): Promise<void> {
       const definitionHash = "definitionHash" in definition ? definition.definitionHash : definition.localDefinitionHash;
       const recordView = weeklyChallengeStorage.view();
       const priorRecord = weeklyAccountAttempt ? recordView.snapshot?.records.current ?? null : recordView.localRecords.find((item) => item.identity === identity && item.definitionHash === definitionHash) ?? null;
-      let stageResultEvent: WeeklyChallengeEvent | null = null;
-      const finish = async (): Promise<void> => {
+      const weeklyOutcome = winner === "white" ? "white-win" : winner === "black" ? "black-win" : "draw";
+      const resultAttempt = weeklyAccountAttempt ? recordView.snapshot?.activeAttempt : null;
+      const stageResultEvent: WeeklyChallengeEvent | null = resultAttempt
+        ? { clientEventId: crypto.randomUUID(), kind: "stage-result", stage: completedStage, outcome: weeklyOutcome } : null;
+      const saveResult = async (): Promise<WeeklyChallengeAttemptWire | null> => {
+        const attempt = weeklyChallengeStorage.view().snapshot?.activeAttempt;
+        if (!stageResultEvent || !attempt || attempt.attemptId !== resultAttempt?.attemptId ||
+            attempt.ownerFence !== resultAttempt.ownerFence || attempt.currentStage !== completedStage ||
+            attempt.ownerSessionId !== weeklyChallengeStorage.clientSessionId ||
+            resultGeneration !== weeklyRunGeneration || weeklyRunOwner !== weeklyChallengeStorage.owner) return null;
+        const pending = { attemptId: attempt.attemptId, ownerFence: attempt.ownerFence, currentStage: completedStage, outcome: stageResultEvent.outcome };
+        weeklyPendingResult = pending;
+        try {
+          const response = await weeklyChallengeStorage.append(attempt.attemptId, attempt.revision, [stageResultEvent]);
+          return response?.ok && resultGeneration === weeklyRunGeneration ? response.data.snapshot : null;
+        } finally {
+          if (weeklyPendingResult === pending) weeklyPendingResult = null;
+        }
+      };
+      const continueInPractice = async (): Promise<void> => {
+        if (runAtResult.status === "playing") finishWeeklyStage(runAtResult, weeklyOutcome);
+        weeklyChallengeStorage.updatePractice((saved) => Object.assign(saved, runAtResult));
+        window.setTimeout(() => { void finish(); }, 0);
+      };
+      const finish = async (savedResult?: WeeklyChallengeAttemptWire): Promise<void> => {
+        if (resultGeneration !== weeklyRunGeneration || weeklyRun !== runAtResult) return;
         const acked = await weeklySettlementAck; weeklySettlementAck = null;
         if (resultGeneration !== weeklyRunGeneration || weeklyRun !== runAtResult) return;
         if (acked === false) {
-          showWeeklyRecovery(async () => { const saved = await acknowledgeWeeklyAction(weeklyPendingLaunchForced); if (saved) window.setTimeout(() => { void finish(); }, 0); return saved; }, async () => { if (runAtResult.status === "playing") finishWeeklyStage(runAtResult, winner === "white" ? "white-win" : winner === "black" ? "black-win" : "draw"); weeklyChallengeStorage.updatePractice((saved) => Object.assign(saved, runAtResult)); window.setTimeout(() => { void finish(); }, 0); });
+          showWeeklyRecovery(async () => {
+            const saved = await acknowledgeWeeklyAction(weeklyPendingAction?.forced ?? false);
+            if (saved) window.setTimeout(() => { void finish(); }, 0);
+            return saved;
+          }, continueInPractice);
           return;
         }
-        const weeklyOutcome = winner === "white" ? "white-win" : winner === "black" ? "black-win" : "draw";
         if (weeklyAccountAttempt) {
-          const attempt = weeklyChallengeStorage.view().snapshot?.activeAttempt;
-          if (!attempt) return;
-          stageResultEvent ??= { clientEventId: crypto.randomUUID(), kind: "stage-result", stage: completedStage, outcome: weeklyOutcome };
-          const response = await weeklyChallengeStorage.append(attempt.attemptId, attempt.revision, [stageResultEvent]);
+          const updated = savedResult ?? await saveResult();
           if (resultGeneration !== weeklyRunGeneration || weeklyRun !== runAtResult) return;
-          if (!response?.ok) {
-            showWeeklyRecovery(async () => { const current = weeklyChallengeStorage.view().snapshot?.activeAttempt; if (!current || !stageResultEvent) return false; const retried = await weeklyChallengeStorage.append(current.attemptId, current.revision, [stageResultEvent]); if (retried?.ok) window.setTimeout(() => { void finish(); }, 0); return !!retried?.ok; }, async () => { if (runAtResult.status === "playing") finishWeeklyStage(runAtResult, weeklyOutcome); weeklyChallengeStorage.updatePractice((saved) => Object.assign(saved, runAtResult)); window.setTimeout(() => { void finish(); }, 0); });
+          if (!updated) {
+            showWeeklyRecovery(async () => {
+              const retried = await saveResult();
+              if (retried) window.setTimeout(() => { void finish(retried); }, 0);
+              return !!retried;
+            }, continueInPractice);
             return;
           }
-          const updated = response.data.snapshot;
+          if (updated.status === "finished") weeklyResidentRuntime = false;
           runAtResult.stage = updated.currentStage;
           runAtResult.score = { ...updated.score };
           runAtResult.cards = { ...updated.boundaryCheckpoint.cards };
@@ -2929,8 +2948,7 @@ async function bootstrap(): Promise<void> {
           const card = UPGRADE_CARDS.find(candidate => candidate.id === cardId)!;
           const { type } = selectedBinding.instance;
           const value = cardId === "force" ? getMaxLaunchSpeed("stage", type, tuningRuntime.settings.maxLaunchSpeed) *
-            computePlayerLaunchSpeedMultiplier("stage", runCardState, computePermanentForceBonus(metaRuntime.state.upgrades, type),
-              appliedCardEffectScale, createCardEffectTuning(cardTuningRuntime.settings))
+            launchSpeedMultiplier(selectedBinding.instance.id)
             : cardId === "weight" ? selectedBinding.body.mass()
             : cardId === "size" || (cardId === "giantPawn" && type === "Pawn") ? selectedBinding.uniformScale : null;
           const stat = value === null ? "" : soloRunText(cardId === "force" ? "speedAtFull" : cardId === "weight" ? "appliedMass" : "appliedSize",

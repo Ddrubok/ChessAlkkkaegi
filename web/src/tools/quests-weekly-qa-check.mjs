@@ -15,6 +15,18 @@ try {
   const { WeeklyChallengeStorage } = await vite.ssrLoadModule('/src/weekly-challenge-storage.ts');
   const defs = await vite.ssrLoadModule('/src/weekly-challenge-definition.ts');
   const runs = await vite.ssrLoadModule('/src/weekly-challenge-run.ts');
+  check('Only our own finished result may release its session', () => {
+    for (const outcome of ['black-win', 'draw']) {
+      const pending = { attemptId: 'ours', ownerFence: 2, currentStage: 1, outcome };
+      const saved = { ...pending, status: 'finished', ownerSessionId: null, endedBy: outcome };
+      assert.ok(runs.matchesWeeklyFinish(saved, pending));
+      assert.equal(runs.matchesWeeklyFinish(saved, null), false);
+      for (const change of [{ attemptId: 'other' }, { ownerFence: 3 }, { currentStage: 2 }, { status: 'playing' },
+        { ownerSessionId: 'other' }, { endedBy: 'terminated' }]) {
+        assert.equal(runs.matchesWeeklyFinish({ ...saved, ...change }, pending), false);
+      }
+    }
+  });
   const at = '2026-09-19T12:00:00.000Z', periods = model.makeLocalPeriods(new Date(at));
   const before = model.makeLocalPeriods(new Date('2026-09-20T19:59:59.999Z'));
   const after = model.makeLocalPeriods(new Date('2026-09-20T20:00:00.000Z'));

@@ -1,6 +1,15 @@
 import { applyCardPick, createRunCardState, type CardId, type RunCardState } from "./cards";
 import { createWeeklyCardOffer } from "./weekly-challenge-definition";
-import type { WeeklyChallengeDefinition, WeeklyChallengeOutcome, WeeklyChallengePracticeRun, WeeklyChallengeScore } from "./weekly-challenge-model";
+import type { WeeklyChallengeAttemptWire, WeeklyChallengeDefinition, WeeklyChallengeOutcome, WeeklyChallengePracticeRun, WeeklyChallengeScore } from "./weekly-challenge-model";
+
+export type PendingWeeklyResult = Pick<WeeklyChallengeAttemptWire, "attemptId" | "ownerFence" | "currentStage"> & { outcome: WeeklyChallengeOutcome };
+
+// A completed local result can release the session before append() returns.
+export function matchesWeeklyFinish(attempt: WeeklyChallengeAttemptWire, pending: PendingWeeklyResult | null): boolean {
+  return pending !== null && attempt.status === "finished" && attempt.ownerSessionId === null &&
+    attempt.attemptId === pending.attemptId && attempt.ownerFence === pending.ownerFence &&
+    attempt.currentStage === pending.currentStage && attempt.endedBy === pending.outcome;
+}
 
 export function compareWeeklyScores(a: WeeklyChallengeScore, b: WeeklyChallengeScore): number {
   return a.completedStages !== b.completedStages

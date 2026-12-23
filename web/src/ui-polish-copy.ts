@@ -2,7 +2,7 @@ import { I18nManager, type LanguageCode } from './i18n';
 
 type Copy = { friendlyTitle: string; rankedHint: string; puzzlePolicy: string };
 const rows: Record<LanguageCode, readonly [string, string, string]> = {
-  ko: ['온라인 친선전', '초대 코드로 대전 · 랭크는 로그인 필요', '연구·전략 덱·런 카드 미적용. 승급·킹 특수 능력 사용 불가. 타점은 자유롭게 설정할 수 있습니다.'],
+  ko: ['온라인 친선전', '초대 코드로 대전 · 랭크는 로그인 필요', '연구와 카드 효과 없이 진행합니다. 승급과 킹 특수 능력은 쓸 수 없지만 타점은 자유롭게 정할 수 있습니다.'],
   en: ['Online friendly match', 'Play by invite code · Sign in for ranked', 'Research, strategy decks and run cards do not apply. Promotion and King abilities are disabled. Strike points can be adjusted freely.'],
   ja: ['オンライン親善対戦', '招待コードで対戦 · ランク戦はログインが必要', '研究・戦略デッキ・ランカードは適用されません。昇格とキングの特殊能力は使用できません。打点は自由に設定できます。'],
   'zh-CN': ['在线友谊赛', '通过邀请码对战 · 排位需登录', '不应用研究、策略牌组或挑战卡。不可升变或使用国王特殊能力，可自由调整击球点。'],

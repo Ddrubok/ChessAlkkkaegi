@@ -350,8 +350,10 @@ export function startGameLoop(
     const telegraph = aiRuntime.telegraph;
     return {
       gameMode: turnRuntime.gameMode,
-      maxLaunchSpeed: tuningRuntime.settings.maxLaunchSpeed,
-      speedMultiplier: pieceId && telegraph?.decision.pieceId === pieceId ? telegraph.speedMultiplier : 1,
+      maxLaunchSpeed: turnRuntime.tuningSettings.maxLaunchSpeed,
+      speedMultiplier: pieceId && telegraph?.decision.pieceId === pieceId ? telegraph.speedMultiplier
+        : pieceId && physicsRuntime.pieces.get(pieceId)?.instance.type === "Knight"
+          ? inputRuntime.policy.launchSpeedMultiplier(pieceId) : 1,
       controlMultiplier: pieceId ? peekControlZoneLaunchMultiplier(turnRuntime, pieceId) : 1,
     };
   };

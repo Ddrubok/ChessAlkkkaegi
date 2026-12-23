@@ -9,10 +9,10 @@ const vite = await createServer({ root, configFile: false, logLevel: "error", ap
 const quiet = console.info;
 console.info = () => {};
 try {
-  const [layout, stage, physics, config, launch, metaUpgrades] = await Promise.all([
+  const [layout, stage, physics, config, launch, metaUpgrades, ai] = await Promise.all([
     vite.ssrLoadModule("/src/layout.ts"), vite.ssrLoadModule("/src/stage.ts"),
     vite.ssrLoadModule("/src/physics.ts"), vite.ssrLoadModule("/src/config.ts"),
-    vite.ssrLoadModule("/src/launch.ts"), vite.ssrLoadModule("/src/meta.ts"),
+    vite.ssrLoadModule("/src/launch.ts"), vite.ssrLoadModule("/src/meta.ts"), vite.ssrLoadModule("/src/ai.ts"),
   ]);
   const meta = JSON.parse(await readFile(new URL("../../public/assets/chess-set.meta.json", import.meta.url), "utf8"));
   const permanentUpgrades = metaUpgrades.createDefaultPermanentUpgrades();
@@ -137,6 +137,40 @@ try {
     assert.ok(maxZ > start.z + meta.cellSize, `S${stageNumber} advanced pawn has a usable forward launch`);
     assert.ok(contacted, `S${stageNumber} advanced pawn should contact ${targetId}`);
     assert.ok(end.y >= config.FALL_OUT_Y, `S${stageNumber} opening pawn survives the measured recovery route`);
+    runtime.world.free();
+  }
+  for (const aimX of [-0.04, 0, 0.04]) {
+    const options = { gameMode: "stage", stageNumber: 1 };
+    const runtime = await physics.createPhysicsRuntime(meta, layout.PIECE_INSTANCES, stage.computeStageBoardHalfExtent(meta.cellSize, "stage", 1), options);
+    physics.preSettlePhysics(runtime);
+    const fire = (id, direction, power) => {
+      const binding = runtime.pieces.get(id);
+      const shot = launch.computeLaunchKinematics({ ...options, pieceType: "Pawn", normalizedPower: power,
+        direction: new Vector3(direction.x, 0, direction.z), maxLaunchSpeed: config.MAX_LAUNCH_SPEED,
+        speedMultiplier: binding.instance.side === "black" ? stage.computeStageAiSpeedMultiplier(options) : 1 });
+      binding.body.enableCcd(true);
+      binding.body.applyImpulse({ x: shot.direction.x * binding.body.mass() * shot.targetSpeed,
+        y: 0, z: shot.direction.z * binding.body.mass() * shot.targetSpeed }, true);
+      for (let step = 0; step < 480; step++) runtime.world.step();
+      for (const [pieceId, piece] of runtime.pieces) if (piece.body.translation().y < config.FALL_OUT_Y) {
+        runtime.world.removeRigidBody(piece.body); runtime.pieces.delete(pieceId);
+      }
+    };
+    fire("white-pawn-d2", { x: aimX, z: 1 }, 0.38);
+    const survivingBlack = [...runtime.pieces.values()].filter(piece => piece.instance.side === "black");
+    assert.equal(survivingBlack.length, 1, "S1 center shot removes two black pawns");
+    const positions = [...runtime.pieces.values()].map(piece => ({ id: piece.instance.id, side: piece.instance.side, pawn: piece.instance.type === "Pawn",
+      x: piece.body.translation().x, z: piece.body.translation().z }));
+    const decision = ai.decideAiShot(positions, meta.cellSize, 0, 1);
+    for (const mode of ["weekly", "tutorial"]) {
+      assert.ok(ai.decideAiShot(positions, meta.cellSize, 0, 1, {}, mode).power >= config.AI_BASE_POWER_MIN);
+    }
+    assert.equal(decision.pieceId, survivingBlack[0].instance.id);
+    assert.ok(runtime.pieces.has(decision.targetPieceId), "S1 reply targets a surviving white pawn");
+    fire(decision.pieceId, decision.direction, decision.power);
+    assert.ok(runtime.pieces.has(decision.pieceId), "S1 last black pawn survives its reply");
+    if (aimX === 0) assert.ok(!runtime.pieces.has("white-pawn-d2"), "S1 reply reaches the nearby white pawn");
+    console.log(`S1 first shot x=${aimX} and reply: power=${decision.power}, black survives`);
     runtime.world.free();
   }
   console.log("PASS stage tactics: route, spawns, cards, modes");

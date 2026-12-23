@@ -771,7 +771,7 @@ export function promotePieceMesh(
   assets: ChessAssets,
   pieceId: string,
   newType: PieceType,
-  stageOptions: StageSpawnOptions = DEFAULT_STAGE_SPAWN_OPTIONS,
+  uniformScale: number,
 ): void {
   const mesh = runtime.pieceMeshes.get(pieceId);
   if (mesh === undefined) {
@@ -782,16 +782,7 @@ export function promotePieceMesh(
     throw new Error(`${newType} 공유 지오메트리를 찾지 못했습니다.`);
   }
   mesh.geometry = geometry;
-  const side: PieceSide = pieceId.startsWith("white") ? "white" : "black";
-  const dummyInstance: PieceInstance = {
-    id: pieceId,
-    type: newType,
-    side,
-    startingSquare: { file: "a", rank: 1 },
-  };
-  mesh.scale.setScalar(
-    computeStagePieceScale(dummyInstance, assets.meta, stageOptions),
-  );
+  mesh.scale.setScalar(uniformScale);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 }

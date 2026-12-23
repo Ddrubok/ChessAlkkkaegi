@@ -328,6 +328,27 @@ try {
   assert.equal(timerTextEl.textContent, '19s', 'Advanced tutorial match keeps timer accuracy');
   I18nManager.setLanguage(originalLanguage);
   tutorialManager.isActive = false;
+  gameMode = 'weekly';
+  turnRuntime.currentSide = 'white';
+  let saving = true;
+  options.isTimeoutDeferred = () => saving;
+  hud.reset();
+  timeoutCount = 0;
+  hud.update(180000, 20);
+  hud.update(180400, .4);
+  assert.equal(hud.remainingSeconds, 0);
+  assert.equal(timeoutCount, 0, 'Pending king skill must not consume the timeout');
+  saving = false;
+  hud.update(180500, .1);
+  hud.update(182500, 2);
+  assert.equal(timeoutCount, 1, 'Trigger once when the same turn becomes available');
+  hud.reset();
+  saving = true;
+  hud.update(202500, 20);
+  turnRuntime.currentSide = 'black';
+  saving = false;
+  hud.update(202600, .1);
+  assert.equal(timeoutCount, 1, 'Discard an expired timeout when the turn changes');
   hud.destroy();
   console.log('PASS: turn-timer regression (idempotent HUD writes, subsecond progress, timeout, side changes, menu, settling, tutorial and language)');
 } finally {

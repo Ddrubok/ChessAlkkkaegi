@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const mocks = {
   './platform': 'export const PLATFORM = { features: { debugTools: false } };',
   './ai': 'export function updateAiRuntime() {}',
-  './aim': 'export function clearLaunchMotion() {} export function confirmLaunchFeedback() {} export function updateAimVisuals() {}',
+  './aim': 'export function clearLaunchMotion() {} export function confirmLaunchFeedback() {} export function updateAimVisuals(aim, pieces, now, preview) { aim.preview = preview; }',
   './impact-feedback': 'export function createImpactFeedback(scene) { return { reset() {}, add() {}, render() { scene.renderer.render(); } }; }',
   './input': 'export function isInputCameraTransitioning() { return false; } export function updateInputRuntime() {}',
   './scene': 'export function synchronizePieceMeshes() { return 0; }',
@@ -36,9 +36,12 @@ try {
   const scene = { renderer: { domElement: { width: 1280, height: 720 }, render() { renders++; } },
     controls: { update() {} }, pieceMeshes: new Map(), boardHalfExtent: 4 };
   const physics = { pieces: new Map(), world: { step() { steps++; } } };
-  const turn = { feedbackResetSerial: 0, turnResetSerial: 0, turnNumber: 1, currentSide: 'white', phase: 'ready', gameMode: 'classic' };
+  const turn = { feedbackResetSerial: 0, turnResetSerial: 0, turnNumber: 1, currentSide: 'white', phase: 'ready', gameMode: 'stage',
+    physicsRuntime: physics, tuningSettings: { maxLaunchSpeed: 11 } };
+  const aim = { activeAim: null }, ai = {};
+  const input = { policy: { launchSpeedMultiplier: id => id === 'knight' ? 1.05 : 1 } };
   const mode = { mode: 'stage', switching: false };
-  startGameLoop(scene, physics, { activeAim: null }, {}, turn, {}, mode,
+  startGameLoop(scene, physics, aim, input, turn, ai, mode,
     { settings: { timeScale: 1, maxLaunchSpeed: 10 } },
     (time, delta) => callbacks.push({ time, delta }), () => null, () => true,
     () => { peers++; }, { isActive: () => false, onRingOut() {} }, () => covered);
@@ -76,6 +79,16 @@ try {
   frame(51060);
   assert.ok(steps > onlineSteps && peers > onlinePeers, 'covered online game still steps both runtimes');
   assert.equal(callbacks.at(-1).delta, 1, 'online timeout uses full wall time, not the physics cap');
+  mode.mode = 'stage';
+  physics.pieces.set('knight', { instance: { type: 'Knight' } });
+  aim.activeAim = { pieceId: 'knight' };
+  frame(51061);
+  assert.equal(aim.preview.maxLaunchSpeed, 11);
+  assert.equal(aim.preview.speedMultiplier, 1.05, 'Knight guide uses the player launch multiplier');
+  ai.telegraph = { decision: { pieceId: 'knight' }, speedMultiplier: 1.2 };
+  covered = false;
+  frame(51062);
+  assert.equal(aim.preview.speedMultiplier, 1.2, 'AI guide keeps its own multiplier');
   console.log('PASS menu suspend, resize, re-entry, resume, switching, online wall clock and peer steps');
 } finally {
   globalThis.performance = originalPerformance;

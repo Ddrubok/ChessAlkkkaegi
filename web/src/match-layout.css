@@ -46,10 +46,14 @@ body[data-match-layout="true"] #app .turn-hud-container > .mastery-hud-objective
   width: fit-content; min-height: 0; max-width: 56%; text-align: center; justify-content: center;
   color: #f5f9ff; font: inherit; font-weight: 700; padding: 0; line-height: 1.25;
 }
-body[data-match-layout="true"] #app .turn-hud-container .feedback-stage-tip {
+body[data-match-layout="true"] #app .match-dock .feedback-stage-tip {
   position: fixed; left: 50%; top: var(--game-board-top); transform: translateX(-50%);
-  width: max-content; max-width: 88vw; padding: 5px 10px;
+  display: flex; flex-direction: row-reverse; align-items: center; gap: 6px;
+  width: max-content; max-width: 88vw; padding: 3px 5px 3px 10px;
   background: #15253a; color: #ffe0a2; border-color: #6a5838;
+}
+body[data-match-layout="true"] #app .feedback-stage-tip button {
+  flex: 0 0 44px; min-height: 44px; margin: 0;
 }
 
 /* The real mode switch, live readout and cancellation hit area share a stable row. */
@@ -239,7 +243,7 @@ html[data-high-contrast="true"] #app .match-dock { background: #000; border-colo
   body[data-match-layout="true"] #app .aim-parameters, body[data-match-layout="true"] #app .king-swap-banner {
     bottom: calc(var(--game-dock-bottom) + 110px);
   }
-  body[data-match-layout="true"] #app .turn-hud-container .feedback-stage-tip {
+  body[data-match-layout="true"] #app .match-dock .feedback-stage-tip {
     top: calc(var(--game-board-top) + clamp(12px, 4vw, 28px));
   }
 }
@@ -249,6 +253,10 @@ html[data-high-contrast="true"] #app .match-dock { background: #000; border-colo
     --game-dock-bottom: calc(7px + env(safe-area-inset-bottom, 0px));
   }
   #app:has(.player-banners:not([hidden])) .match-dock { gap: 6px; padding: 7px; }
+  body[data-match-layout=true] #app .match-dock .feedback-stage-tip {
+    top: max(var(--game-board-top), calc(anchor(--match-seats bottom, 0px) + 3px));
+    padding-block: 0;
+  }
   #app .match-dock .match-gesture { visibility: hidden; }
 }
 
@@ -338,17 +346,16 @@ body[data-solo-opening=true] #app:has(.game-canvas-crazygames) .match-dock:has(.
   grid-column: 1 / -1;
 }
 @media (aspect-ratio > 13/10) and (max-height: 540px) {
-  body[data-match-layout=true] #app .turn-hud-container .feedback-stage-tip {
-    top: auto; bottom: calc(var(--game-dock-bottom) + 4px);
-    left: calc(var(--match-left) + 6px); transform: none;
-    display: flex; flex-direction: row-reverse; align-items: center; gap: 6px;
-    width: min(56vw, 540px); min-height: 50px; max-height: 60px;
-    margin: 0; padding: 3px 5px; font-size: 12px; line-height: 1.25;
-    overflow-y: auto; z-index: 8;
+  /* Let the tip wrap in the space left by the translated controls and power value. */
+  body[data-match-layout=true] #app .match-dock .feedback-stage-tip {
+    position: static; transform: none; flex: 3 1 42%; min-width: 0; max-width: 540px;
+    max-height: 60px; padding: 2px 5px; overflow-y: auto; font-size: 12px; line-height: 1.25;
   }
-  body[data-match-layout=true] #app .feedback-stage-tip button { min-width: 44px; min-height: 44px; }
-  body[data-match-layout=true] #app:has(.feedback-stage-tip) .match-dock {
-    max-width: none; padding-left: min(59vw, 565px);
+  body[data-match-layout=true] #app .match-dock:has(.feedback-stage-tip) {
+    max-width: none; padding: 4px 6px;
+  }
+  #app:has(.player-banners:not([hidden])) .match-dock:has(.feedback-stage-tip) .match-strength {
+    flex: 1 0 auto; column-gap: 8px; white-space: nowrap;
   }
   body[data-match-layout=true] #app:has(.strike-action-bar:not([hidden])) .aim-parameters { max-width: 17vw; }
 }

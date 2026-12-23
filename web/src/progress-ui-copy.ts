@@ -1,7 +1,7 @@
 import { I18nManager, type LanguageCode } from './i18n';
 
 // Shared quest/challenge presentation copy; no storage or gameplay dependencies.
-const KEYS = ["ranked","winExclusions","todayQuests","achievedTargets","unrecordedPieces","needPieces","needPuzzles","needGoldPuzzles","targetComplete","resetsSoon","practiceStart","practiceResume","practiceStage","accountResume","accountTakeover","takeoverNotice","modalRecoveryHold","livePracticeContinue","retry","retrying","details","endsSoon","account","playing","choosing","finished","allCleared","hudScore"] as const;
+const KEYS = ["ranked","winExclusions","todayQuests","achievedTargets","unrecordedPieces","needPieces","needPuzzles","needGoldPuzzles","resetsSoon","practiceStart","practiceResume","practiceStage","accountResume","accountTakeover","takeoverNotice","modalRecoveryHold","livePracticeContinue","retry","retrying","details","endsSoon","account","playing","choosing","finished","allCleared","hudScore"] as const;
 const ROWS: Record<LanguageCode, readonly string[]> = {
   "en": [
     "Online Ranked",
@@ -12,7 +12,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "Launch {count} more types",
     "Clear {count} more distinct puzzles",
     "Earn gold on {count} more distinct puzzles",
-    "Target complete",
     "Resets soon",
     "Start personal practice",
     "Resume personal practice",
@@ -38,15 +37,14 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "친선전·같은 기기 2인 대전 제외",
     "오늘의 퀘스트",
     "달성 대상",
-    "아직 기록되지 않은 기물",
-    "추가 {count}종 발사",
-    "다른 퍼즐 {count}개 더 완료",
-    "다른 퍼즐 {count}개 더 금메달",
-    "목표 완료",
+    "아직 쏘지 않은 말",
+    "{count}종 더 쏘세요.",
+    "다른 퍼즐 {count}개를 더 클리어하세요.",
+    "다른 퍼즐 {count}개에서 금메달을 따세요.",
     "곧 초기화",
     "개인 연습 시작",
     "개인 연습 이어하기",
-    "저장된 연습: {stage}단계",
+    "저장된 연습 · {stage}단계",
     "도전 이어하기",
     "이 기기에서 이어하기",
     "이어하면 다른 기기에서는 이 도전을 계속할 수 없습니다.",
@@ -61,7 +59,7 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "{completed}단계 완료 · 카드 선택",
     "도전 종료 · {completed}/10 완료",
     "10/10 완료",
-    "완료 {completed}개 · 완료 구간 {turns}턴"
+    "{completed}단계 클리어 · 내 기록 {turns}턴"
   ],
   "ja": [
     "オンラインランク",
@@ -72,7 +70,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "あと{count}種類を発射",
     "異なるパズルをあと{count}個クリア",
     "異なるパズルあと{count}個でゴールド",
-    "目標達成",
     "まもなくリセット",
     "個人練習を開始",
     "個人練習を再開",
@@ -102,7 +99,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "再发射{count}种棋子",
     "再完成{count}个不同谜题",
     "再在{count}个不同谜题获得金牌",
-    "目标完成",
     "即将重置",
     "开始个人练习",
     "继续个人练习",
@@ -132,7 +128,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "Noch {count} Figurenarten starten",
     "Noch {count} verschiedene Rätsel lösen",
     "Gold in {count} weiteren verschiedenen Rätseln",
-    "Ziel erreicht",
     "Wird bald zurückgesetzt",
     "Persönliches Training starten",
     "Persönliches Training fortsetzen",
@@ -162,7 +157,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "Lancer encore {count} types",
     "Terminer encore {count} puzzles distincts",
     "Or sur encore {count} puzzles distincts",
-    "Objectif atteint",
     "Réinitialisation imminente",
     "Commencer un entraînement personnel",
     "Reprendre l'entraînement personnel",
@@ -192,7 +186,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "Lanza {count} tipos más",
     "Completa {count} puzles distintos más",
     "Oro en {count} puzles distintos más",
-    "Objetivo completado",
     "Reinicio próximo",
     "Iniciar práctica personal",
     "Continuar práctica personal",
@@ -222,7 +215,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "Запустите ещё {count} типов",
     "Решите ещё {count} разных головоломок",
     "Золото ещё в {count} разных головоломках",
-    "Цель выполнена",
     "Скоро сброс",
     "Начать личную тренировку",
     "Продолжить личную тренировку",
@@ -252,7 +244,6 @@ const ROWS: Record<LanguageCode, readonly string[]> = {
     "Lance mais {count} tipos",
     "Conclua mais {count} puzzles distintos",
     "Ouro em mais {count} puzzles distintos",
-    "Objetivo concluído",
     "Reinicia em breve",
     "Iniciar prática pessoal",
     "Continuar prática pessoal",

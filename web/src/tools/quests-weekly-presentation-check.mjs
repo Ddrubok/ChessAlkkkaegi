@@ -14,8 +14,14 @@ try {
   const view = store.view();
   const current = view.localDefinitions[0];
   const run = createPracticeRun(current);
-  run.stage = 3;
+  assert.equal(deriveWeeklyPresentation(view,'current',Date.now()).practice,'start');
+  assert.equal(deriveWeeklyPresentation(view,'current',Date.now()).practiceStage,null);
   view.practice = run;
+  run.status = 'awaiting-card';
+  run.score.completedStages = 1;
+  assert.equal(deriveWeeklyPresentation(view,'current',Date.now()).practice,'resume');
+  run.status = 'ready-for-stage';
+  run.stage = 2;
   assert.equal(deriveWeeklyPresentation(view,'current',Date.now()).practice,'resume');
   view.practice.status = 'playing';
   assert.equal(deriveWeeklyPresentation(view,'current',Date.now()).practice,'start');

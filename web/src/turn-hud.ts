@@ -20,6 +20,7 @@ export interface TurnHudOptions {
   isMenuVisible?: () => boolean;
   isOnlineReady?: () => boolean;
   onTimeoutLaunch?: () => void;
+  isTimeoutDeferred?: () => boolean;
   getTrackedObjective?: () => string | null;
   hasTurnTimeLimit?: () => boolean;
 }
@@ -252,7 +253,7 @@ export function createTurnHud(
       remainingSeconds = Math.max(0, remainingSeconds - frameDelta);
 
       // 타임아웃 발생 처리
-      if (remainingSeconds <= 0 && !timeoutTriggered) {
+      if (remainingSeconds <= 0 && !timeoutTriggered && !options.isTimeoutDeferred?.()) {
         timeoutTriggered = true;
         if (isMyTurn && options.onTimeoutLaunch) {
           options.onTimeoutLaunch();

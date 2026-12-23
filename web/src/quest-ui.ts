@@ -3,6 +3,8 @@ import { createPanelMotion } from './ui-motion';
 import { notifyResultProgress } from './result-motion';
 import { formatProgressDuration } from "./progress-duration";
 import { summarizeQuestTargets } from "./quest-target-summary";
+import { PLATFORM } from "./platform";
+import { QUEST_SEALS, shopCopy } from "./shop-copy";
 import { puzzleText } from "./puzzle-text";
 import { escapeHtml } from "./html";
 import { I18nManager, type LanguageCode } from "./i18n";
@@ -24,7 +26,7 @@ const EN: Copy = {
   states: { active: "In progress", completed: "Completed", expired: "Expired", awaiting: "Awaiting sync", stale: "Closed-period event retained" },
 };
 const COPY: Partial<Record<LanguageCode, Partial<Copy>>> = {
-  ko: { title: "일일 · 주간 퀘스트", summary: "퀘스트", daily: "일일", weekly: "주간", close: "닫기", viewAll: "전체 보기", result: "퀘스트 진척", eligible: "인정 모드", routes: "추천 플레이", stage: "스테이지 대전", online: "온라인 PVP", puzzle: "공식 퍼즐", tutorial: "튜토리얼", resets: "{time} 후 초기화", names: { "daily-wins": "PVE 또는 PVP 2승", "daily-puzzle-clears": "공식 퍼즐 1회 완료", "daily-piece-types": "서로 다른 기물 2종 발사", "weekly-wins": "PVE 또는 PVP 10승", "weekly-puzzle-clears": "공식 퍼즐 5회 완료", "weekly-distinct-puzzles": "서로 다른 공식 퍼즐 3개 완료", "weekly-piece-types": "기물 6종 모두 발사", "weekly-distinct-gold-puzzles": "서로 다른 퍼즐 3개 금메달" } },
+  ko: { title: "일일 · 주간 퀘스트", summary: "퀘스트", daily: "일일", weekly: "주간", close: "닫기", viewAll: "전체 보기", result: "퀘스트 진행도", eligible: "달성 가능한 모드", routes: "바로가기", stage: "스테이지 대전", online: "온라인 대전", puzzle: "공식 퍼즐", tutorial: "튜토리얼", resets: "{time} 후 초기화", names: { "daily-puzzle-clears": "퍼즐 1회 클리어", "daily-piece-types": "서로 다른 말 2종 쏘기", "weekly-puzzle-clears": "퍼즐 총 5회 클리어", "weekly-distinct-puzzles": "서로 다른 퍼즐 3개 클리어", "weekly-piece-types": "모든 종류의 말 쏘기", "weekly-distinct-gold-puzzles": "서로 다른 퍼즐 3개에서 금메달 획득" } },
   ja: { title: "デイリー・ウィークリークエスト", summary: "クエスト", daily: "デイリー", weekly: "ウィークリー", close: "閉じる", viewAll: "すべて表示", result: "クエスト進捗", eligible: "対象モード", routes: "おすすめ", stage: "ステージ対戦", online: "オンラインPVP", puzzle: "公式パズル", tutorial: "チュートリアル", resets: "{time}後にリセット" },
   "zh-CN": { title: "每日与每周任务", summary: "任务", daily: "每日", weekly: "每周", close: "关闭", viewAll: "查看全部", result: "任务进度", eligible: "适用模式", routes: "推荐玩法", stage: "关卡对战", online: "在线PVP", puzzle: "官方谜题", tutorial: "教程", resets: "{time} 后重置" },
   de: { title: "Tägliche & wöchentliche Aufgaben", summary: "Aufgaben", daily: "Täglich", weekly: "Wöchentlich", close: "Schließen", viewAll: "Alle anzeigen", result: "Aufgabenfortschritt", eligible: "Gültige Modi", routes: "Empfohlen", stage: "Stufenkampf", online: "Online-PVP", puzzle: "Offizielle Rätsel", tutorial: "Tutorial", resets: "Zurücksetzung in {time}" },
@@ -113,6 +115,7 @@ export function updateQuestSummaries(root: HTMLElement, storage: QuestStorage): 
   root.querySelectorAll<HTMLButtonElement>("[data-open-quests]").forEach(node => { node.disabled = !view.ready; });
 }
 function listHtml(view: QuestStorageView, cadence: QuestCadence): string {
+  const shop = PLATFORM.features.accounts ? shopCopy(I18nManager.getLanguage()) : null;
   const c = copy(), progress = activeProgress(view, cadence);
   return questDefinitionsFor(cadence).map((definition) => {
     const item = progress.find((candidate) => candidate.questId === definition.id);
@@ -121,10 +124,27 @@ function listHtml(view: QuestStorageView, cadence: QuestCadence): string {
     const pieceNames: Record<string, string> = { Pawn:I18nManager.t("lobby.piece_pawn"), Knight:I18nManager.t("lobby.piece_knight"), Bishop:I18nManager.t("lobby.piece_bishop"), Rook:I18nManager.t("lobby.piece_rook"), Queen:I18nManager.t("lobby.piece_queen"), King:I18nManager.t("lobby.piece_king") };
     const targetName = (id: string) => targets?.kind === "pieces" ? pieceNames[id] ?? id
       : /^P(0[1-9]|1[0-2])$/.test(id) ? puzzleText("puzzle_" + id.slice(1) + "_title") : id;
-    const targetHtml = targets ? `<ul class="quest-targets" aria-label="${escapeHtml(c.achievedTargets)}">${targets.achievedIds.map(id => `<li class="is-achieved">✓ ${escapeHtml(targetName(id))}</li>`).join("")}</ul>${targets.unrecordedIds.length ? `<small>${escapeHtml(c.unrecordedPieces)}</small><ul class="quest-targets" aria-label="${escapeHtml(c.unrecordedPieces)}">${targets.unrecordedIds.map(id => `<li>${escapeHtml(targetName(id))}</li>`).join("")}</ul>` : ""}<small class="quest-next">${escapeHtml(targets.complete ? c.targetComplete : (targets.kind === "pieces" ? c.needPieces : definition.metric === "distinct-gold-puzzles" ? c.needGoldPuzzles : c.needPuzzles).replace("{count}", String(targets.remaining)))}</small>` : "";
-
-    const state = item?.status === "completed" ? c.states.completed : item?.status === "expired" ? c.states.expired : item && questHasPendingEvent(view, item.periodId, item.questId) ? c.states.awaiting : c.states.active;
-    return `<article class="quest-card${item?.status === "completed" ? " is-complete" : ""}"><div><strong>${escapeHtml(c.names[definition.id] ?? definition.id)}</strong><span>${value}/${definition.target}</span></div><small>${escapeHtml(c.eligible)}: ${escapeHtml(eligibleModes(definition.metric, c))}</small>${definition.metric === "wins" ? `<small>${escapeHtml(c.winExclusions)}</small>` : ""}<em>${escapeHtml(state)}</em><progress max="${definition.target}" value="${Math.min(value, definition.target)}">${value}/${definition.target}</progress>${targetHtml}</article>`;
+    const targetList = (ids: string[], label: string, achieved: boolean) => ids.length
+      ? `<ul class="quest-targets" aria-label="${escapeHtml(label)}">${ids.map(id => `<li${achieved ? ' class="is-achieved"' : ""}>${achieved ? "✓ " : ""}${escapeHtml(targetName(id))}</li>`).join("")}</ul>` : "";
+    const next = targets?.kind === "pieces" ? c.needPieces : definition.metric === "distinct-gold-puzzles" ? c.needGoldPuzzles : c.needPuzzles;
+    const targetHtml = targets ? [
+      targetList(targets.achievedIds, c.achievedTargets, true),
+      targets.unrecordedIds.length && value > 0 ? `<small>${escapeHtml(c.unrecordedPieces)}</small>` : "",
+      targetList(targets.unrecordedIds, c.unrecordedPieces, false),
+      value > 0 && !targets.complete ? `<small class="quest-next">${escapeHtml(next.replace("{count}", String(targets.remaining)))}</small>` : "",
+    ].join("") : "";
+    const state = item?.status === "completed" ? c.states.completed : item?.status === "expired" ? c.states.expired
+      : item && questHasPendingEvent(view, item.periodId, item.questId) ? c.states.awaiting : "";
+    const name = definition.metric === "wins" && I18nManager.getLanguage() === "ko"
+      ? `대전에서 ${definition.target}승하기` : escapeHtml(c.names[definition.id] ?? definition.id);
+    const reward = shop ? `<span class="quest-reward"><b aria-hidden="true">◇</b> ${escapeHtml(shop.balance)} ${QUEST_SEALS[cadence]}</span>` : "";
+    return `<article class="quest-card${item?.status === "completed" ? " is-complete" : ""}">
+      <div><strong>${name}</strong><span>${value}/${definition.target}</span></div>
+      <progress aria-label="${name}" max="${definition.target}" value="${Math.min(value, definition.target)}">${value}/${definition.target}</progress>
+      <div><small role="group" aria-label="${escapeHtml(c.eligible)}">${escapeHtml(eligibleModes(definition.metric, c))}</small>${reward}</div>
+      ${definition.metric === "wins" ? `<small>${escapeHtml(c.winExclusions)}</small>` : ""}
+      ${state ? `<em>${escapeHtml(state)}</em>` : ""}${targetHtml}
+    </article>`;
   }).join("");
 }
 
@@ -155,7 +175,9 @@ export function openQuestBook(_container: HTMLElement, storage: QuestStorage, on
     const historyExpired = view.progress.filter((item) => item.status === "expired").length;
     const staleText = view.staleOutcomes.length ? ` · ${c.states.stale}: ${view.staleOutcomes.length}` : "";
     const routes = onRoute ? `<h3>${escapeHtml(c.routes)}</h3><div><button type="button" data-quest-route="stage">${escapeHtml(c.stage)}</button><button type="button" data-quest-route="puzzle">${escapeHtml(c.puzzle)}</button></div>` : "";
-    modal.innerHTML = `<div class="quest-dialog"><header><div><p>${escapeHtml(c.summary)}</p><h2 id="quest-title" tabindex="-1">${escapeHtml(c.title)}</h2></div><button type="button" data-quest-close="" aria-label="${escapeHtml(c.close)}">×</button></header><div class="quest-tabs" role="tablist" aria-label="${escapeHtml(c.title)}"><button id="quest-tab-daily" type="button" role="tab" data-cadence="daily" aria-selected="${cadence === "daily"}" aria-controls="quest-panel-daily" tabindex="${cadence === "daily" ? 0 : -1}">${escapeHtml(c.daily)} ${completed(view, "daily")}/3</button><button id="quest-tab-weekly" type="button" role="tab" data-cadence="weekly" aria-selected="${cadence === "weekly"}" aria-controls="quest-panel-weekly" tabindex="${cadence === "weekly" ? 0 : -1}">${escapeHtml(c.weekly)} ${completed(view, "weekly")}/5</button></div><p class="quest-countdown">${escapeHtml(Date.parse(view.periods.find(p => p.cadence === cadence)?.endsAt ?? "") - Date.parse(view.estimatedNow) < 60000 ? c.resetsSoon : c.resets.replace("{time}", countdown(view, cadence)))}</p><div id="quest-panel-${cadence}" class="quest-list" role="tabpanel" aria-labelledby="quest-tab-${cadence}">${listHtml(view, cadence)}</div>${historyExpired ? `<p class="quest-history-status">${escapeHtml(c.states.expired)}: ${historyExpired}</p>` : ""}<section class="quest-routes">${routes}</section><footer><p class="quest-sync is-${view.syncState}" role="status">${escapeHtml(syncLabel(view, c) + staleText)}</p>${["offline", "missing-server", "auth-error"].includes(view.syncState) ? `<button type="button" data-quest-retry="">${escapeHtml(I18nManager.t("lobby.progress_retry"))}</button>` : ""}</footer></div>`;
+    const guestNotice = PLATFORM.features.accounts && !view.owner
+      ? `<p class="quest-guest">${escapeHtml(shopCopy(I18nManager.getLanguage()).guestQuests)}</p>` : "";
+    modal.innerHTML = `<div class="quest-dialog"><header><h2 id="quest-title" tabindex="-1">${escapeHtml(c.summary)}</h2><button type="button" data-quest-close="" aria-label="${escapeHtml(c.close)}">×</button></header><div class="quest-tabs" role="tablist" aria-label="${escapeHtml(c.title)}"><button id="quest-tab-daily" type="button" role="tab" data-cadence="daily" aria-selected="${cadence === "daily"}" aria-controls="quest-panel-daily" tabindex="${cadence === "daily" ? 0 : -1}">${escapeHtml(c.daily)} ${completed(view, "daily")}/3</button><button id="quest-tab-weekly" type="button" role="tab" data-cadence="weekly" aria-selected="${cadence === "weekly"}" aria-controls="quest-panel-weekly" tabindex="${cadence === "weekly" ? 0 : -1}">${escapeHtml(c.weekly)} ${completed(view, "weekly")}/5</button></div>${guestNotice}<p class="quest-countdown">${escapeHtml(Date.parse(view.periods.find(p => p.cadence === cadence)?.endsAt ?? "") - Date.parse(view.estimatedNow) < 60000 ? c.resetsSoon : c.resets.replace("{time}", countdown(view, cadence)))}</p><div id="quest-panel-${cadence}" class="quest-list" role="tabpanel" aria-labelledby="quest-tab-${cadence}">${listHtml(view, cadence)}</div>${historyExpired ? `<p class="quest-history-status">${escapeHtml(c.states.expired)}: ${historyExpired}</p>` : ""}<section class="quest-routes">${routes}</section><footer><p class="quest-sync is-${view.syncState}" role="status">${escapeHtml(syncLabel(view, c) + staleText)}</p>${["offline", "missing-server", "auth-error"].includes(view.syncState) ? `<button type="button" data-quest-retry="">${escapeHtml(I18nManager.t("lobby.progress_retry"))}</button>` : ""}</footer></div>`;
     const dialog = modal.querySelector<HTMLElement>(".quest-dialog"); if (dialog) dialog.scrollTop = priorScroll;
     motion.refresh(dialog, cadence, modal.querySelector<HTMLElement>('[role="tabpanel"]'));
     if (selector) (modal.querySelector<HTMLElement>(selector) ?? modal.querySelector<HTMLElement>("[data-quest-close]") ?? modal.querySelector<HTMLElement>("#quest-title"))?.focus();

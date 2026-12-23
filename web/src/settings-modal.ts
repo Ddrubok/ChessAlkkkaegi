@@ -311,7 +311,7 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
       content.innerHTML = `<section class="display-settings" aria-label="${escapeHtml(screenCopy[1])}">
         <p class="display-settings-label" id="settings-text-size-label">${escapeHtml(screenCopy[2])}</p>
         <div class="display-scale-options" role="group" aria-labelledby="settings-text-size-label">
-          ${TEXT_SCALES.map(scale => `<button type="button" data-text-scale="${scale}" aria-pressed="${displaySettings.textScale === scale}">${Math.round(scale * 100)}%</button>`).join("")}
+          ${TEXT_SCALES.map(scale => `<button type="button" id="settings-scale-${scale}" data-text-scale="${scale}" aria-pressed="${displaySettings.textScale === scale}">${Math.round(scale * 100)}%</button>`).join("")}
         </div>
         <div class="display-settings-row"><span id="settings-contrast-label">${escapeHtml(screenCopy[3])}</span><button type="button" id="settings-contrast-toggle" aria-labelledby="settings-contrast-label" aria-pressed="${displaySettings.highContrast}">${escapeHtml(screenCopy[displaySettings.highContrast ? 5 : 6])}</button></div>
         <div class="display-settings-row"><span id="settings-reduce-motion-label">${escapeHtml(screenCopy[4])}</span><button type="button" id="settings-reduce-motion-toggle" aria-labelledby="settings-reduce-motion-label" aria-describedby="settings-motion-description" aria-pressed="${getMotionPreference()}">${escapeHtml(screenCopy[getMotionPreference() ? 5 : 6])}</button></div>
@@ -472,8 +472,12 @@ export function openSettingsModal(parentContainer?: HTMLElement, getProfile?: ()
         });
       });
     }
-    if (focusId) card.querySelector<HTMLElement>(`#${CSS.escape(focusId)}`)?.focus({ preventScroll: true });
     card.scrollTop = scrollTop;
+    if (focusId) {
+      const target = card.querySelector<HTMLElement>(`#${CSS.escape(focusId)}`);
+      target?.focus({ preventScroll: true });
+      if (target?.hasAttribute("data-text-scale")) target.scrollIntoView({ block: "nearest" });
+    }
     motion.refresh(card, activeTab, content);
   };
 

@@ -14,18 +14,6 @@ interface RuleCopy {
 }
 
 const COPY: Record<string, RuleCopy> = {
-  ko: {
-    goal: (shots, targets) => `${shots}발 이내에 목표 기물 ${targets}개를 모두 장외로 보내세요.`,
-    alive: "생존 조건이 있는 아군 기물은 판 위에 남아야 합니다.",
-    untouched: "보호 대상과는 접촉하지 마세요.",
-    hole: "지정된 목표는 구멍으로 떨어뜨려야 합니다.",
-    wall: "발사 기물이 목표에 처음 닿기 전에 벽에 먼저 닿아야 합니다.",
-    breakWall: "파괴 가능한 벽을 부숴야 합니다.",
-    breakWallFirst: "목표가 장외로 떨어지기 전에 파괴 가능한 벽을 먼저 부숴야 합니다.",
-    custom: "중앙에서 벗어난 타점을 한 번 이상 사용하세요.",
-    center: "룩의 중앙 타점으로 발사하세요.",
-    power: (percent) => `룩의 발사 세기는 ${percent}% 이하여야 합니다.`,
-  },
   en: {
     goal: (shots, targets) => `Knock ${targets === 1 ? "the target piece" : `all ${targets} target pieces`} off the board within ${shots} ${shots === 1 ? "shot" : "shots"}.`,
     alive: "All allied pieces required to survive must remain on the board.",
@@ -124,8 +112,46 @@ const COPY: Record<string, RuleCopy> = {
   },
 };
 
+function koreanRule(puzzle: PuzzleDefinition, rule: PuzzleRule): string {
+  const names = { Pawn: "폰", Bishop: "비숍", Rook: "룩", Knight: "나이트", Queen: "퀸", King: "킹" };
+  const label = (id: string) => {
+    const piece = puzzle.pieces.find(p => p.id === id);
+    if (!piece) return "목표 기물";
+    const sameType = puzzle.pieces.some(p => p !== piece && p.side === piece.side && p.type === piece.type && !!p.protected !== !!piece.protected);
+    const prefix = sameType ? (piece.protected ? "보호" : "목표") : (piece.side === "white" ? "내" : "상대");
+    return `${prefix} ${names[piece.type]}`;
+  };
+  const group = (ids: readonly string[], particles = "을를") => {
+    const counts = new Map<string, number>();
+    for (const name of ids.map(label)) counts.set(name, (counts.get(name) ?? 0) + 1);
+    const text = [...counts].map(([name, count]) => count > 1 ? `${name} ${count}개` : name).join(", ");
+    return text + particles[(text.charCodeAt(text.length - 1) - 0xac00) % 28 ? 0 : 1];
+  };
+  const shots = rule.maxLaunches === 1 ? "한 번에" : `${rule.maxLaunches}번 안에`;
+  const wall = rule.wallDestructionBeforeFall ? "벽을 먼저 부수고 " : "";
+  const hole = rule.requiredHoleOutIds?.length ? "구멍에 빠뜨리세요." : "밀어내세요.";
+  const path = rule.contactSequence ? `${group([rule.contactSequence.shooterId])} 벽에 먼저 튕겨 ` : wall;
+  const parts = [`${shots} ${path}${group(rule.requiredFallIds)} ${hole}`];
+  const alive = new Set([...(rule.requiredAliveIds ?? []), ...puzzle.forbidden.fallIds]);
+  const untouched = new Set([...(rule.forbiddenContactIds ?? []), ...puzzle.forbidden.contactIds]);
+  for (const id of untouched) {
+    const action = alive.delete(id) ? "건드리거나 떨어뜨리지 마세요." : "건드리지 마세요.";
+    parts.push(`${group([id])} ${action}`);
+  }
+  if (alive.size) parts.push(`${group([...alive], "은는")} 판 위에 남겨 두세요.`);
+  if (!wall && Object.values(rule.requiredWallDestroyedCounts ?? {}).some(count => count > 0)) parts.push("벽을 부수세요.");
+  if (rule.requireCustomHit) parts.push("한 번 이상 중심에서 벗어난 곳을 치세요.");
+  if (rule.rookShot) {
+    const { pieceId, requireCenterHit, maxPower } = rule.rookShot;
+    const power = maxPower === undefined ? "" : `${Math.round(maxPower * 100)}% 이하의 세기로 `;
+    parts.push(`${power}${requireCenterHit ? label(pieceId) + "의 중앙을" : group([pieceId])} 치세요.`);
+  }
+  return parts.join(" ");
+}
+
 /** Numerical conditions come from the evaluator's rule, not duplicated UI copy. */
 export function describePuzzleRule(puzzle: PuzzleDefinition, rule: PuzzleRule, language: string): string {
+  if (language.toLowerCase().split(/[-_]/)[0] === "ko") return koreanRule(puzzle, rule);
   const copy = COPY[language.toLowerCase().split(/[-_]/)[0]] ?? COPY.en;
   const parts = [copy.goal(rule.maxLaunches, rule.requiredFallIds.length)];
   if (rule.requiredAliveIds?.length || (rule === puzzle.required && puzzle.forbidden.fallIds.length)) parts.push(copy.alive);

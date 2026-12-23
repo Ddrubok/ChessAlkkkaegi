@@ -34,13 +34,24 @@ window.__matchNarrowQA = prefix => [...sceneRuntime.pieceMeshes].filter(([id, m]
 });
 await server.listen();
 const browser = await (useWebkit ? webkit : chromium).launch({ headless: true, ...(useWebkit ? {} : { channel: process.env.QA_BROWSER_CHANNEL ?? 'msedge' }) });
-const CONTROLS = ['.match-seat', '.match-dock', '.return-menu-button', '.aim-parameters', '.piece-identity', '.strike-point-panel', '.king-swap-banner', '.feedback-stage-tip'];
+const CONTROLS = ['.match-seat', '.match-dock', '.return-menu-button', '.aim-parameters', '.piece-identity', '.strike-point-panel', '.king-swap-banner', '.feedback-stage-tip', '.input-mode-toggle', '.match-strength'];
 const failures = [];
+async function openGame(page, stage = false) {
+  const origin = `http://127.0.0.1:${port}`;
+  await page.context().route('**/*', r => new URL(r.request().url()).origin === origin && !r.request().redirectedFrom() ? r.continue() : r.abort());
+  await page.context().routeWebSocket('**/*', socket => socket.close());
+  const decline = page.locator('#play-consent button[value=no]');
+  if (!stage) await page.addLocatorHandler(decline, () => decline.click());
+  await page.goto(origin + (stage ? '/?playtest=1' : '/'));
+  if (stage) {
+    await decline.or(page.locator('.tutorial-skip-button')).first().waitFor({ timeout: 30000 });
+    if (await decline.isVisible()) await decline.click();
+  }
+}
 try {
   for (const [width, height] of [[568, 320], [640, 320]]) for (const mode of ['stage', 'hotseat']) {
     const id = `${useWebkit ? 'webkit' : 'chromium'} ${mode} ${width}x${height} ru`;
     const context = await browser.newContext({ ...devices['iPhone 13 landscape'], viewport: { width, height }, screen: { width, height }, serviceWorkers: 'block' });
-    await context.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
     // A returning player opens the lobby for hotseat; the first visit runs the playtest stage.
     await context.addInitScript(returning => {
       localStorage.setItem('app_language', 'ru');
@@ -63,9 +74,16 @@ try {
           if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) problems.push(`${name(e)} off screen`);
         }
         for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+          if (items[i].contains(items[j]) || items[j].contains(items[i])) continue;
           const a = items[i].getBoundingClientRect(), b = items[j].getBoundingClientRect();
           const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
           if (w > 1 && h > 1) problems.push(`${name(items[i])} overlaps ${name(items[j])} by ${Math.round(w)}x${Math.round(h)}`);
+        }
+        if (state === 'opening') {
+          const meter = document.querySelector('.match-strength');
+          if (!shown(meter) || meter.scrollWidth > meter.clientWidth + 1 ||
+              meter.clientWidth <= meter.querySelector('.match-strength-label').offsetWidth) problems.push('power value clipped');
+          if (innerWidth > visualViewport.width + 1) problems.push('opening wider than screen');
         }
         const strikePanel = document.querySelector('.strike-point-panel');
         for (const seat of document.querySelectorAll('.match-seat')) {
@@ -100,19 +118,20 @@ try {
       return piece;
     };
     try {
+      await openGame(page, mode === 'stage');
       if (mode === 'stage') {
-        await page.goto(`http://127.0.0.1:${port}/?playtest=1`);
-        await page.locator('.tutorial-skip-button').waitFor({ timeout: 90000 });
         await tap('.tutorial-skip-button');
       } else {
-        await page.goto(`http://127.0.0.1:${port}/`);
-        await page.locator('.main-menu-panel.lobby-fit').waitFor({ timeout: 90000 });
         await tap('[data-game-mode="hotseat"]');
         await tap('[data-map-id="classic"]');
         await tap('[data-map-action="start"]');
       }
       await page.locator('.match-seat').first().waitFor({ timeout: 30000 });
       await page.waitForTimeout(1500);
+      if (mode === 'stage') {
+        await page.locator('.feedback-stage-tip').waitFor();
+        await check('opening');
+      }
       await tap('[data-mode="billiards"]');
       await page.waitForTimeout(300);
       await check('idle');
@@ -175,7 +194,6 @@ try {
   {
     const id = `${useWebkit ? 'webkit' : 'chromium'} hotseat classic drag resized to 550x424 ru`;
     const context = await browser.newContext({ viewport: { width: 600, height: 450 }, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
-    await context.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
     await context.addInitScript(() => {
       localStorage.setItem('app_language', 'ru');
       localStorage.setItem('ca_logged_in_user', 'true');
@@ -185,8 +203,7 @@ try {
     const click = selector => page.locator(selector).filter({ visible: true }).first().click();
     const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
     try {
-      await page.goto(`http://127.0.0.1:${port}/`);
-      await page.locator('.main-menu-panel.lobby-fit').waitFor({ timeout: 90000 });
+      await openGame(page);
       await click('[data-game-mode="hotseat"]');
       await click('[data-map-id="classic"]');
       await click('[data-map-action="start"]');

@@ -930,12 +930,14 @@ export function promotePieceBody(
     ...existing.instance,
     type: newType,
   };
+  const uniformScale = computeStagePieceScale(updatedInstance, meta, runtime.recoverySpawnOptions);
+  const upgradeWeightFraction = computeUpgradeWeightFraction(updatedInstance, runtime.recoverySpawnOptions);
 
   const colliderDescriptor = createPieceColliderDescriptor(
     newType,
     pieceMeta.colliderPoints,
     PIECE_DENSITY,
-    existing.uniformScale,
+    uniformScale,
     existing.collider.friction(),
     pieceMeta.densityScale ?? 1,
   );
@@ -971,7 +973,7 @@ export function promotePieceBody(
 
   const spawnTranslation = { ...existing.spawnTranslation };
   const spawnRotation = { ...existing.spawnRotation };
-  const localPieceHeight = pieceMeta.bounds.y * existing.uniformScale;
+  const localPieceHeight = pieceMeta.bounds.y * uniformScale;
 
   runtime.world.removeCollider(existing.collider, true);
   runtime.world.removeRigidBody(existing.body);
@@ -985,8 +987,8 @@ export function promotePieceBody(
     spawnTranslation,
     spawnRotation,
     localPieceHeight,
-    existing.uniformScale,
-    0,
+    uniformScale,
+    upgradeWeightFraction,
     true,
     pieceMeta.densityScale ?? 1,
   );

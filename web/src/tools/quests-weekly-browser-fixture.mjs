@@ -38,9 +38,11 @@ document.querySelector('#suite').onclick=async()=>{
     assert(opener===root.querySelector('[data-quest-opener="lobby"]')&&document.activeElement===opener,'summary updates retain button node and focus');
     opener.click();
     const daily=document.querySelectorAll('.quest-card')[2];
-    assert(daily.textContent.includes('목표 완료')&&!daily.textContent.includes('아직 기록되지'),'completed daily target does not mark four other types missing');
+    assert(daily.classList.contains('is-complete') && daily.querySelector('em').textContent === '완료' && !daily.querySelector('.quest-next, li:not(.is-achieved)'),'completed daily target does not mark four other types missing');
+    assert(!document.querySelector('.quest-guest') && [...document.querySelectorAll('.quest-reward')].length === 3 && daily.querySelector('.quest-reward').textContent.includes('인장 10'),'account sees daily seals per quest');
     document.querySelector('[data-cadence="weekly"]').click();
-    assert(document.querySelectorAll('.quest-card')[3].textContent.includes('킹')&&document.querySelectorAll('.quest-card')[3].textContent.includes('추가 1종'),'weekly fifth type identifies remaining King');
+    assert(document.querySelectorAll('.quest-reward').length === 5 && [...document.querySelectorAll('.quest-reward')].every(el=>el.textContent.includes('인장 20')),'weekly seals per quest');
+    assert(document.querySelectorAll('.quest-card')[3].textContent.includes('킹')&&document.querySelectorAll('.quest-card')[3].textContent.includes('1종 더 쏘세요'),'weekly fifth type identifies remaining King');
     document.querySelector('[data-quest-close]').click();
     assert(document.activeElement===opener,'quest close restores lobby opener');
     mode='error';await store.refresh();openWeeklyChallenge(store,actions);
@@ -67,7 +69,7 @@ document.querySelector('#suite').onclick=async()=>{
     mode='error';await store.refresh();openWeeklyChallenge(store,actions);
     await store.activate(null,'qa-other-'+crypto.randomUUID());
     assert(!document.querySelector('.weekly-modal'),'owner switch closes old modal');
-    output.textContent+='\nALL 11 DOM CHECKS PASSED';
+    output.textContent+='\nALL 13 DOM CHECKS PASSED';
   }catch(error){output.textContent+='\nFAIL '+error.stack;}
 };
 

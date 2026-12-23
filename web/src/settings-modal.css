@@ -24,6 +24,7 @@
 .display-settings { display: flex; flex-direction: column; gap: 12px; color: #f8fafc; }
 .display-settings-label { margin: 4px 0 0; color: #cbd5e1; font-size: calc(14px * var(--ui-scale)); }
 .display-scale-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+html[data-large-text="true"] .display-scale-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .display-scale-options button,
 .display-settings-row button {
   color: #f8fafc; background: #1b2e47; border: 1px solid #415875;

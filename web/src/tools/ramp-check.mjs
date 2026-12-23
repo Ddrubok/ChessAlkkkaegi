@@ -16,8 +16,8 @@ try {
   ].map(name => vite.ssrLoadModule(`/src/${name}.ts`)));
   const meta = JSON.parse(await readFile(new URL("../../public/assets/chess-set.meta.json", import.meta.url), "utf8"));
   const map = definition.G05_MAP;
-  const H = stage.computeStageBoardHalfExtent(meta.cellSize, "stage", 2);
   const options = { gameMode: "hotseat", stageNumber: 1 };
+  const H = stage.computeStageBoardHalfExtent(meta.cellSize, options.gameMode, options.stageNumber) * map.boardScale;
   const south = map.objects[0];
   const shape = ramp.computeHotseatRampShape(south, H);
   const lowZ = (south.v - south.depthH / 2) * H;

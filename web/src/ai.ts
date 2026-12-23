@@ -46,6 +46,7 @@ export interface AiPiecePosition {
   // 수평 거리 계산에 쓰는 월드 z 좌표다.
   z: number;
   knight?: boolean;
+  pawn?: boolean;
   fixed?: boolean;
 }
 
@@ -448,18 +449,17 @@ export function decideAiShot(
     "stage",
     stageNumber,
   );
-  const selected = selectAiShotCandidate(
-    collectAiShotCandidates(
-      blackPieces,
-      whitePieces,
-      cellSize,
-      boardHalfExtent,
-      tacticalStage,
-    ),
-    band.judgement,
-    stageNumber,
-    shotCounter,
+  const candidates = collectAiShotCandidates(
+    blackPieces,
+    whitePieces,
+    cellSize,
+    boardHalfExtent,
+    tacticalStage,
   );
+  const stageOneLastPawn = gameMode === "stage" && stageNumber === 1 && blackPieces.length === 1 && blackPieces[0].pawn;
+  const selected = stageOneLastPawn
+    ? candidates.sort((a, b) => a.distanceSquared - b.distanceSquared)[0] ?? null
+    : selectAiShotCandidate(candidates, band.judgement, stageNumber, shotCounter);
   if (selected === null) {
     return null;
   }
@@ -506,15 +506,15 @@ export function decideAiShot(
     overrides.minimumPower,
     overrides.maximumPower,
   );
-  if (tacticalStage && !selectedBlack.knight) {
+  if (stageOneLastPawn || (tacticalStage && !selectedBlack.knight)) {
     const lastPiece = blackPieces.length === 1;
-    if (lastPiece && band.judgement === "optimal") {
-      // 벽이 없는 결승판에서는 마찰로 가장자리 근처에서 멎을 속도에 충돌 손실 여유만 더한다.
-      const run = distance + Math.max(0, selected.targetEdgeDistance);
+    if (stageOneLastPawn || (lastPiece && band.judgement === "optimal")) {
+      // 첫판은 가까운 폰까지, 결승판은 가장자리까지 닿을 세기로 응수한다.
+      const run = stageOneLastPawn ? distance : distance + Math.max(0, selected.targetEdgeDistance);
       const fullSpeed = overrides.fullPowerSpeed ??
         MAX_LAUNCH_SPEED * computeStageAiSpeedMultiplier({ gameMode, stageNumber });
       const touch = 1.08 * Math.sqrt(-2 * GRAVITY_Y * PIECE_FRICTION * run) / fullSpeed;
-      power = Math.min(power, Math.max(touch, overrides.minimumPower ?? 0));
+      power = Math.min(power, Math.max(touch, overrides.minimumPower ?? (stageOneLastPawn ? 0.15 : 0)));
     } else {
       // 벽이 없는 결승판 첫 응수는 밀집된 뒷줄 전체가 한 번에 쓸리지 않게 한다.
       const opening = band.judgement === "optimal" && shotCounter === 0;
@@ -545,6 +545,7 @@ function collectAiPiecePositions(
       id: binding.instance.id,
       side: binding.instance.side,
       knight: binding.instance.type === "Knight",
+      pawn: binding.instance.type === "Pawn",
       fixed: binding.body.isFixed(),
       x: translation.x,
       z: translation.z,
@@ -617,7 +618,7 @@ function prepareAiTelegraph(
     runtime.shotCounter,
     runtime.getStageNumber(),
     { ...runtime.getDecisionOverrides(), fullPowerSpeed: runtime.turnRuntime.tuningSettings.maxLaunchSpeed * speedMultiplier },
-    runtime.getGameMode(),
+    runtime.turnRuntime.gameMode === "tutorial" ? "tutorial" : runtime.getGameMode(),
   );
   if (decision === null) {
     return null;
