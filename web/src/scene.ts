@@ -361,6 +361,7 @@ function createBoardTexture(
   boardHalfExtent: number,
   cellSize: number,
   rectangle: Readonly<BoardFloorRectangle>,
+  pockets: boolean,
 ): CanvasTexture {
   const layout = computeBoardSurfaceLayout(
     cellSize,
@@ -442,6 +443,28 @@ function createBoardTexture(
     }
   }
 
+  // 포켓 판의 뚫린 네 모서리를 원래 보드 텍스처에 표시한다.
+  if (pockets) {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      context.save();
+      context.translate(x < 0 ? 0 : canvasWidth, z < 0 ? 0 : canvasHeight);
+      context.scale(-x * BOARD_CELL_PIXELS, -z * BOARD_CELL_PIXELS);
+      context.beginPath();
+      context.moveTo(.2, .68);
+      context.lineTo(.2, .2);
+      context.lineTo(.68, .2);
+      context.moveTo(.2, .2);
+      context.lineTo(.88, .88);
+      context.lineJoin = "round";
+      context.lineWidth = .21;
+      context.strokeStyle = "#432512";
+      context.stroke();
+      context.lineWidth = .1;
+      context.strokeStyle = "#ffe197";
+      context.stroke();
+      context.restore();
+    }
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = NearestFilter;
@@ -463,6 +486,7 @@ function createBoardMeshes(
   holeRectangles: BoardHoleRectangle[];
   layoutKey: string;
 } {
+  const pockets = hasPocketWalls(stageOptions.gameMode, stageOptions.stageNumber);
   const holeRectangles = computeBoardHoleRectangles(
     cellSize,
     stageOptions.gameMode,
@@ -488,6 +512,7 @@ function createBoardMeshes(
         boardHalfExtent,
         cellSize,
         rectangle,
+        pockets,
       ),
       roughness: 0.72,
     });
@@ -501,6 +526,7 @@ function createBoardMeshes(
     ];
     const board = new Mesh(geometry, materials);
     board.name = `Board-${index}`;
+    board.userData.pockets = pockets;
     board.position.set(
       (rectangle.minX + rectangle.maxX) / 2,
       -boardThickness / 2,
@@ -1120,7 +1146,8 @@ export function rebuildSceneBoard(
     boardHalfExtent,
     nextFloorRectangles,
   );
-  if (runtime.boardFloorLayoutKey === nextLayoutKey) {
+  if (runtime.boardFloorLayoutKey === nextLayoutKey &&
+      runtime.boardMesh.userData.pockets === hasPocketWalls(stageOptions.gameMode, stageOptions.stageNumber)) {
     return;
   }
   const previousBoards = runtime.boardMeshes;

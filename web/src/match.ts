@@ -105,7 +105,7 @@ export function createMatchRuntime(
   overlay.innerHTML = `
     <div class="match-result-panel">
       <p data-match-result-kicker>${I18nManager.t("ingame.game_over")}</p>
-      <h1 id="match-result-title"></h1>
+      <h1 id="match-result-title" tabindex="-1"></h1>
       <div class="match-result-details" data-match-result-details hidden></div>
       <div class="match-card-choices" hidden></div>
       <p class="match-action-status" role="status" aria-live="polite" hidden></p>
@@ -338,10 +338,13 @@ export function showMatchResult(
     onCardSelected !== null;
   runtime.cardChoices.replaceChildren();
   runtime.cardChoices.hidden = !showsCards;
+  const commonScope = upgradeCards.every(card => card.category === 'general');
   if (gameMode === 'stage' && showsCards) {
     runtime.resultKicker.hidden = true;
+    runtime.winnerHeading.textContent = soloRunText('upgradeHeading');
     const prompt = document.createElement('p');
-    prompt.textContent = soloRunText(upgradeCards.every(card => card.category === 'general') ? 'selectOwnUpgrade' : 'selectUpgrade');
+    prompt.textContent = `${soloRunText('stageCleared', { stage: stageNumber })} · ${soloRunText('selectUpgrade')}`;
+    if (commonScope) addCardLine(prompt, 'cg-card-scope', presentCard(upgradeCards[0], I18nManager.getLanguage()).scope);
     runtime.resultDetails.replaceChildren(prompt);
     runtime.resultDetails.hidden = false;
   }
@@ -387,6 +390,7 @@ export function showMatchResult(
         } else {
           addCardLine(button, 'cg-card-effect', presented.effect);
         }
+        if (!commonScope) addCardLine(button, 'cg-card-scope', presented.scope);
       } else {
         const title = document.createElement('strong');
         title.textContent = cardName;
@@ -448,7 +452,6 @@ export function showMatchResult(
           const description = document.createElement('p');
           description.textContent = [
             presented.grade && I18nManager.getLanguage() === 'ko' ? presented.grade : null,
-            presented.scope,
             card.id === "giantPawn" ? null : presented.tradeoff,
             presented.detail,
           ].filter(Boolean).join('\n');
@@ -469,10 +472,10 @@ export function showMatchResult(
   runtime.actionStatus.hidden = true;
   runtime.actionStatus.textContent = "";
   runtime.overlay.hidden = false;
-  const firstCard =
+  const initialFocus = gameMode === 'stage' && showsCards ? runtime.winnerHeading :
     runtime.cardChoices.querySelector<HTMLButtonElement>("button");
   (
-    firstCard ??
+    initialFocus ??
     (runtime.restartButton.hidden
       ? runtime.menuButton
       : runtime.restartButton)

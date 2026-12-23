@@ -1,6 +1,7 @@
 ﻿import { I18nManager, type LanguageCode } from "./i18n";
 const languages: LanguageCode[] = ["ko", "en", "ja", "zh-CN", "de", "fr", "es", "ru", "pt-BR"];
 export const UI_COPY = {
+ jumpShot: ["점프 샷", "Jump shot", "ジャンプショット", "跳跃射击", "Sprungwurf", "Tir en saut", "Tiro en salto", "Бросок в прыжке", "Tiro com salto"],
  openingMiss: [
    "빗나가서 내 말만 나갔어요. 다음엔 상대 말 정면을 노려 보세요.",
    "Your piece missed and fell off. Aim for the center of a rival piece.",

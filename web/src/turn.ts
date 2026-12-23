@@ -216,6 +216,38 @@ function hasSolverContact(
   return hasContact;
 }
 
+/** 정착 중 재생 배속만 바꾼다. 접촉과 턴 종료 판정은 모든 고정 스텝을 거친다. */
+export function settlePlaybackRate(runtime: TurnRuntime): number {
+  if (runtime.phase !== "settling") return 1;
+  const normal = Math.min(4.5, 1 + Math.max(0, runtime.settleSeconds - 5) * 0.7);
+  if (normal >= 3 || runtime.gameMode !== "stage" || !runtime.pendingTurnChange || runtime.settleSeconds < 1) return normal;
+
+  const physics = runtime.physicsRuntime;
+  let binding: PieceBodyBinding | undefined;
+  for (const piece of physics.pieces.values()) {
+    if (piece.body.isSleeping() || isBodySlow(piece)) continue;
+    if (binding) return normal;
+    binding = piece;
+  }
+  if (!binding) return normal;
+  const v = binding.body.linvel();
+  const spin = binding.body.angvel();
+  const position = binding.body.translation();
+  if (Math.hypot(v.x, v.y, v.z) >= REST_LINEAR_EPS / 4 ||
+      Math.hypot(spin.x, spin.z) >= REST_ANGULAR_EPS ||
+      Math.abs(spin.y) <= REST_ANGULAR_EPS ||
+      Math.max(Math.abs(position.x), Math.abs(position.z)) >= physics.boardHalfExtent - runtime.cellSize) return normal;
+  let onBoard = false;
+  let otherContact = false;
+  const { collider } = binding;
+  physics.world.contactPairsWith(collider, other => {
+    if (!hasSolverContact(physics, collider, other)) return;
+    if (physics.boardColliders.some(board => board.handle === other.handle)) onBoard = true;
+    else otherContact = true;
+  });
+  return onBoard && !otherContact ? 3 : normal;
+}
+
 /**
  * 보드와 solver contact가 있는 말을 시작점으로 실제 말 접촉 그래프를 순회해 접지 집합을 만든다.
  */

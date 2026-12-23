@@ -38,6 +38,7 @@ import {
   applyPendingLaunchBeforeStep,
   collectGroundedPieceIds,
   countRemainingPieces,
+  settlePlaybackRate,
   updateTurnAfterStep,
   updateTurnCamera,
   wakeAllTurnPieces,
@@ -425,12 +426,7 @@ export function startGameLoop(
     const frameDelta = Math.min(rawFrameDelta, MAX_FRAME_DELTA);
     lastFrameTime = now;
 
-    // 기물 발사 후 5초 경과 시점부터 점진적 시간 가속 (최대 4.5배속)
-    let settleAcceleration = 1.0;
-    if (turnRuntime.phase === "settling" && turnRuntime.settleSeconds > 5.0) {
-      settleAcceleration = Math.min(4.5, 1.0 + (turnRuntime.settleSeconds - 5.0) * 0.7);
-    }
-    const activeTimeScale = tuningRuntime.settings.timeScale * settleAcceleration;
+    const activeTimeScale = tuningRuntime.settings.timeScale * settlePlaybackRate(turnRuntime);
 
     if (rawFrameDelta > MAX_FRAME_DELTA) {
       droppedSimulatedSeconds +=

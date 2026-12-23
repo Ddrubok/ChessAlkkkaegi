@@ -1,3 +1,4 @@
+import { segmentBoxEntry } from "./knight-ai";
 import { uiText } from "./ui-text";
 import { isMotionReduced, subscribeMotion } from './ui-motion';
 import {
@@ -179,6 +180,8 @@ export interface AimRuntime {
   // 매 프레임 카메라를 향해 폭을 다시 잡아 정면에서도 곡률이 읽히는 공중 고도 띠다.
   elevationRibbon: Mesh<BufferGeometry, MeshBasicMaterial>;
   faintElevationRibbon: Mesh<BufferGeometry, MeshBasicMaterial>;
+  knightLanding: Mesh<RingGeometry, MeshBasicMaterial>;
+  knightClearance: Mesh<RingGeometry, MeshBasicMaterial>;
   // 띠 위에서 전진 방향을 크게 알리는 화살표와, 밝고 어두운 칸 모두에서 실루엣을 분리하는 외곽선이다.
   groundGuide: Group;
   groundChevrons: InstancedMesh<ShapeGeometry, MeshBasicMaterial>;
@@ -221,7 +224,6 @@ const GROUND_CHEVRON_COUNT = 5;
 
 // 공중 리본이 급한 곡률에서도 꺾여 보이지 않도록 고정 개수의 호 길이 표본을 쓴다.
 const GUIDE_CURVE_POINT_COUNT = 13;
-
 // 보드 칸 무늬가 비쳐 길이 감각을 유지하도록 바닥 띠의 시작과 끝 폭을 좁혀 간다.
 const GROUND_RIBBON_NEAR_WIDTH = 0.3;
 const GROUND_RIBBON_FAR_WIDTH = 0.16;
@@ -516,6 +518,7 @@ export function computeKnightTrajectoryPoints(
   normalizedPower: number,
   pointCount: number,
   maxLaunchSpeed: number | KnightPreviewLaunch = MAX_LAUNCH_SPEED,
+  landingY = GUIDE_GROUND_Y,
 ): GuideCurvePoint[] {
   assertFiniteGuideVector("나이트 탄도 시작점", start);
   const initialVelocity = typeof maxLaunchSpeed === "number"
@@ -525,33 +528,74 @@ export function computeKnightTrajectoryPoints(
       return launch.direction.multiplyScalar(launch.targetSpeed);
     })();
 
-  const deltaY = start.y - GUIDE_GROUND_Y;
+  const deltaY = start.y - landingY;
   const vy = initialVelocity.y;
   const gravityMagnitude = Math.abs(GRAVITY_Y);
   const discriminant = vy * vy + 2 * gravityMagnitude * Math.max(0, deltaY);
   const flightTime =
     (vy + Math.sqrt(Math.max(0, discriminant))) / gravityMagnitude;
 
-  const points: GuideCurvePoint[] = [];
-  for (let index = 0; index < pointCount; index += 1) {
-    const ratio = index / (pointCount - 1);
-    const time = flightTime * ratio;
-    const position = start.clone().addScaledVector(initialVelocity, time);
-    position.y =
-      start.y + initialVelocity.y * time + 0.5 * GRAVITY_Y * time * time;
-    if (index === pointCount - 1) {
-      position.y = GUIDE_GROUND_Y;
+  return Array.from({ length: pointCount }, (_, i) =>
+    computeGuidePointAtTime(start, initialVelocity, flightTime * i / (pointCount - 1)));
+}
+
+// 현재 자세로 첫 접촉까지만 예측한다. 충돌 이후의 반사나 회전은 착지점으로 표시하지 않는다.
+function updateKnightGuide(runtime: AimRuntime, points: GuideCurvePoint[], half: Vector3, selected: Mesh): void {
+  const scene = runtime.sceneRuntime;
+  const start = points[0].position;
+  const end = points[points.length - 1].position;
+  const box = new Box3();
+  let stop = points.length;
+  let firstOver = Infinity;
+  const clearance = runtime.knightClearance;
+  const inspect = (mesh: Mesh, wall = false) => {
+    if (!mesh.visible || mesh === selected) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    box.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld).expandByVector(half);
+    const top = box.max.y;
+    box.max.y = Infinity;
+    const cross = segmentBoxEntry(start, end, box);
+    if (!Number.isFinite(cross)) return;
+    box.max.y = top;
+    for (let i = 1; i < points.length; i++) {
+      const t = segmentBoxEntry(points[i - 1].position, points[i].position, box);
+      if (t <= 1) {
+        stop = Math.min(stop, i - 1 + t);
+        return;
+      }
     }
-    const tangent = initialVelocity.clone();
-    tangent.y += GRAVITY_Y * time;
-    if (tangent.lengthSq() > 1e-12) {
-      tangent.normalize();
-    } else {
-      tangent.set(0, -1, 0);
+    const at = cross * (points.length - 1);
+    if (at < firstOver) {
+      firstOver = at;
+      if (wall) clearance.position.lerpVectors(start, end, cross);
+      else box.getCenter(clearance.position);
+      clearance.position.y = scene.boardTop + .01;
     }
-    points.push({ position, tangent, time });
+  };
+  for (const mesh of scene.pieceMeshes.values()) inspect(mesh);
+  for (const { mesh } of scene.breakableWallMeshes.values()) inspect(mesh, true);
+  for (const { mesh } of scene.pinballObstacleMeshes.values()) inspect(mesh);
+  const edge = scene.boardHalfExtent;
+  for (const axis of ["x", "z"] as const) {
+    if (Math.abs(end[axis]) > edge) {
+      const boundary = Math.sign(end[axis]) * edge;
+      stop = Math.min(stop, (points.length - 1) * (boundary - start[axis]) / (end[axis] - start[axis]));
+    }
   }
-  return points;
+  const landing = runtime.knightLanding;
+  landing.visible = stop === points.length && Math.abs(end.x) + half.x < edge && Math.abs(end.z) + half.z < edge &&
+    !scene.boardHoleRectangles.some(h => end.x >= h.minX - half.x && end.x <= h.maxX + half.x &&
+      end.z >= h.minZ - half.z && end.z <= h.maxZ + half.z);
+  landing.position.set(end.x, scene.boardTop + .012, end.z);
+  clearance.visible = firstOver < stop;
+  if (stop < points.length - 1) {
+    const last = Math.max(1, Math.ceil(stop));
+    points[last].position.lerpVectors(points[last - 1].position, points[last].position, Math.max(0, stop - last + 1));
+    points.fill(points[last], last + 1);
+  }
+  const geometry = runtime.elevationRibbon.geometry;
+  geometry.setDrawRange(0, (points.length - 1) * 3);
+  setElevationRibbonGeometry(geometry, points, scene.camera, .055);
 }
 
 /**
@@ -772,7 +816,8 @@ function createRibbonGeometry(pointCount: number): BufferGeometry {
     new Float32BufferAttribute(pointCount * 2 * 3, 3),
   );
   const indices: number[] = [];
-  for (let index = 0; index < pointCount - 1; index += 1) {
+  // 짝수 구간을 앞에 두어 같은 버퍼의 앞 절반만 그리면 점선이 된다.
+  for (const offset of [0, 1]) for (let index = offset; index < pointCount - 1; index += 2) {
     const first = index * 2;
     indices.push(first, first + 1, first + 2);
     indices.push(first + 2, first + 1, first + 3);
@@ -850,6 +895,7 @@ function setElevationRibbonGeometry(
   geometry: BufferGeometry,
   points: readonly GuideCurvePoint[],
   camera: PerspectiveCamera,
+  width = ELEVATION_RIBBON_WIDTH,
 ): void {
   assertFiniteGuideVector("공중 띠 카메라 위치", camera.position);
   const position = geometry.getAttribute("position");
@@ -861,7 +907,7 @@ function setElevationRibbonGeometry(
       point.tangent,
       point.position,
       camera,
-    ).multiplyScalar(ELEVATION_RIBBON_WIDTH / 2);
+    ).multiplyScalar(width / 2);
     const left = point.position.clone().add(halfWidth);
     const right = point.position.clone().sub(halfWidth);
     assertFiniteGuideVector(`공중 띠 ${index}번 왼쪽 꼭짓점`, left);
@@ -909,6 +955,7 @@ function setAimGuidesVisible(
   runtime.groundGuide.visible = visible && !isKnight;
   runtime.elevationRibbon.visible = visible;
   runtime.faintElevationRibbon.visible = visible;
+  runtime.knightLanding.visible = runtime.knightClearance.visible = false;
 }
 
 /**
@@ -943,6 +990,10 @@ function setAimGuideColor(
     runtime.faintGroundRibbon.material.color.copy(color);
     runtime.elevationRibbon.material.color.copy(color);
     runtime.faintElevationRibbon.material.color.copy(color);
+  }
+  if (runtime.activeAim?.isKnight) {
+    runtime.elevationRibbon.material.color.setHex(0x071a32);
+    runtime.faintElevationRibbon.material.color.setHex(0x071a32);
   }
   runtime.groundChevrons.material.color.copy(color);
   runtime.faintGroundChevrons.material.color.copy(color);
@@ -1078,6 +1129,16 @@ export function createAimRuntime(
     FAINT_GUIDE_OPACITY,
     19,
   );
+  const knightLanding = new Mesh(MARKER_GEOMETRY, new MeshBasicMaterial({ color: 0x073458, depthWrite: false }));
+  knightLanding.name = "KnightPredictedLanding";
+  knightLanding.rotation.x = -Math.PI / 2;
+  knightLanding.visible = false;
+  const knightClearance = knightLanding.clone();
+  const dot = new Mesh(new RingGeometry(0, .075, 16), knightLanding.material);
+  knightLanding.add(dot);
+  knightClearance.name = "KnightClearedObstacle";
+  knightClearance.material = new MeshBasicMaterial({ color: 0x56f4fc, depthWrite: false });
+  knightClearance.scale.setScalar(.8);
   const groundChevronGeometry = createGroundChevronGeometry();
   const groundChevrons = createGroundChevrons(
     "AimGroundChevron", groundChevronGeometry, 0xffffff, true, 1, 20.2,
@@ -1098,7 +1159,7 @@ export function createAimRuntime(
   groundRibbon.material.forceSinglePass = faintGroundRibbon.material.forceSinglePass = true;
   groundGuide.add(groundRibbon, faintGroundRibbon, groundChevronOutlines, faintGroundChevronOutlines,
     groundChevrons, faintGroundChevrons);
-  sceneRuntime.scene.add(groundGuide, elevationRibbon, faintElevationRibbon);
+  sceneRuntime.scene.add(groundGuide, elevationRibbon, faintElevationRibbon, knightLanding, knightClearance);
 
   const bowstring = createBowstring(
     "AimBowstring",
@@ -1161,6 +1222,8 @@ export function createAimRuntime(
     faintGroundRibbon,
     elevationRibbon,
     faintElevationRibbon,
+    knightLanding,
+    knightClearance,
     groundChevrons,
     faintGroundChevrons,
     groundGuide,
@@ -1704,25 +1767,18 @@ export function updateAimVisuals(
             (selectedId !== null && isKnightPiece(selectedId)));
 
         if (isKnight) {
-          // 나이트는 지면을 슬라이딩하지 않고 공중 포물선으로만 도약하므로 바닥 띠는 숨깁니다.
           runtime.groundGuide.visible = false;
-
-          // 실제 세기(파워)와 중력에 기반한 물리 탄도 궤적을 실시간 계산하여 공중 띠로 표시합니다.
-          const points = computeKnightTrajectoryPoints(
-            runtime.applicationPoint,
-            activeAim.direction,
-            activeAim.normalizedPower,
-            GUIDE_CURVE_POINT_COUNT,
-            knightMaxLaunchSpeed,
-          );
-          setElevationRibbonGeometry(
-            runtime.elevationRibbon.geometry,
-            points,
-            runtime.sceneRuntime.camera,
-          );
-          runtime.elevationRibbon.visible = true;
-          runtime.faintElevationRibbon.visible = true;
+          const charging = activeAim.normalizedPower > 0;
+          runtime.elevationRibbon.visible = runtime.faintElevationRibbon.visible = charging;
+          runtime.knightLanding.visible = runtime.knightClearance.visible = false;
+          if (charging) {
+            const half = bounds.getSize(new Vector3()).multiplyScalar(.5);
+            const points = computeKnightTrajectoryPoints(center, activeAim.direction, activeAim.normalizedPower,
+              GUIDE_CURVE_POINT_COUNT, knightMaxLaunchSpeed, runtime.sceneRuntime.boardTop + half.y);
+            updateKnightGuide(runtime, points, half, mesh);
+          }
         } else {
+          runtime.elevationRibbon.geometry.setDrawRange(0, Infinity);
           positionGroundGuide(runtime.groundGuide, activeAim.direction, pieceSphere);
 
           // 공중 띠는 말을 벗어난 지점부터 보드 상면에 닿는 순간까지만 남겨 판 아래 잔상을 없앤다.

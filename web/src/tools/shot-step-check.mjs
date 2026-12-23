@@ -49,8 +49,7 @@ async function run(fps) {
     while (turns.physicsStepNumber < targetSteps) {
       if (++frames > fps * 30) throw new Error(`${fps} fps: did not reach ${targetSteps} steps`);
       // Match loop.ts's bounded frame delta, time scale, acceleration and step cap.
-      const acceleration = turns.phase === 'settling' && turns.settleSeconds > 5
-        ? Math.min(4.5, 1 + (turns.settleSeconds - 5) * 0.7) : 1;
+      const acceleration = turn.settlePlaybackRate(turns);
       accumulator += Math.min(1 / fps, config.MAX_FRAME_DELTA) * config.TIME_SCALE * acceleration;
       let frameSteps = 0;
       while (accumulator >= config.FIXED_STEP && frameSteps < config.MAX_STEPS_PER_FRAME && turns.physicsStepNumber < targetSteps) {

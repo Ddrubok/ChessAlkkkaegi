@@ -488,7 +488,19 @@ async function bootstrap(): Promise<void> {
     showOpeningPair = false;
     app.querySelector(".feedback-stage-tip")?.remove();
   };
-  const stageOneCueSeenThisSession = new Set<string>();
+  const seenCues = new Set<string>();
+  const firstCue = (name: string) => {
+    const platform = PLATFORM.id === "crazygames" ? "cg" : PLATFORM.id;
+    const owner = progressStorage.owner === null ? "guest" : `account:${encodeURIComponent(progressStorage.owner)}`;
+    const key = `ca_${platform}_${name}_v1:${owner}`;
+    if (seenCues.has(key)) return false;
+    seenCues.add(key);
+    try {
+      if (localStorage.getItem(key) === "seen") return false;
+      localStorage.setItem(key, "seen");
+    } catch { /* Storage unavailable: show once per session. */ }
+    return true;
+  };
   let activeOnlineMatchMode: "classic" | "strategy" = "classic";
   let selectedHotseatMapId = DEFAULT_HOTSEAT_MAP_ID;
   let startModeAction:
@@ -1438,8 +1450,10 @@ async function bootstrap(): Promise<void> {
     guide.style.setProperty("--opening-mark", value && value !== "angle" ? value + "%" : "0%");
     guide.classList.toggle("with-mark", !!value && value !== "angle");
   };
+  let selectedKnight: string | undefined;
+  let jumpCue = false;
   const refreshDockCopy = () => {
-    label.textContent = uiText("power");
+    label.textContent = uiText(jumpCue ? "jumpShot" : "power");
     prompt.textContent = uiText("stagePull");
     if (stageProgress.dataset.stage) stageProgress.textContent = I18nManager.t("lobby.stage_label", { stage: stageProgress.dataset.stage });
     if (menuRuntime.returnButton.classList.contains("match-pause")) menuRuntime.returnButton.setAttribute("aria-label", uiText("pauseGame"));
@@ -2006,24 +2020,14 @@ async function bootstrap(): Promise<void> {
           (PLATFORM.features.solo || getMaxClearedStage(metaRuntime.storage) < stageOptions.stageNumber)))) {
       const copy = feedbackCopy();
       const stageOneBest = stageOptions.stageNumber === 1 ? getStageOneSurvivorsBest(progressStorage.owner) : null;
-      const platform = PLATFORM.id === "crazygames" ? "cg" : PLATFORM.id;
-      const cueKey = `ca_${platform}_stage1_opening_cue_v1:${progressStorage.owner === null ? "guest" : `account:${encodeURIComponent(progressStorage.owner)}`}`;
-      let showOpeningCue = false;
-      if (firstPull && stageOneBest === null && !stageOneCueSeenThisSession.has(cueKey)) {
-        try { showOpeningCue = localStorage.getItem(cueKey) !== "seen"; }
-        catch { showOpeningCue = true; }
-      }
+      const showOpeningCue = firstPull && stageOneBest === null && firstCue("stage1_opening_cue");
       if (stageOptions.stageNumber !== 1 || stageOneBest !== null || showOpeningCue) {
         showStageTip(stageOptions.stageNumber === 1
           ? showOpeningCue ? copy.stageOneOpeningCue : formatStageOneSurvivorsGoal(stageOneBest) ?? copy.stageOpening
           : stageOptions.stageNumber === 2 ? copy.rookChoice
           : stageOptions.stageNumber === 3 ? copy.knightChoice
           : stageOptions.stageNumber === 5 ? copy.bishopLane : copy.pocketWall);
-        if (showOpeningCue) {
-          showOpeningPair = true;
-          stageOneCueSeenThisSession.add(cueKey);
-          try { localStorage.setItem(cueKey, "seen"); } catch { /* Session still suppresses retries. */ }
-        }
+        if (showOpeningCue) showOpeningPair = true;
       }
     }
     if (stageOptions.gameMode === "stage" && masteryRun.eligible) playtest?.start(stageOptions.stageNumber);
@@ -2912,6 +2916,14 @@ async function bootstrap(): Promise<void> {
         const ready = !inputRuntime.policy.isInputBlocked() && turnRuntime.phase === "ready";
         const selectedBinding = ready ? physicsRuntime.pieces.get(aimRuntime.selectedPieceId ?? "") : undefined;
         if (selectedBinding?.instance.side === "white") clearStageTip();
+        const knight = gameModeRuntime!.mode === "stage" && (inputRuntime.mode !== "classic" || aimRuntime.activeAim) &&
+          selectedBinding?.instance.side === "white" &&
+          selectedBinding.instance.type === "Knight" ? selectedBinding.instance.id : undefined;
+        if (knight !== selectedKnight) {
+          selectedKnight = knight;
+          jumpCue = !!knight && firstCue("knight_jump");
+          label.textContent = uiText(jumpCue ? "jumpShot" : "power");
+        }
         let openingPower = 0;
         if (firstPull) {
           const aim = aimRuntime.activeAim;

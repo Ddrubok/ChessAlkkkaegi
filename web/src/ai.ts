@@ -443,6 +443,8 @@ export function decideAiShot(
     );
   const band = getAiStageDecisionBand(stageNumber);
   const tacticalStage = gameMode === "stage" && band.judgement !== "random" ? stageNumber : 0;
+  // 첫 포켓 판에서는 가장자리 공략을 유지하고, 같은 지형의 8단계부터 연쇄를 노린다.
+  const judgement = tacticalStage === 7 ? "edge" : band.judgement;
   // 장외 우선 판단은 실제로 말이 떨어지는 물리 외곽을 써 확대 여백 위 말을 가장자리 말로 오판하지 않는다.
   const boardHalfExtent = computeStageBoardHalfExtent(
     cellSize,
@@ -459,7 +461,7 @@ export function decideAiShot(
   const stageOneLastPawn = gameMode === "stage" && stageNumber === 1 && blackPieces.length === 1 && blackPieces[0].pawn;
   const selected = stageOneLastPawn
     ? candidates.sort((a, b) => a.distanceSquared - b.distanceSquared)[0] ?? null
-    : selectAiShotCandidate(candidates, band.judgement, stageNumber, shotCounter);
+    : selectAiShotCandidate(candidates, judgement, stageNumber, shotCounter);
   if (selected === null) {
     return null;
   }
@@ -508,7 +510,7 @@ export function decideAiShot(
   );
   if (stageOneLastPawn || (tacticalStage && !selectedBlack.knight)) {
     const lastPiece = blackPieces.length === 1;
-    if (stageOneLastPawn || (lastPiece && band.judgement === "optimal")) {
+    if (stageOneLastPawn || (lastPiece && judgement === "optimal")) {
       // 첫판은 가까운 폰까지, 결승판은 가장자리까지 닿을 세기로 응수한다.
       const run = stageOneLastPawn ? distance : distance + Math.max(0, selected.targetEdgeDistance);
       const fullSpeed = overrides.fullPowerSpeed ??
@@ -517,7 +519,7 @@ export function decideAiShot(
       power = Math.min(power, Math.max(touch, overrides.minimumPower ?? (stageOneLastPawn ? 0.15 : 0)));
     } else {
       // 벽이 없는 결승판 첫 응수는 밀집된 뒷줄 전체가 한 번에 쓸리지 않게 한다.
-      const opening = band.judgement === "optimal" && shotCounter === 0;
+      const opening = judgement === "optimal" && shotCounter === 0;
       const limit = lastPiece ? 0.55 : opening ? 0.6 : selected.chainTargetCount ? 1 : 0.62;
       power = Math.min(power, Math.max(limit, overrides.minimumPower ?? AI_BASE_POWER_MIN));
     }
@@ -525,7 +527,7 @@ export function decideAiShot(
   return {
     pieceId: selectedBlack.id,
     targetPieceId: selectedWhite.id,
-    judgement: band.judgement,
+    judgement,
     direction,
     distance,
     power,

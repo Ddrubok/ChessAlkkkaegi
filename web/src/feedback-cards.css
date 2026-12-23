@@ -36,6 +36,9 @@
   }
 }
 .cg-progression .match-card-choices .upgrade-card { align-content: start; gap: .4rem; }
+.cg-progression .upgrade-card:focus-visible { outline: 2px solid #ffe7a3; outline-offset: 2px; }
+.cg-progression .cg-card-scope { display: block; color: #f1d9a4; font-size: .82rem; line-height: 1.4; }
+.cg-progression .match-result-details p:has(.cg-card-scope) { margin-block: .3rem; }
 .cg-progression .match-card-choices .cg-card-effect:lang(ko) { word-break: keep-all; }
 .run-recap { display: grid; gap: .4rem; margin-block: .3rem .55rem; padding-block: .6rem; border-block: 1px solid #665339; }
 .run-recap > div { display: flex; gap: .5rem; justify-content: space-between; align-items: baseline; font-size: .85rem; line-height: 1.45; text-align: start; }

@@ -14,7 +14,10 @@ try {
   const cases = [2, 4, 5].flatMap(stage => [16, 24].map(fontSize => ({ stage, fontSize, width: 390, height: 844 })));
   cases.push({ stage: 2, fontSize: 16, width: 800, height: 450 }, { stage: 2, fontSize: 16, width: 821, height: 462 });
   for (const { stage, fontSize, width, height } of cases) {
-    const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, serviceWorkers: 'block' });
+    await page.routeWebSocket('**/*', socket => socket.close());
+    await page.route('**/*', route => new URL(route.request().url()).origin === `http://127.0.0.1:${port}`
+      && !route.request().redirectedFrom() ? route.continue() : route.abort());
     await page.route(`http://127.0.0.1:${port}/`, route => route.fulfill({ contentType: 'text/html', body: '<html><head><link rel="stylesheet" href="/src/solo-run.css"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/crazygames-progression.css"></head><body><main id="app"></main></body></html>' }));
     await page.goto(`http://127.0.0.1:${port}/`);
     const result = await page.evaluate(async ({ stageNumber, fontSize }) => {
@@ -30,6 +33,9 @@ try {
         { size: { before: .1, after: .1, appliedValues: [{piece:'Pawn',stat:'size',before:1,after:1}] }, giantPawn: { pawnsLost: 4 } });
       showNextFormation(runtime, cards, { gameMode: 'stage', stageNumber, runCards: createRunCardState(), cardEffectScale: 1 }, await (await fetch('/assets/chess-set.meta.json')).json());
       const panel = runtime.overlay.querySelector('.match-result-panel');
+      if (runtime.winnerHeading.textContent !== 'Upgrade Your Pieces' || document.activeElement !== runtime.winnerHeading ||
+          runtime.cardChoices.querySelector('.cg-selected') || runtime.cardChoices.querySelectorAll('.cg-card-scope').length !== 3)
+        throw Error('Upgrade target, scope or initial focus missing');
       if (innerWidth > innerHeight) {
         runtime.overlay.dataset.soloRunState = 'awaiting-card';
         const bounds = panel.getBoundingClientRect();
@@ -61,7 +67,7 @@ try {
       const last = runtime.cardChoices.querySelectorAll('.upgrade-card')[2];
       last.focus();
       const prone = runtime.resultDetails.querySelector('.formation-piece.prone') !== null;
-      const focusedPreview = last.getAttribute('aria-current') === 'true' && committed === 0;
+      const focusedPreview = last.getAttribute('aria-describedby') === 'formation-preview-name' && !last.hasAttribute('aria-current') && committed === 0;
       const lines = [...runtime.resultDetails.querySelectorAll('.formation-shot-line')];
       if (stageNumber === 2) for (const [label, from, to] of [
         ['nearPawnShot', 'white-pawn-d3', 'black-pawn-d5'],

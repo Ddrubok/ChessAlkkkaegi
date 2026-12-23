@@ -1,0 +1,24 @@
+<ko-KR>
+• 7단계 상대는 가장자리의 말을 먼저 노립니다. 7·8단계에서는 화살표가 모서리 출구를 알려 줍니다.
+• ‘내 기물 강화’ 화면에서 어떤 말에 언제까지 효과가 적용되는지 확인할 수 있습니다.
+• 스테이지에서 마지막 말이 제자리에서 돌 때 기다리는 시간을 줄였습니다.
+• 나이트를 조준하면 점선으로 점프 경로를 보여 줍니다. 처음 뛰어넘는 장애물과 예상 착지점도 확인해 보세요.
+</ko-KR>
+<en-US>
+• The Stage 7 opponent now targets pieces near the edge first. Arrows mark the corner exits in Stages 7 and 8.
+• Upgrade Your Pieces shows which pieces benefit and how long each effect lasts.
+• Less waiting when the last moving piece spins in place during a stage.
+• Aim a Knight to see its jump arc, the first obstacle it clears and its predicted landing spot.
+</en-US>
+<ja-JP>
+• ステージ7では相手が盤の端に近い駒を優先して狙います。ステージ7と8では四隅の出口に矢印を追加しました。
+• 強化を選ぶときに、対象の駒と効果がいつまで続くかを確認できます。
+• ステージで最後の1駒がその場で回転しているときの待ち時間を短縮しました。
+• ナイトで狙うと、ジャンプの軌道を点線で表示します。最初に飛び越える障害物と着地予想地点も確認できます。
+</ja-JP>
+<fr-FR>
+• Au niveau 7, l’adversaire vise en priorité les pièces proches du bord. Des flèches indiquent les sorties aux quatre coins des niveaux 7 et 8.
+• Chaque amélioration précise les pièces concernées et la durée de son effet.
+• L’attente est plus courte quand la dernière pièce en mouvement tourne sur place.
+• En visant avec le cavalier, vous voyez la trajectoire du saut, le premier obstacle franchi et le point de chute prévu.
+</fr-FR>

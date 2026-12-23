@@ -30,6 +30,7 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
   const title = document.createElement("strong");
   title.textContent = soloRunText("nextFormation", { stage: options.stageNumber });
   const cardName = document.createElement("span");
+  cardName.id = "formation-preview-name";
   const choice = document.createElement("span");
   const tactic = document.createElement("span");
   tactic.className = "formation-hint";
@@ -115,10 +116,9 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
     board.replaceChildren(...terrain);
     runtime.cardChoices.querySelectorAll<HTMLElement>(".upgrade-card-wrap").forEach((wrap, index) => {
       const active = cards[index] === card;
-      wrap.classList.toggle("cg-previewed", active);
       const button = wrap.querySelector(".upgrade-card");
-      if (active) button?.setAttribute("aria-current", "true");
-      else button?.removeAttribute("aria-current");
+      if (active) button?.setAttribute("aria-describedby", cardName.id);
+      else button?.removeAttribute("aria-describedby");
     });
     const descriptions: string[] = [];
     const prone = isProneStartCardActive(options.gameMode, runCards, options.cardTuning);
@@ -164,11 +164,14 @@ export function showNextFormation(runtime: MatchRuntime, cards: readonly Upgrade
     const card = cards[index];
     // 화면이 바뀔 때 정지한 마우스가 키보드의 첫 선택을 덮어쓰지 않도록 한다.
     wrap.addEventListener("pointermove", event => {
-      if (event.pointerType === "mouse" && (event.movementX || event.movementY)) preview(card);
+      if (event.pointerType !== "mouse" || !(event.movementX || event.movementY)) return;
+      wrap.classList.add("cg-hover");
+      preview(card);
     });
     wrap.addEventListener("focusin", () => preview(card));
     wrap.addEventListener("click", () => preview(card));
     wrap.addEventListener("pointerleave", () => {
+      wrap.classList.remove("cg-hover");
       const focused = [...runtime.cardChoices.querySelectorAll<HTMLElement>(".upgrade-card-wrap")]
         .find(candidate => candidate.contains(document.activeElement));
       const focusedIndex = focused ? [...runtime.cardChoices.querySelectorAll<HTMLElement>(".upgrade-card-wrap")].indexOf(focused) : -1;

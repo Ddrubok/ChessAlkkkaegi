@@ -152,7 +152,8 @@ try {
   const bandDecisions = [
     { stage: 1, judgement: "random" },
     { stage: 4, judgement: "edge" },
-    { stage: 7, judgement: "chain" },
+    { stage: 7, judgement: "edge" },
+    { stage: 8, judgement: "chain" },
     { stage: 10, judgement: "optimal" },
   ].map(({ stage, judgement }) => {
     const decision = decideAiShot(
@@ -170,6 +171,7 @@ try {
   });
   const expectedBandSelections = [
     ["black-z-edge", "white-a-central"],
+    ["black-z-edge", "white-z-edge-outer"],
     ["black-z-edge", "white-z-edge-outer"],
     ["black-a-chain", "white-a-central"],
     ["black-z-edge", "white-y-edge-inner"],
@@ -203,7 +205,8 @@ try {
     "far", "나이트는 공중 경로 검사에 위임");
   assertSame(pick(9, black(1.5, 2.5), white(1.5, 0.5, "peg"), white(-2, 2.5)).targetPieceId,
     "w", "c6 핀에 막힌 지상 경로 회피");
-  assertSame(pick(7, black(0, 0), white(1, 0, "near"), white(0, 2), white(0, 3, "behind")).targetPieceId,
+  assertSame(decideAiShot(fixedBoard, 1, 0, 7, {}, "weekly").judgement, "chain", "주간 도전 판단 유지");
+  assertSame(pick(8, black(0, 0), white(1, 0, "near"), white(0, 2), white(0, 3, "behind")).targetPieceId,
     "w", "정렬된 두 말 연쇄 우선");
   const last = [black(0, 2), white(0, -2)];
   const finish = decideAiShot(last, 0.536, 0, 10);
